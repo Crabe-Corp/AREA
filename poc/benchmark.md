@@ -92,3 +92,40 @@ Additionally, `TestSQLite_ConcurrentWriteContention` (8 workers x 10 writes) rec
 2. **MySQL 8.4** supports ACID and concurrent InnoDB writes (`0.40 ms/op`, 0 errors), but querying nested workflow JSON requires extra generated virtual columns and is **~2.7x slower** (`1.15 ms` vs `0.43 ms`) than PostgreSQL native `JSONB + GIN`.
 3. **MongoDB 8** excels at raw log ingestion (`0.13 ms/op` concurrent), but lacks native SQL `ON DELETE CASCADE` referential integrity for `Users <-> OIDC <-> OAuth2 Tokens` (`SEC-GDPR`).
 4. **PostgreSQL 17** is the selected database: it handles concurrent multi-worker writes cleanly with **0 errors** (`0.80 ms/op`), outperforms both MongoDB and MySQL on workflow trigger queries (`0.43 ms` via `JSONB` + `GIN`), and guarantees strict ACID integrity for auth and encrypted tokens.
+
+---
+
+## 4. NestJS / Node.js Persistence Benchmarks (`poc/database/nestjs/`)
+
+Source: `poc/database/nestjs/` (`Node.js v24.11.0`, `pg`, `mysql2`, `mongodb`, `node:sqlite`)
+
+Measured with:
+
+```powershell
+cd poc/database/nestjs
+$env:POSTGRES_DSN="postgres://area:area_poc_password@localhost:5432/area_poc?sslmode=disable"
+$env:MYSQL_DSN="mysql://area:area_poc_password@127.0.0.1:3306/area_poc"
+$env:MONGO_URI="mongodb://area:area_poc_password@localhost:27017"
+npm test
+npm run bench
+```
+
+| Benchmark | Iterations | Latency | Errors |
+|---|---:|---:|---:|
+| `Crypto_AES256GCM_Encrypt` | 10 000 | `0.0080 ms/op` | 0 |
+| `Crypto_AES256GCM_Decrypt` | 10 000 | `0.0046 ms/op` | 0 |
+| **PostgreSQL 17** — `WriteExecutionLog` | 200 | `1.2849 ms/op` | 0 |
+| **PostgreSQL 17** — `ConcurrentWrite (32 workers)` | 320 | `0.2717 ms/op` | 0 |
+| **PostgreSQL 17** — `FindWorkflowsByTriggerService` | 200 | `0.5132 ms/op` | 0 |
+| **MySQL 8.4** — `WriteExecutionLog` | 200 | `3.5457 ms/op` | 0 |
+| **MySQL 8.4** — `ConcurrentWrite (32 workers)` | 320 | `0.4585 ms/op` | 0 |
+| **MySQL 8.4** — `FindWorkflowsByTriggerService` | 200 | `0.7837 ms/op` | 0 |
+| **MongoDB 8** — `WriteExecutionLog` | 200 | `0.6232 ms/op` | 0 |
+| **MongoDB 8** — `ConcurrentWrite (32 workers)` | 320 | `0.3100 ms/op` | 0 |
+| **MongoDB 8** — `FindWorkflowsByTriggerService` | 200 | `0.6123 ms/op` | 0 |
+| **SQLite (`node:sqlite`)** — `WriteExecutionLog` | 200 | `2.6081 ms/op` | 0 |
+| **SQLite (`node:sqlite`)** — `FindWorkflowsByTriggerService` | 200 | `0.0472 ms/op` | 0 |
+
+### Cross-Runtime Observation (NestJS vs Go)
+- In **Node.js / NestJS** as well, **PostgreSQL 17** leads both concurrent writes (`0.2717 ms/op`, ahead of MongoDB `0.3100 ms/op` and MySQL `0.4585 ms/op`) and workflow trigger queries (`0.5132 ms/op`, ahead of MongoDB `0.6123 ms/op` and MySQL `0.7837 ms/op`).
+- `poc/database/nestjs/` Jest suite: **5/5 passing**.
