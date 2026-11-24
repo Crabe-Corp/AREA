@@ -1,0 +1,30 @@
+# Node / NestJS
+node_modules/
+dist/
+coverage/
+.npm/
+*.tsbuildinfo
+
+# Python / FastAPI
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.venv/
+venv/
+
+# Go
+*.exe
+*.test
+*.out
+
+# Local databases
+*.db
+*.sqlite
+*.sqlite3
+
+# Environment & OS
+.env
+.env.local
+.DS_Store
+Thumbs.db

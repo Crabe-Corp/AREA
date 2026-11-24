@@ -129,3 +129,39 @@ npm run bench
 ### Cross-Runtime Observation (NestJS vs Go)
 - In **Node.js / NestJS** as well, **PostgreSQL 17** leads both concurrent writes (`0.2717 ms/op`, ahead of MongoDB `0.3100 ms/op` and MySQL `0.4585 ms/op`) and workflow trigger queries (`0.5132 ms/op`, ahead of MongoDB `0.6123 ms/op` and MySQL `0.7837 ms/op`).
 - `poc/database/nestjs/` Jest suite: **5/5 passing**.
+
+---
+
+## 5. Cross-Language Back-end HTTP Benchmark (Go vs NestJS vs FastAPI)
+
+Live HTTP loopback benchmark (`127.0.0.1`, 30-request warmup, `0` errors across all runs):
+- **Go (Gin)**: compiled binary (`area-poc-go.exe`)
+- **NestJS (Express)**: compiled `dist/main.js` (`node dist/main.js`)
+- **FastAPI (Uvicorn)**: `uvicorn src.main:app --log-level warning`
+
+### A. Sequential (`concurrency = 1`, `1 000` requests)
+
+| Backend | Endpoint | Throughput | Avg | p50 | p95 | p99 |
+|---|---|---:|---:|---:|---:|---:|
+| **Go (Gin)** | `GET /about.json` | `909.8 req/s` | `1.10 ms` | `0.53 ms` | `3.61 ms` | `10.91 ms` |
+| **NestJS (Express)** | `GET /about.json` | `3 166.4 req/s` | `0.32 ms` | `0.00 ms` | `1.00 ms` | `2.30 ms` |
+| **FastAPI (Uvicorn)** | `GET /about.json` | `919.1 req/s` | `1.09 ms` | `0.74 ms` | `2.21 ms` | `5.08 ms` |
+| **Go (Gin)** | `POST .../execute` (4 REActions) | `1 105.0 req/s` | `0.90 ms` | `0.53 ms` | `2.98 ms` | `6.82 ms` |
+| **NestJS (Express)** | `POST .../execute` (4 REActions) | `1 339.9 req/s` | `0.75 ms` | `0.51 ms` | `2.52 ms` | `5.54 ms` |
+| **FastAPI (Uvicorn)** | `POST .../execute` (4 REActions) | `727.6 req/s` | `1.37 ms` | `0.89 ms` | `4.52 ms` | `9.03 ms` |
+
+### B. Concurrent (`concurrency = 32`, `2 000` requests)
+
+| Backend | Endpoint | Throughput | Avg | p50 | p95 | p99 |
+|---|---|---:|---:|---:|---:|---:|
+| **Go (Gin)** | `GET /about.json` | `1 780.0 req/s` | `17.79 ms` | `16.12 ms` | `36.20 ms` | `58.61 ms` |
+| **NestJS (Express)** | `GET /about.json` | `5 030.4 req/s` | `6.26 ms` | `5.10 ms` | `12.44 ms` | `28.47 ms` |
+| **FastAPI (Uvicorn)** | `GET /about.json` | `865.2 req/s` | `36.85 ms` | `23.67 ms` | `148.96 ms` | `319.53 ms` |
+| **Go (Gin)** | `POST .../execute` (4 REActions) | **`4 556.6 req/s`** | **`6.98 ms`** | **`5.43 ms`** | **`15.96 ms`** | **`24.37 ms`** |
+| **NestJS (Express)** | `POST .../execute` (4 REActions) | `2 701.3 req/s` | `11.74 ms` | `10.64 ms` | `23.22 ms` | `38.73 ms` |
+| **FastAPI (Uvicorn)** | `POST .../execute` (4 REActions) | `1 873.1 req/s` | `17.02 ms` | `16.46 ms` | `22.63 ms` | `26.15 ms` |
+
+### Takeaways
+- **Concurrent Workflow Execution (`POST .../execute`)**: **Go (Gin)** leads at **`4 556.6 req/s`** (**~1.7x** NestJS and **~2.4x** FastAPI) with the lowest p50/p95/p99 latencies.
+- **Note on `GET /about.json`**: Go used `gin.Default()` (with synchronous stdout `gin.Logger()` enabled per request), whereas NestJS and FastAPI had no per-request stdout logging.
+- **All test suites**: Go (`11/11`), NestJS (`12/12`), FastAPI (`15/15`), Go DB (`8/8`), NestJS DB (`5/5`).
