@@ -1,0 +1,547 @@
+{
+    "swagger": "2.0",
+    "info": {
+        "description": "Spécification OpenAPI / Swagger pour le moteur AREA Tek3 (équivalent Go du POC NestJS).\nValide : Contrat OpenAPI, Service Discovery /about.json, Moteur linéaire/conditionnel (≥ 4 REActions) et Interpolation sécurisée.",
+        "title": "AREA Application Server API (POC Go / Gin)",
+        "contact": {},
+        "version": "1.0.0"
+    },
+    "host": "localhost:8080",
+    "basePath": "/",
+    "paths": {
+        "/about.json": {
+            "get": {
+                "description": "Retourne la liste des services, actions et réactions supportés ainsi que l’heure serveur et l’IP cliente.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Service Discovery"
+                ],
+                "summary": "Service Discovery Endpoint",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/about.AboutResponseDto"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/workflows": {
+            "get": {
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Workflows"
+                ],
+                "summary": "Lister tous les workflows enregistrés",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "type": "array",
+                            "items": {
+                                "$ref": "#/definitions/engine.WorkflowDefinition"
+                            }
+                        }
+                    }
+                }
+            },
+            "post": {
+                "description": "Vérifie les contraintes structurelles (max 1 condition, 2 branches terminales sans fusion, clés existantes).",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Workflows"
+                ],
+                "summary": "Créer et valider structurellement un workflow",
+                "parameters": [
+                    {
+                        "description": "Définition du workflow",
+                        "name": "workflow",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/engine.WorkflowDefinition"
+                        }
+                    }
+                ],
+                "responses": {
+                    "201": {
+                        "description": "Created",
+                        "schema": {
+                            "$ref": "#/definitions/workflows.SaveWorkflowResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/workflows.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/workflows/{id}": {
+            "get": {
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Workflows"
+                ],
+                "summary": "Récupérer un workflow par son ID",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "ID du workflow",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/engine.WorkflowDefinition"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/workflows.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/workflows/{id}/execute": {
+            "post": {
+                "description": "Exécute la chaîne linéaire, évalue la condition et résout dynamiquement les variables {{ ... }}.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Workflows"
+                ],
+                "summary": "Déclencher l’exécution d’un workflow avec un payload initial",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "ID du workflow",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "Payload initial du trigger",
+                        "name": "payload",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/workflows.TriggerExecutionDto"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/engine.WorkflowExecutionResult"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/workflows.ErrorResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/workflows.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        }
+    },
+    "definitions": {
+        "about.AboutResponseDto": {
+            "type": "object",
+            "properties": {
+                "client": {
+                    "$ref": "#/definitions/about.ClientInfoDto"
+                },
+                "server": {
+                    "$ref": "#/definitions/about.ServerInfoDto"
+                }
+            }
+        },
+        "about.ActionItemDto": {
+            "type": "object",
+            "properties": {
+                "description": {
+                    "type": "string",
+                    "example": "Déclenché lors de la réception d’un nouvel e-mail"
+                },
+                "name": {
+                    "type": "string",
+                    "example": "new_email_received"
+                }
+            }
+        },
+        "about.ClientInfoDto": {
+            "type": "object",
+            "properties": {
+                "host": {
+                    "type": "string",
+                    "example": "127.0.0.1"
+                }
+            }
+        },
+        "about.ReactionItemDto": {
+            "type": "object",
+            "properties": {
+                "description": {
+                    "type": "string",
+                    "example": "Poster un message dans un canal Discord"
+                },
+                "name": {
+                    "type": "string",
+                    "example": "send_channel_message"
+                }
+            }
+        },
+        "about.ServerInfoDto": {
+            "type": "object",
+            "properties": {
+                "current_time": {
+                    "type": "integer",
+                    "example": 1700000000
+                },
+                "services": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/about.ServiceItemDto"
+                    }
+                }
+            }
+        },
+        "about.ServiceItemDto": {
+            "type": "object",
+            "properties": {
+                "actions": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/about.ActionItemDto"
+                    }
+                },
+                "name": {
+                    "type": "string",
+                    "example": "google"
+                },
+                "reactions": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/about.ReactionItemDto"
+                    }
+                }
+            }
+        },
+        "engine.ConditionEvaluatedInfo": {
+            "type": "object",
+            "properties": {
+                "condition": {
+                    "$ref": "#/definitions/engine.WorkflowCondition"
+                },
+                "resolved_left": {},
+                "result": {
+                    "type": "boolean"
+                }
+            }
+        },
+        "engine.ConditionOperator": {
+            "type": "string",
+            "enum": [
+                "equals",
+                "not_equals",
+                "contains",
+                "not_contains",
+                "greater_than",
+                "less_than",
+                "is_empty",
+                "is_not_empty"
+            ],
+            "x-enum-varnames": [
+                "OpEquals",
+                "OpNotEquals",
+                "OpContains",
+                "OpNotContains",
+                "OpGreaterThan",
+                "OpLessThan",
+                "OpIsEmpty",
+                "OpIsNotEmpty"
+            ]
+        },
+        "engine.StepExecutionResult": {
+            "type": "object",
+            "properties": {
+                "action_or_reaction": {
+                    "type": "string"
+                },
+                "error": {
+                    "type": "string"
+                },
+                "input_resolved": {
+                    "type": "object",
+                    "additionalProperties": {}
+                },
+                "node_id": {
+                    "type": "string"
+                },
+                "output": {
+                    "type": "object",
+                    "additionalProperties": {}
+                },
+                "service": {
+                    "type": "string"
+                },
+                "success": {
+                    "type": "boolean"
+                }
+            }
+        },
+        "engine.WorkflowCondition": {
+            "type": "object",
+            "required": [
+                "left_operand",
+                "operator"
+            ],
+            "properties": {
+                "left_operand": {
+                    "type": "string",
+                    "example": "{{ trigger.subject }}"
+                },
+                "operator": {
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/engine.ConditionOperator"
+                        }
+                    ],
+                    "example": "contains"
+                },
+                "right_operand": {}
+            }
+        },
+        "engine.WorkflowConditionNode": {
+            "type": "object",
+            "required": [
+                "condition",
+                "id",
+                "then_reactions"
+            ],
+            "properties": {
+                "condition": {
+                    "$ref": "#/definitions/engine.WorkflowCondition"
+                },
+                "else_reactions": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/engine.WorkflowReactionNode"
+                    }
+                },
+                "id": {
+                    "type": "string",
+                    "example": "cond_1"
+                },
+                "then_reactions": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/engine.WorkflowReactionNode"
+                    }
+                }
+            }
+        },
+        "engine.WorkflowDefinition": {
+            "type": "object",
+            "required": [
+                "name",
+                "trigger"
+            ],
+            "properties": {
+                "condition_node": {
+                    "$ref": "#/definitions/engine.WorkflowConditionNode"
+                },
+                "description": {
+                    "type": "string"
+                },
+                "id": {
+                    "type": "string",
+                    "example": "demo-workflow-4-reactions"
+                },
+                "linear_reactions": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/engine.WorkflowReactionNode"
+                    }
+                },
+                "name": {
+                    "type": "string",
+                    "example": "Alerte E-mail \u0026 Dispatch"
+                },
+                "trigger": {
+                    "$ref": "#/definitions/engine.WorkflowTrigger"
+                }
+            }
+        },
+        "engine.WorkflowExecutionResult": {
+            "type": "object",
+            "properties": {
+                "condition_evaluated": {
+                    "$ref": "#/definitions/engine.ConditionEvaluatedInfo"
+                },
+                "logs": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "steps": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/engine.StepExecutionResult"
+                    }
+                },
+                "success": {
+                    "type": "boolean"
+                },
+                "total_steps_executed": {
+                    "type": "integer"
+                },
+                "triggered_at": {
+                    "type": "string"
+                },
+                "workflow_name": {
+                    "type": "string"
+                }
+            }
+        },
+        "engine.WorkflowReactionNode": {
+            "type": "object",
+            "required": [
+                "id",
+                "parameters",
+                "reaction",
+                "service"
+            ],
+            "properties": {
+                "id": {
+                    "type": "string",
+                    "example": "node_1"
+                },
+                "parameters": {
+                    "type": "object",
+                    "additionalProperties": {}
+                },
+                "reaction": {
+                    "type": "string",
+                    "example": "send_channel_message"
+                },
+                "service": {
+                    "type": "string",
+                    "example": "discord"
+                }
+            }
+        },
+        "engine.WorkflowTrigger": {
+            "type": "object",
+            "required": [
+                "action",
+                "id",
+                "service"
+            ],
+            "properties": {
+                "action": {
+                    "type": "string",
+                    "example": "new_email_received"
+                },
+                "id": {
+                    "type": "string",
+                    "example": "trigger"
+                },
+                "parameters": {
+                    "type": "object",
+                    "additionalProperties": {}
+                },
+                "service": {
+                    "type": "string",
+                    "example": "google"
+                }
+            }
+        },
+        "workflows.ErrorResponse": {
+            "type": "object",
+            "properties": {
+                "errors": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "message": {
+                    "type": "string"
+                }
+            }
+        },
+        "workflows.SaveWorkflowResponse": {
+            "type": "object",
+            "properties": {
+                "id": {
+                    "type": "string",
+                    "example": "demo-workflow-4-reactions"
+                },
+                "message": {
+                    "type": "string",
+                    "example": "Workflow validé et enregistré avec succès."
+                },
+                "workflow": {
+                    "$ref": "#/definitions/engine.WorkflowDefinition"
+                }
+            }
+        },
+        "workflows.TriggerExecutionDto": {
+            "type": "object",
+            "required": [
+                "payload"
+            ],
+            "properties": {
+                "payload": {
+                    "type": "object",
+                    "additionalProperties": {}
+                }
+            }
+        }
+    },
+    "tags": [
+        {
+            "description": "Endpoints de découverte dynamique des services",
+            "name": "Service Discovery"
+        },
+        {
+            "description": "Gestion et exécution des chaînes Actions / REActions",
+            "name": "Workflows"
+        }
+    ]
+}
