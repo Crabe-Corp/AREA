@@ -1,0 +1,375 @@
+basePath: /
+definitions:
+  about.AboutResponseDto:
+    properties:
+      client:
+        $ref: '#/definitions/about.ClientInfoDto'
+      server:
+        $ref: '#/definitions/about.ServerInfoDto'
+    type: object
+  about.ActionItemDto:
+    properties:
+      description:
+        example: Déclenché lors de la réception d’un nouvel e-mail
+        type: string
+      name:
+        example: new_email_received
+        type: string
+    type: object
+  about.ClientInfoDto:
+    properties:
+      host:
+        example: 127.0.0.1
+        type: string
+    type: object
+  about.ReactionItemDto:
+    properties:
+      description:
+        example: Poster un message dans un canal Discord
+        type: string
+      name:
+        example: send_channel_message
+        type: string
+    type: object
+  about.ServerInfoDto:
+    properties:
+      current_time:
+        example: 1700000000
+        type: integer
+      services:
+        items:
+          $ref: '#/definitions/about.ServiceItemDto'
+        type: array
+    type: object
+  about.ServiceItemDto:
+    properties:
+      actions:
+        items:
+          $ref: '#/definitions/about.ActionItemDto'
+        type: array
+      name:
+        example: google
+        type: string
+      reactions:
+        items:
+          $ref: '#/definitions/about.ReactionItemDto'
+        type: array
+    type: object
+  engine.ConditionEvaluatedInfo:
+    properties:
+      condition:
+        $ref: '#/definitions/engine.WorkflowCondition'
+      resolved_left: {}
+      result:
+        type: boolean
+    type: object
+  engine.ConditionOperator:
+    enum:
+    - equals
+    - not_equals
+    - contains
+    - not_contains
+    - greater_than
+    - less_than
+    - is_empty
+    - is_not_empty
+    type: string
+    x-enum-varnames:
+    - OpEquals
+    - OpNotEquals
+    - OpContains
+    - OpNotContains
+    - OpGreaterThan
+    - OpLessThan
+    - OpIsEmpty
+    - OpIsNotEmpty
+  engine.StepExecutionResult:
+    properties:
+      action_or_reaction:
+        type: string
+      error:
+        type: string
+      input_resolved:
+        additionalProperties: {}
+        type: object
+      node_id:
+        type: string
+      output:
+        additionalProperties: {}
+        type: object
+      service:
+        type: string
+      success:
+        type: boolean
+    type: object
+  engine.WorkflowCondition:
+    properties:
+      left_operand:
+        example: '{{ trigger.subject }}'
+        type: string
+      operator:
+        allOf:
+        - $ref: '#/definitions/engine.ConditionOperator'
+        example: contains
+      right_operand: {}
+    required:
+    - left_operand
+    - operator
+    type: object
+  engine.WorkflowConditionNode:
+    properties:
+      condition:
+        $ref: '#/definitions/engine.WorkflowCondition'
+      else_reactions:
+        items:
+          $ref: '#/definitions/engine.WorkflowReactionNode'
+        type: array
+      id:
+        example: cond_1
+        type: string
+      then_reactions:
+        items:
+          $ref: '#/definitions/engine.WorkflowReactionNode'
+        type: array
+    required:
+    - condition
+    - id
+    - then_reactions
+    type: object
+  engine.WorkflowDefinition:
+    properties:
+      condition_node:
+        $ref: '#/definitions/engine.WorkflowConditionNode'
+      description:
+        type: string
+      id:
+        example: demo-workflow-4-reactions
+        type: string
+      linear_reactions:
+        items:
+          $ref: '#/definitions/engine.WorkflowReactionNode'
+        type: array
+      name:
+        example: Alerte E-mail & Dispatch
+        type: string
+      trigger:
+        $ref: '#/definitions/engine.WorkflowTrigger'
+    required:
+    - name
+    - trigger
+    type: object
+  engine.WorkflowExecutionResult:
+    properties:
+      condition_evaluated:
+        $ref: '#/definitions/engine.ConditionEvaluatedInfo'
+      logs:
+        items:
+          type: string
+        type: array
+      steps:
+        items:
+          $ref: '#/definitions/engine.StepExecutionResult'
+        type: array
+      success:
+        type: boolean
+      total_steps_executed:
+        type: integer
+      triggered_at:
+        type: string
+      workflow_name:
+        type: string
+    type: object
+  engine.WorkflowReactionNode:
+    properties:
+      id:
+        example: node_1
+        type: string
+      parameters:
+        additionalProperties: {}
+        type: object
+      reaction:
+        example: send_channel_message
+        type: string
+      service:
+        example: discord
+        type: string
+    required:
+    - id
+    - parameters
+    - reaction
+    - service
+    type: object
+  engine.WorkflowTrigger:
+    properties:
+      action:
+        example: new_email_received
+        type: string
+      id:
+        example: trigger
+        type: string
+      parameters:
+        additionalProperties: {}
+        type: object
+      service:
+        example: google
+        type: string
+    required:
+    - action
+    - id
+    - service
+    type: object
+  workflows.ErrorResponse:
+    properties:
+      errors:
+        items:
+          type: string
+        type: array
+      message:
+        type: string
+    type: object
+  workflows.SaveWorkflowResponse:
+    properties:
+      id:
+        example: demo-workflow-4-reactions
+        type: string
+      message:
+        example: Workflow validé et enregistré avec succès.
+        type: string
+      workflow:
+        $ref: '#/definitions/engine.WorkflowDefinition'
+    type: object
+  workflows.TriggerExecutionDto:
+    properties:
+      payload:
+        additionalProperties: {}
+        type: object
+    required:
+    - payload
+    type: object
+host: localhost:8080
+info:
+  contact: {}
+  description: |-
+    Spécification OpenAPI / Swagger pour le moteur AREA Tek3 (équivalent Go du POC NestJS).
+    Valide : Contrat OpenAPI, Service Discovery /about.json, Moteur linéaire/conditionnel (≥ 4 REActions) et Interpolation sécurisée.
+  title: AREA Application Server API (POC Go / Gin)
+  version: 1.0.0
+paths:
+  /about.json:
+    get:
+      description: Retourne la liste des services, actions et réactions supportés
+        ainsi que l’heure serveur et l’IP cliente.
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/about.AboutResponseDto'
+      summary: Service Discovery Endpoint
+      tags:
+      - Service Discovery
+  /api/workflows:
+    get:
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            items:
+              $ref: '#/definitions/engine.WorkflowDefinition'
+            type: array
+      summary: Lister tous les workflows enregistrés
+      tags:
+      - Workflows
+    post:
+      consumes:
+      - application/json
+      description: Vérifie les contraintes structurelles (max 1 condition, 2 branches
+        terminales sans fusion, clés existantes).
+      parameters:
+      - description: Définition du workflow
+        in: body
+        name: workflow
+        required: true
+        schema:
+          $ref: '#/definitions/engine.WorkflowDefinition'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/workflows.SaveWorkflowResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/workflows.ErrorResponse'
+      summary: Créer et valider structurellement un workflow
+      tags:
+      - Workflows
+  /api/workflows/{id}:
+    get:
+      parameters:
+      - description: ID du workflow
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/engine.WorkflowDefinition'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/workflows.ErrorResponse'
+      summary: Récupérer un workflow par son ID
+      tags:
+      - Workflows
+  /api/workflows/{id}/execute:
+    post:
+      consumes:
+      - application/json
+      description: Exécute la chaîne linéaire, évalue la condition et résout dynamiquement
+        les variables {{ ... }}.
+      parameters:
+      - description: ID du workflow
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Payload initial du trigger
+        in: body
+        name: payload
+        required: true
+        schema:
+          $ref: '#/definitions/workflows.TriggerExecutionDto'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/engine.WorkflowExecutionResult'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/workflows.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/workflows.ErrorResponse'
+      summary: Déclencher l’exécution d’un workflow avec un payload initial
+      tags:
+      - Workflows
+swagger: "2.0"
+tags:
+- description: Endpoints de découverte dynamique des services
+  name: Service Discovery
+- description: Gestion et exécution des chaînes Actions / REActions
+  name: Workflows
