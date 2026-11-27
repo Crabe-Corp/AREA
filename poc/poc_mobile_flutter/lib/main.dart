@@ -23,7 +23,7 @@ class NeuilleApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: 'neuille',
+      title: 'AREA',
       debugShowCheckedModeBanner: false,
       theme: ThemeData(
         useMaterial3: true,
@@ -162,7 +162,7 @@ class _HomePageState extends State<HomePage> {
         Semantics(
           header: true,
           child: const Text(
-            'neuille',
+            'AREA',
             style: TextStyle(
               fontSize: 32,
               fontWeight: FontWeight.w800,
