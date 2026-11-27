@@ -1,11 +1,3 @@
-// PoC : page d'accueil "neuille" en Kotlin + Jetpack Compose (un seul fichier).
-//
-// Mise en place :
-//  1. Android Studio > New Project > "Empty Activity" (Compose, Material 3), package com.example.neuille
-//  2. Ajouter dans app/build.gradle(.kts) :
-//       implementation("androidx.compose.material:material-icons-extended")
-//  3. Remplacer MainActivity.kt par ce fichier, puis Run.
-
 package com.example.neuille
 
 import android.os.Bundle
@@ -160,7 +152,7 @@ fun Header() {
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
-            "neuille",
+            "AREA",
             modifier = Modifier.semantics { heading() },
             fontSize = 32.sp,
             fontWeight = FontWeight.ExtraBold,
