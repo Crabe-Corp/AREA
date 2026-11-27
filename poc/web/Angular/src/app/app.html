@@ -1,0 +1,437 @@
+<div class="app-shell">
+  <aside class="sidebar" aria-label="Navigation principale">
+    <div class="brand-row">
+      <a href="#accueil" class="brand-logo" (click)="setTab('accueil', $event)">
+        neuille
+      </a>
+    </div>
+
+    <nav class="nav-list">
+      @for (item of navItems; track item.id) {
+        <button
+          type="button"
+          class="nav-item"
+          [class.is-active]="activeTab() === item.id"
+          (click)="setTab(item.id)"
+        >
+          <app-icon [name]="item.id" />
+          <span>{{ item.label }}</span>
+        </button>
+      }
+    </nav>
+
+    <div class="sidebar-footer">
+      <span class="tech-tag">POC Angular</span>
+    </div>
+  </aside>
+
+  <main class="main-area">
+    <div class="main-inner">
+      <header class="top-header">
+        <div>
+          @switch (activeTab()) {
+            @case ('accueil') {
+              <h1 class="hero-title">
+                Moins de tâches.<br />Plus de temps.
+              </h1>
+              <p class="hero-subtitle">
+                Bonjour Alex, tes routines prennent le relais.
+              </p>
+            }
+            @case ('routines') {
+              <h1 class="hero-title">Mes routines</h1>
+              <p class="hero-subtitle">
+                Active, mets en pause ou teste tes automatisations AREA en un clic.
+              </p>
+            }
+            @case ('explorer') {
+              <h1 class="hero-title">Explorer</h1>
+              <p class="hero-subtitle">
+                Des idées prêtes à l'emploi pour automatiser ton quotidien.
+              </p>
+            }
+            @case ('services') {
+              <h1 class="hero-title">Services</h1>
+              <p class="hero-subtitle">
+                Gère les applications reliées à ton espace neuille.
+              </p>
+            }
+          }
+        </div>
+
+        <div class="notif-wrapper">
+          <button
+            type="button"
+            class="bell-btn"
+            aria-label="Afficher l'activité récente"
+            [attr.aria-expanded]="showNotifications()"
+            (click)="showNotifications.set(!showNotifications())"
+          >
+            <app-icon name="bell" />
+            <span class="bell-dot"></span>
+          </button>
+
+          @if (showNotifications()) {
+            <div class="notif-popover" role="region" aria-label="Notifications récentes">
+              <div class="notif-popover-header">
+                <h3 class="notif-popover-title">Journal d'activité</h3>
+                <span class="status-pill">{{ activities().length }} événements</span>
+              </div>
+              <div class="notif-list">
+                @for (act of recentActivities(); track act.id) {
+                  <div class="notif-item">
+                    <div
+                      class="check-circle"
+                      style="width: 28px; height: 28px; margin-bottom: 0; flex-shrink: 0"
+                    >
+                      <app-icon name="check" />
+                    </div>
+                    <div>
+                      <p class="notif-item-title">{{ act.title }}</p>
+                      <p class="notif-item-meta">{{ act.timeAgo }} · {{ act.status }}</p>
+                    </div>
+                  </div>
+                }
+              </div>
+            </div>
+          }
+        </div>
+      </header>
+
+      @switch (activeTab()) {
+        @case ('accueil') {
+          <section class="cta-banner" aria-label="Création rapide">
+            <div>
+              <h2 class="cta-title">Et si ça se faisait tout seul ?</h2>
+              <p class="cta-subtitle">Relie un déclencheur à une action.</p>
+            </div>
+            <button
+              type="button"
+              class="primary-btn"
+              (click)="showCreateModal.set(true)"
+            >
+              <app-icon name="plus" />
+              <span>Créer une routine</span>
+            </button>
+          </section>
+
+          <section class="home-grid" aria-label="Aperçu des routines">
+            <div class="section-header-row">
+              <h2 class="section-title">Mes routines</h2>
+              <span class="status-pill">{{ activeBadgeLabel() }}</span>
+            </div>
+
+            <div class="routines-stack">
+              @for (routine of homeRoutines(); track routine.id) {
+                <article class="routine-card">
+                  <div class="routine-card-left">
+                    <div class="icon-badge" [class]="routine.tone">
+                      <app-icon [name]="routine.icon" />
+                    </div>
+                    <div>
+                      <h3 class="routine-title">{{ routine.title }}</h3>
+                      <p class="routine-trigger">{{ routine.trigger }}</p>
+                      <div class="routine-action">
+                        <span class="routine-action-arrow">
+                          <app-icon name="arrow" />
+                        </span>
+                        <span>{{ routine.action }}</span>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div class="routine-controls">
+                    <button
+                      type="button"
+                      role="switch"
+                      [attr.aria-checked]="routine.active"
+                      [attr.aria-label]="'Activer ' + routine.title"
+                      class="switch-btn"
+                      [class.is-on]="routine.active"
+                      (click)="toggleRoutine(routine.id)"
+                    >
+                      <span class="switch-thumb"></span>
+                    </button>
+                  </div>
+                </article>
+              }
+            </div>
+
+            <aside class="meanwhile-card" aria-label="Activité récente">
+              <h3 class="meanwhile-title">Pendant ce temps...</h3>
+              <div class="check-circle">
+                <app-icon name="check" />
+              </div>
+              <p class="meanwhile-event">{{ latestActivity().title }}</p>
+              <p class="meanwhile-meta">
+                {{ latestActivity().timeAgo }} · {{ latestActivity().status }}
+              </p>
+            </aside>
+          </section>
+        }
+
+        @case ('routines') {
+          <section aria-label="Toutes les routines">
+            <div class="toolbar-row">
+              <div class="filter-pills">
+                <button
+                  type="button"
+                  class="filter-pill"
+                  [class.is-active]="routineFilter() === 'all'"
+                  (click)="routineFilter.set('all')"
+                >
+                  Toutes ({{ routines().length }})
+                </button>
+                <button
+                  type="button"
+                  class="filter-pill"
+                  [class.is-active]="routineFilter() === 'active'"
+                  (click)="routineFilter.set('active')"
+                >
+                  Actives ({{ activeCount() }})
+                </button>
+                <button
+                  type="button"
+                  class="filter-pill"
+                  [class.is-active]="routineFilter() === 'paused'"
+                  (click)="routineFilter.set('paused')"
+                >
+                  En pause ({{ pausedCount() }})
+                </button>
+              </div>
+
+              <button
+                type="button"
+                class="primary-btn"
+                (click)="showCreateModal.set(true)"
+              >
+                <app-icon name="plus" />
+                <span>Créer une routine</span>
+              </button>
+            </div>
+
+            <div class="routines-stack">
+              @for (routine of filteredRoutines(); track routine.id) {
+                <article class="routine-card">
+                  <div class="routine-card-left">
+                    <div class="icon-badge" [class]="routine.tone">
+                      <app-icon [name]="routine.icon" />
+                    </div>
+                    <div>
+                      <h3 class="routine-title">{{ routine.title }}</h3>
+                      <p class="routine-trigger">{{ routine.trigger }}</p>
+                      <div class="routine-action">
+                        <span class="routine-action-arrow">
+                          <app-icon name="arrow" />
+                        </span>
+                        <span>{{ routine.action }}</span>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div class="routine-controls">
+                    <button
+                      type="button"
+                      class="ghost-btn"
+                      (click)="simulateRoutine(routine)"
+                    >
+                      Simuler
+                    </button>
+                    <button
+                      type="button"
+                      role="switch"
+                      [attr.aria-checked]="routine.active"
+                      [attr.aria-label]="'Activer ' + routine.title"
+                      class="switch-btn"
+                      [class.is-on]="routine.active"
+                      (click)="toggleRoutine(routine.id)"
+                    >
+                      <span class="switch-thumb"></span>
+                    </button>
+                  </div>
+                </article>
+              }
+            </div>
+          </section>
+        }
+
+        @case ('explorer') {
+          <section aria-label="Catalogue de modèles">
+            <div class="toolbar-row">
+              <div class="filter-pills">
+                @for (cat of categories; track cat) {
+                  <button
+                    type="button"
+                    class="filter-pill"
+                    [class.is-active]="categoryFilter() === cat"
+                    (click)="categoryFilter.set(cat)"
+                  >
+                    {{ cat }}
+                  </button>
+                }
+              </div>
+            </div>
+
+            <div class="cards-grid">
+              @for (tpl of filteredTemplates(); track tpl.id) {
+                <article class="catalog-card">
+                  <div class="catalog-card-top">
+                    <div class="catalog-header">
+                      <div class="icon-badge" [class]="tpl.tone">
+                        <app-icon [name]="tpl.icon" />
+                      </div>
+                      <span class="category-chip">{{ tpl.category }}</span>
+                    </div>
+                    <div>
+                      <h3 class="routine-title">{{ tpl.title }}</h3>
+                      <p class="routine-trigger">{{ tpl.trigger }}</p>
+                      <div class="routine-action">
+                        <span class="routine-action-arrow">
+                          <app-icon name="arrow" />
+                        </span>
+                        <span>{{ tpl.action }}</span>
+                      </div>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    class="secondary-btn"
+                    (click)="adoptTemplate(tpl)"
+                  >
+                    Utiliser ce modèle
+                  </button>
+                </article>
+              }
+            </div>
+          </section>
+        }
+
+        @case ('services') {
+          <section aria-label="Services connectés">
+            <div class="cards-grid">
+              @for (srv of services(); track srv.id) {
+                <article class="catalog-card">
+                  <div class="catalog-card-top">
+                    <div class="catalog-header">
+                      <div class="icon-badge" [class]="srv.tone">
+                        <app-icon [name]="srv.icon" />
+                      </div>
+                      <span [class]="srv.connected ? 'status-pill' : 'category-chip'">
+                        {{ srv.connected ? 'Connecté' : 'Disponible' }}
+                      </span>
+                    </div>
+                    <div>
+                      <h3 class="routine-title">{{ srv.name }}</h3>
+                      <p class="routine-trigger">{{ srv.description }}</p>
+                      <p class="service-meta">{{ srv.account }}</p>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    class="secondary-btn"
+                    [class.is-connected]="srv.connected"
+                    (click)="toggleService(srv.id)"
+                  >
+                    {{ srv.connected ? 'Déconnecter' : 'Connecter le service' }}
+                  </button>
+                </article>
+              }
+            </div>
+          </section>
+        }
+      }
+    </div>
+  </main>
+
+  @if (showCreateModal()) {
+    <div
+      class="modal-backdrop"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="ng-modal-title"
+    >
+      <div class="modal-card">
+        <div class="modal-header">
+          <h2 id="ng-modal-title" class="modal-title">Nouvelle routine</h2>
+          <button
+            type="button"
+            class="close-btn"
+            aria-label="Fermer"
+            (click)="showCreateModal.set(false)"
+          >
+            ×
+          </button>
+        </div>
+
+        <form (ngSubmit)="createRoutine()">
+          <div class="form-group">
+            <label class="form-label" for="ng-title">Nom de la routine</label>
+            <input
+              id="ng-title"
+              name="title"
+              class="form-input"
+              placeholder="Ex. Sauvegarde photo automatique"
+              [(ngModel)]="newTitle"
+              required
+            />
+          </div>
+
+          <div class="form-group">
+            <label class="form-label" for="ng-trigger">Déclencheur (Action)</label>
+            <input
+              id="ng-trigger"
+              name="trigger"
+              class="form-input"
+              [(ngModel)]="newTrigger"
+              required
+            />
+          </div>
+
+          <div class="form-group">
+            <label class="form-label" for="ng-action">Réaction associée</label>
+            <input
+              id="ng-action"
+              name="action"
+              class="form-input"
+              [(ngModel)]="newAction"
+              required
+            />
+          </div>
+
+          <div class="form-group">
+            <label class="form-label" for="ng-style">Ambiance d'icône</label>
+            <select
+              id="ng-style"
+              name="stylePreset"
+              class="form-select"
+              [(ngModel)]="stylePreset"
+            >
+              <option value="lavender:sparkles">Lavande · Automatisation</option>
+              <option value="peach:pin">Pêche · Lieu & Maison</option>
+              <option value="lavender:mail">Lavande · Courrier</option>
+              <option value="sky:cloud">Ciel · Météo</option>
+              <option value="sage:music">Sauge · Média</option>
+            </select>
+          </div>
+
+          <div class="modal-actions">
+            <button
+              type="button"
+              class="ghost-btn"
+              (click)="showCreateModal.set(false)"
+            >
+              Annuler
+            </button>
+            <button
+              type="submit"
+              class="primary-btn"
+              style="min-width: 160px; padding: 11px 20px"
+            >
+              Activer la routine
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  }
+</div>
