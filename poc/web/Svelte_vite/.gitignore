@@ -1,0 +1,6 @@
+node_modules
+dist
+dist-ssr
+.svelte-kit
+*.local
+*.tsbuildinfo
