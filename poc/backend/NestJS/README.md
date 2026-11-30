@@ -1,10 +1,10 @@
-# ⚙️ POC NestJS — Application Server (AREA Tek3)
+# POC NestJS — Application Server (AREA Tek3)
 
 Ce dossier contient la preuve de concept (**POC**) réalisée pour évaluer **NestJS (TypeScript)** en tant que serveur d'application pour le projet AREA (Epitech Tek3).
 
 ---
 
-## 🎯 Hypothèses Validées par le POC
+## Hypothèses Validées par le POC
 
 Ce POC a été conçu pour valider concrètement l'ensemble des contraintes critiques du sujet AREA et du **Milestone 1 (Plan)** :
 
@@ -18,7 +18,7 @@ Ce POC a été conçu pour valider concrètement l'ensemble des contraintes crit
 
 ---
 
-## 🏗️ Architecture du POC
+## Architecture du POC
 
 ```text
 poc/backend/NestJS/
@@ -51,7 +51,7 @@ poc/backend/NestJS/
 
 ---
 
-## 🚀 Démarrage Rapide
+## Démarrage Rapide
 
 ### 1. Installation des dépendances
 ```bash
@@ -77,7 +77,7 @@ Le serveur démarre sur le port `8080` (ou la variable d'environnement `$PORT`).
 
 ---
 
-## 📡 Endpoints Clés Disponibles
+## Endpoints Clés Disponibles
 
 - **Documentation Swagger UI** : `http://localhost:8080/api-docs`
 - **Spécification OpenAPI v3 (JSON brut)** : `http://localhost:8080/api-docs-json`
@@ -101,7 +101,7 @@ curl -X POST http://localhost:8080/api/workflows/demo-workflow-4-reactions/execu
 
 ---
 
-## 📊 Synthèse pour le Rapport Milestone 1 (Plan)
+## Synthèse pour le Rapport Milestone 1 (Plan)
 
 - **Temps d'exécution des tests** : ~6-7 secondes pour l'ensemble des 12 tests automatisés.
 - **Sécurité** : Aucune fonction `eval()` ou risque de RCE ; isolation des contextes par injection via `InterpolatorService`.
