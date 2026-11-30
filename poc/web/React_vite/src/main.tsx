@@ -1,6 +1,6 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
-import './styles/neuille.css';
+import './styles/area.css';
 import App from './App';
 
 createRoot(document.getElementById('root')!).render(

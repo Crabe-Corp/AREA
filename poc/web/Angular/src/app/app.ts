@@ -169,7 +169,7 @@ export class App {
           ? {
               ...s,
               connected: !s.connected,
-              account: !s.connected ? 'alex@neuille.app' : 'Non connecté',
+              account: !s.connected ? 'alex@area.app' : 'Non connecté',
             }
           : s,
       ),

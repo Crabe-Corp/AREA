@@ -145,7 +145,7 @@ export default function App() {
           ? {
               ...srv,
               connected: !srv.connected,
-              account: !srv.connected ? 'alex@neuille.app' : 'Non connecté',
+              account: !srv.connected ? 'alex@area.app' : 'Non connecté',
             }
           : srv,
       ),
@@ -166,7 +166,7 @@ export default function App() {
               setActiveTab('accueil');
             }}
           >
-            neuille
+            area
           </a>
         </div>
 
@@ -225,7 +225,7 @@ export default function App() {
                 <>
                   <h1 className="hero-title">Services</h1>
                   <p className="hero-subtitle">
-                    Gère les applications reliées à ton espace neuille.
+                    Gère les applications reliées à ton espace area.
                   </p>
                 </>
               )}

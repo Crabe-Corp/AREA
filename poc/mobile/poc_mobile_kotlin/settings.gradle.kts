@@ -22,6 +22,6 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "neuille"
+rootProject.name = "area"
 include(":app")
  
