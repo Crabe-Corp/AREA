@@ -1,0 +1,17 @@
+{
+  "name": "neuille-svelte-vite-poc",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite --port 5174",
+    "build": "vite build",
+    "preview": "vite preview --port 4174"
+  },
+  "devDependencies": {
+    "@sveltejs/vite-plugin-svelte": "^7.3.2",
+    "svelte": "^5.59.1",
+    "typescript": "~5.8.3",
+    "vite": "^8.3.8"
+  }
+}
