@@ -1,9 +1,9 @@
-// PoC : page d'accueil "neuille" en Flutter (un seul fichier).
+// PoC : page d'accueil "area" en Flutter (un seul fichier).
 // Usage : flutter create poc && remplacer lib/main.dart par ce fichier && flutter run
 
 import 'package:flutter/material.dart';
 
-void main() => runApp(const NeuilleApp());
+void main() => runApp(const AreaApp());
 
 class AppColors {
   static const bg = Color(0xFFF7F5EF);
@@ -17,8 +17,8 @@ class AppColors {
   static const orangeInk = Color(0xFF8A4B1F);
 }
 
-class NeuilleApp extends StatelessWidget {
-  const NeuilleApp({super.key});
+class AreaApp extends StatelessWidget {
+  const AreaApp({super.key});
 
   @override
   Widget build(BuildContext context) {

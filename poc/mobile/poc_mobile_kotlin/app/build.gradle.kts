@@ -4,13 +4,13 @@ plugins {
 }
 
 android {
-    namespace = "com.example.neuille"
+    namespace = "com.example.area"
     compileSdk {
         version = release(37)
     }
 
     defaultConfig {
-        applicationId = "com.example.neuille"
+        applicationId = "com.example.area"
         minSdk = 24
         targetSdk = 37
         versionCode = 1

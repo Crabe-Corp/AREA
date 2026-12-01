@@ -1,0 +1,163 @@
+# ==============================================================================
+# AREA — Maquette (Mini-Application d'exploration — Milestone 1)
+# ==============================================================================
+# Architecture inspirée de poc/infra/docker-infra-schema.drawio.png :
+# - 3 réseaux isolés : frontend_network, data_network, service_network
+# - Reverse Proxy Nginx unique + volume partagé /apk pour le client mobile
+# - Versions verrouillées (zéro tag :latest / :stable)
+#
+# Démarrage (Web + API + Postgres + Redis) :
+#   cd maquette
+#   cp .env.example .env
+#   docker compose up --build
+#
+# Démarrage incluant le build de l'APK Flutter :
+#   docker compose --profile mobile up --build
+# ==============================================================================
+
+name: area-maquette
+
+services:
+  # ----------------------------------------------------------------------------
+  # 1. Reverse Proxy (Point d'entrée unique : Web + API + téléchargement /client.apk)
+  # ----------------------------------------------------------------------------
+  reverse_proxy:
+    image: nginx:1.27.3-alpine
+    container_name: area-maquette-proxy
+    restart: unless-stopped
+    ports:
+      - "${PROXY_PORT:-8081}:80"
+    volumes:
+      - ./reverse-proxy/nginx.conf:/etc/nginx/conf.d/default.conf:ro,z
+      - apk_data:/apk:ro
+    depends_on:
+      api:
+        condition: service_healthy
+      client_web:
+        condition: service_started
+    networks:
+      - frontend_network
+
+  # ----------------------------------------------------------------------------
+  # 2. Client Web (React + Vite servi par Nginx)
+  # ----------------------------------------------------------------------------
+  client_web:
+    build:
+      context: ./web
+      dockerfile: Dockerfile
+    image: area-maquette-web:1.0.0
+    container_name: area-maquette-web
+    restart: unless-stopped
+    networks:
+      - frontend_network
+
+  # ----------------------------------------------------------------------------
+  # 3. Client Mobile (Builder Flutter -> dépose client.apk dans le volume /apk)
+  # Activé via : docker compose --profile mobile up --build
+  # ----------------------------------------------------------------------------
+  client_mobile:
+    profiles: ["mobile"]
+    build:
+      context: ./mobile
+      dockerfile: Dockerfile
+    image: area-maquette-mobile:1.0.0
+    container_name: area-maquette-mobile
+    restart: "no"
+    volumes:
+      - apk_data:/apk
+    networks:
+      - frontend_network
+
+  # ----------------------------------------------------------------------------
+  # 4. API Back-end (FastAPI — /about.json, /api/workflows, /docs)
+  # ----------------------------------------------------------------------------
+  api:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    image: area-maquette-api:1.0.0
+    container_name: area-maquette-api
+    restart: unless-stopped
+    ports:
+      - "${API_PORT:-8080}:8080"
+    environment:
+      - DATABASE_URL=postgresql://${POSTGRES_USER:?POSTGRES_USER doit être défini dans .env}:${POSTGRES_PASSWORD:?POSTGRES_PASSWORD doit être défini dans .env}@postgres:5432/${POSTGRES_DB:?POSTGRES_DB doit être défini dans .env}
+      - REDIS_URL=redis://redis:6379
+      - JWT_SECRET=${JWT_SECRET:?JWT_SECRET doit être défini dans .env}
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    networks:
+      - frontend_network
+      - data_network
+      - service_network
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8080/about.json"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+
+  # ----------------------------------------------------------------------------
+  # 5. Base de données PostgreSQL (isolée sur data_network)
+  # ----------------------------------------------------------------------------
+  postgres:
+    image: postgres:16.6-alpine
+    container_name: area-maquette-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:?POSTGRES_USER doit être défini dans .env}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD doit être défini dans .env}
+      POSTGRES_DB: ${POSTGRES_DB:?POSTGRES_DB doit être défini dans .env}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    networks:
+      - data_network
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:?POSTGRES_USER doit être défini dans .env} -d ${POSTGRES_DB:?POSTGRES_DB doit être défini dans .env}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 5s
+
+  # ----------------------------------------------------------------------------
+  # 6. Cache & Queue Redis (isolé sur data_network)
+  # ----------------------------------------------------------------------------
+  redis:
+    image: redis:7.4.2-alpine
+    container_name: area-maquette-redis
+    restart: unless-stopped
+    volumes:
+      - redis_data:/data
+    networks:
+      - data_network
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 5s
+
+# ==============================================================================
+# Réseaux isolés (alignés sur poc/infra/docker-infra-schema.drawio.png)
+# ==============================================================================
+networks:
+  frontend_network:
+    driver: bridge
+  data_network:
+    driver: bridge
+  service_network:
+    driver: bridge
+
+# ==============================================================================
+# Volumes persistants & volume partagé APK
+# ==============================================================================
+volumes:
+  postgres_data:
+    driver: local
+  redis_data:
+    driver: local
+  apk_data:
+    driver: local

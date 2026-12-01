@@ -134,7 +134,7 @@
         ? {
             ...s,
             connected: !s.connected,
-            account: !s.connected ? 'alex@neuille.app' : 'Non connecté',
+            account: !s.connected ? 'alex@area.app' : 'Non connecté',
           }
         : s,
     );
@@ -152,7 +152,7 @@
           activeTab = 'accueil';
         }}
       >
-        neuille
+        area
       </a>
     </div>
 
@@ -199,7 +199,7 @@
           {:else}
             <h1 class="hero-title">Services</h1>
             <p class="hero-subtitle">
-              Gère les applications reliées à ton espace neuille.
+              Gère les applications reliées à ton espace area.
             </p>
           {/if}
         </div>

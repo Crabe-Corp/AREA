@@ -1,4 +1,4 @@
-# Node / NestJS
+# Node / NestJS / React Vite
 node_modules/
 dist/
 coverage/
@@ -13,6 +13,17 @@ __pycache__/
 .venv/
 venv/
 
+# Flutter / Android / Mobile
+.dart_tool/
+.flutter-plugins
+.flutter-plugins-dependencies
+.packages
+build/
+builds/
+*.apk
+.gradle/
+**/android/local.properties
+
 # Go
 *.exe
 *.test
@@ -23,8 +34,15 @@ venv/
 *.sqlite
 *.sqlite3
 
+# IDE, AI configs & secrets (ne jamais push mcp.json / clés API)
+.vscode/
+.gemini/
+.idea/
+*.log
+
 # Environment & OS
 .env
 .env.local
+.env.*.local
 .DS_Store
 Thumbs.db

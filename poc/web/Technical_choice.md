@@ -2,10 +2,10 @@
 
 | Métadonnée | Détail |
 | :--- | :--- |
-| **Projet** | **AREA — neuille** (*Action · REAction* — Epitech Tek3) |
+| **Projet** | **AREA — area** (*Action · REAction* — Epitech Tek3) |
 | **Périmètre** | Application Web Front-End (`poc/web/` → futur service `client_web`) |
 | **Candidats évalués** | **React 19 + Vite 8**, **Svelte 5 + Vite 8**, **Angular 22** |
-| **Direction Artistique** | Identité **neuille** (*« Moins de tâches. Plus de temps. »*) |
+| **Direction Artistique** | Identité **area** (*« Moins de tâches. Plus de temps. »*) |
 | **Décision retenue** | **React 19 + TypeScript + Vite 8** |
 
 ---
@@ -19,7 +19,7 @@ Pour arrêter un choix technologique objectif lors du Milestone 1, nous avons r�
 - [`poc/web/Svelte_vite`](./Svelte_vite) — **Svelte 5 (Runes) + TypeScript + Vite 8**
 - [`poc/web/Angular`](./Angular) — **Angular 22 (Standalone + Signals) + TypeScript**
 
-Chaque prototype implémente intégralement la maquette **neuille** (`Plus Jakarta Sans`, palette `#f8f6f1` / `#ebe2fa` / `#7043ca` / `#e4ecdd` / `#fbe6d5`, icônes SVG vectorielles dédiées, responsive desktop/mobile) ainsi que le même périmètre interactif :
+Chaque prototype implémente intégralement la maquette **area** (`Plus Jakarta Sans`, palette `#f8f6f1` / `#ebe2fa` / `#7043ca` / `#e4ecdd` / `#fbe6d5`, icônes SVG vectorielles dédiées, responsive desktop/mobile) ainsi que le même périmètre interactif :
 1. **Accueil** : compteur temps réel de routines actives (`2 actives`), activation/pause par interrupteurs accessibles (`role="switch"`), encart d'activité *« Pendant ce temps... »* et centre de notifications.
 2. **Routines** : filtrage par état (`Toutes`, `Actives`, `En pause`) et simulation d'exécution à chaud alimentant le journal d'événements.
 3. **Explorer** : catalogue de modèles AREA filtrables par thématique (`Maison`, `Productivité`, `Tech`) et instanciables en un clic.
@@ -68,7 +68,7 @@ Les métriques ci-dessous ont été relevées sur la même machine de développe
 - **Adéquation fonctionnelle maximale avec les besoins futurs d'AREA** :
   - **Constructeur de routines et graphes** : accès natif à `@xyflow/react` (*React Flow*), référence industrielle pour représenter et éditer visuellement des chaînes *Trigger → Condition → REActions* si l'interface évolue au-delà de la liste linéaire.
   - **Synchronisation API et formulaires dynamiques** : intégration éprouvée avec `@tanstack/react-query` (cache de `/about.json`, rafraîchissement automatique du flux *« Pendant ce temps... »*), `react-hook-form` et `zod` pour générer et valider dynamiquement les champs propres à chaque Action/REAction.
-  - **Accessibilité (exigence Epitech)** : écosystème mature de primitives *headless* conformes WAI-ARIA (`Radix UI` / `React Aria`) permettant de préserver à 100 % la Direction Artistique **neuille** sur-mesure sans sacrifier la navigation clavier ni les lecteurs d'écran.
+  - **Accessibilité (exigence Epitech)** : écosystème mature de primitives *headless* conformes WAI-ARIA (`Radix UI` / `React Aria`) permettant de préserver à 100 % la Direction Artistique **area** sur-mesure sans sacrifier la navigation clavier ni les lecteurs d'écran.
 - **Expérience développeur (DX) et homogénéité TypeScript** :
   - Contrairement aux templates propriétaires d'Angular ou de Svelte, le **TSX** reste du TypeScript pur vérifié de bout en bout par `tsc -b` en moins de `200 ms` avec Vite 8.
   - Les contrats de données (`Routine`, `ServiceIntegration`, schémas DTO d'`about.json`) se partagent sans friction avec une codebase serveur/outillage TypeScript et les tests automatisés (`Vitest` / `Playwright`).
@@ -97,7 +97,7 @@ Nous retenons **React 19 + TypeScript + Vite 8** pour le développement du servi
 
 ### Garde-fous architecturaux retenus pour la suite du projet
 Pour encadrer la souplesse de React et garantir une base de code exemplaire à grande échelle :
-1. **Découpage modulaire par domaine (`feature-based`)** : séparation stricte entre `features/routines`, `features/services`, `features/auth`, `components/ui` (design system **neuille** tokenisé en variables CSS) et `lib/api` (client HTTP typé sur `/about.json`).
+1. **Découpage modulaire par domaine (`feature-based`)** : séparation stricte entre `features/routines`, `features/services`, `features/auth`, `components/ui` (design system **area** tokenisé en variables CSS) et `lib/api` (client HTTP typé sur `/about.json`).
 2. **Code-splitting par route (`React.lazy`)** : chargement différé des vues secondaires (`Explorer`, éditeur avancé, logs détaillés) afin de maintenir le bundle initial sous `80 kB` gzip.
 3. **Conteneurisation légère (`client_web`)** : build multi-stage Docker (`node:22-alpine` pour `npm ci && npm run build`, puis serveur statique `nginx:alpine` non-root exposant le port `8081` / `3000`).
 
