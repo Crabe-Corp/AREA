@@ -1,28 +1,28 @@
-# Dossier Security Evidence (SEC-*)
+# Security Evidence Dossier (SEC-*)
 
-# 🛡️ Dossier Security Evidence (SEC-\*)
-> **Principe de défense** : *Le travail de sécurité doit être démontré, pas seulement décrit.* L'évaluateur peut choisir n'importe quelle affirmation de ce dossier et demander une reproduction **en direct**. Une affirmation non reproductible n'est pas validée.
-> ⚠️ **Interdiction absolue** d'inclure de vrais credentials, tokens ou données personnelles dans les preuves.
+# 🛡️ Security Evidence Dossier (SEC-\*)
+> **Defense Principle**: *Security work must be demonstrated, not just described.* The evaluator may pick any claim in this dossier and request a **live** reproduction. A non-reproducible claim is not validated.
+> ⚠️ **Strict prohibition** against including real credentials, tokens, or personal data in the evidence.
 ---
-## 📋 Template d'Entrée de Preuve (À dupliquer par feature `SEC-*`)
-### 🔐 Feature : `SEC-...` — [Nom de la feature]
-- **Security claim** : *[Affirmation de sécurité démontrée]*
-- **Responsable** : *[Membre]*
+## 📋 Evidence Entry Template (Duplicate per `SEC-*` feature)
+### 🔐 Feature: `SEC-...` — [Feature name]
+- **Security claim**: *[Demonstrated security claim]*
+- **Owner**: *[Member]*
 #### 1. Attack Scenario
-- **Attaquant & point de départ** : *[Ce qu'il peut faire, d'où il part]*
-- **Cible / actif à risque** : *[Données, tokens, service interne...]*
-- **Action effectuée** : *[Requête, payload, boucle d'attaque...]*
-- **Impact attendu sans protection** : *[Ce qui se passerait si la défense n'existait pas]*
+- **Attacker & starting point**: *[What they can do, where they start from]*
+- **Target / asset at risk**: *[Data, tokens, internal service...]*
+- **Action performed**: *[Request, payload, attack loop...]*
+- **Expected impact without protection**: *[What would happen if the defense did not exist]*
 #### 2. Reproduction
 ```bash
-# Commande, requête curl, script ou cas de test le plus court possible
-# (sans configuration manuelle non documentée)
+# Shortest possible command, curl request, script, or test case
+# (without undocumented manual configuration)
 ```
-#### 3. Observed Evidence (Avant / Sans protection)
-- *[Réponse HTTP, résultat de test, log sanitizé, trace ou capture prouvant que le scénario a été exercé]*
+#### 3. Observed Evidence (Before / Without protection)
+- *[HTTP response, test result, sanitized log, trace, or screenshot proving the scenario was exercised]*
 #### 4. Protection
-- *[Mécanisme exact qui bloque, limite ou détecte l'attaque, et emplacement précis dans le code/infra]*
-#### 5. Verification (Contre le produit protégé)
-- *[Re-exécution du scénario d'attaque + résultat observable permettant de distinguer une attaque bloquée d'un scénario jamais exécuté]*
+- *[Exact mechanism that blocks, limits, or detects the attack, and precise location in code/infra]*
+#### 5. Verification (Against the protected product)
+- *[Re-execution of the attack scenario + observable result distinguishing a blocked attack from an unexecuted scenario]*
 #### 6. Limits & Residual Risks
-- *[Ce que la protection ne couvre PAS, hypothèses et risques résiduels connus]*
+- *[What the protection does NOT cover, assumptions, and known residual risks]*

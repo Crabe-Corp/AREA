@@ -1,11 +1,11 @@
-# Milestone 2 — Minimum Viable Product (S+4)
+# Milestone 2 — Minimum Viable Product (W+4)
 
-Ce dossier regroupe le **Dossier Security Evidence (****`SEC-*`****)** (scénarios d'attaque, reproduction, vérification live) et les **Checklists officielles des 3 jalons**.
-**Suivi des Changements de Plan & Pivots (MVP)**
-**Guide Déploiement Reproductible (Docker & APK)**
-## 📋 Checklist — Milestone 2 (S+4)
-- [ ] Produit déployable de manière reproductible (docker compose up + APK Android)
-- [ ] 1 workflow E2E fonctionnel : 1 Trigger + ≥ 2 REActions + 1 Condition
-- [ ] 1ère documentation technique + OpenAPI v3 servie sur tous les endpoints MVP
-- [ ] Progrès observables sur ≥ 1/3 des points catalogue (≥ 3 pts)
-- [ ] CI/CD actif sur chaque PR/commit (linter + tests + build) + analyse des changements de plan
+This folder contains the **Security Evidence Dossier (`SEC-*`)** (attack scenarios, reproduction, live verification) and the **official checklists for all 3 milestones**.
+**Plan Changes & Pivots Tracker (MVP)**
+**Reproducible Deployment Guide (Docker & APK)**
+## 📋 Checklist — Milestone 2 (W+4)
+- [ ] Reproducibly deployable product (docker compose up + Android APK)
+- [ ] 1 working E2E workflow: 1 Trigger + ≥ 2 REActions + 1 Condition
+- [ ] Initial technical documentation + OpenAPI v3 served on all MVP endpoints
+- [ ] Observable progress on ≥ 1/3 of catalog points (≥ 3 pts)
+- [ ] Active CI/CD on every PR/commit (linter + tests + build) + analysis of plan changes

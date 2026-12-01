@@ -1,19 +1,19 @@
-# Suivi des Changements de Plan & Pivots (MVP)
+# Plan Changes & Pivots Tracker (MVP)
 
-> **Exigence Milestone 2** : *Un plan modifié n'est pas inférieur à un plan figé.* Documenter la **preuve** qui a causé le changement et le **coût** de la décision.
+> **Milestone 2 Requirement**: *A modified plan is not inferior to a frozen plan.* Document the **evidence** that caused the change and the **cost** of the decision.
 <table header-row="true">
 <tr>
 <td>Date</td>
-<td>Élément modifié</td>
-<td>Raison / Preuve observée</td>
-<td>Coût / Impact sur le planning</td>
-<td>Validé par</td>
+<td>Modified Item</td>
+<td>Reason / Observed Evidence</td>
+<td>Cost / Schedule Impact</td>
+<td>Approved by</td>
 </tr>
 <tr>
 <td>[YYYY-MM-DD]</td>
-<td>[Ex: Remplacement Service X / Tech Y]</td>
-<td>[Ex: Limite API / POC non concluant]</td>
-<td>[Ex: +2 jours]</td>
-<td>[Équipe]</td>
+<td>[E.g.: Replaced Service X / Tech Y]</td>
+<td>[E.g.: API limit / Inconclusive POC]</td>
+<td>[E.g.: +2 days]</td>
+<td>[Team]</td>
 </tr>
 </table>

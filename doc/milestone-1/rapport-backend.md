@@ -1,92 +1,92 @@
-# Rapport Techno & POC — Back-end (Application Server)
+# Tech & POC Report — Back-end (Application Server)
 
-> **Milestone 1 (Plan)** — Ce document compare les options serveur (sécurité incluse), présente la preuve pratique (POC) et justifie le choix final.
+> **Milestone 1 (Plan)** — This document compares server options (including security), presents the practical proof (POC), and justifies the final choice.
 ---
-## 1. Besoins & Contraintes à Couvrir (Checklist Sujet)
-- [x] **Spécification OpenAPI v3** : Exposition complète avec interface navigable (Swagger `/docs` & `/redoc`, JSON `/openapi.json`), couvrant toutes les routes et erreurs. Tests automatisés vérifiant la conformité spec ↔ implémentation.
-- [x] **Séparation stricte** : Interdiction des frameworks full-stack englobant le rendu UI (API REST pure).
-- [x] **Découverte dynamique** : Endpoint `/about.json` exposant Services, Actions et REActions (identifiants, descriptions, paramètres) via un `ServiceRegistry` dynamique sans hard-coding côté client.
-- [x] **Moteur de workflows** : Chaîne linéaire, max 1 condition non imbriquée, 2 branches terminales sans fusion (`then_reactions` / `else_reactions`), démo ≥ 4 REActions (sans encoder 4 comme max structurel). Validation structurelle à la sauvegarde (`WorkflowValidator`).
-- [x] **Interpolation sécurisée** : Substitution des clés `{{ trigger.key }}` / `{{ node_id.key }}` uniquement sur clés déclarées, gestion déterministe des valeurs manquantes (`InterpolationError`), **jamais d'évaluation de code utilisateur** (zéro `eval()` / `exec()`, blocage des attributs spéciaux `__class__` / `__proto__`).
-- [ ] **Hooks & Authentification** : Hooks autonomes sans doublons ; auth locale + SSO **OIDC** + délégation **OAuth2** (cycle de vie & refresh tokens) — *planifié pour le Milestone 2 (MVP)*.
+## 1. Requirements & Constraints to Cover (Project Checklist)
+- [x] **OpenAPI v3 Specification**: Full exposure with browsable UI (Swagger `/docs` & `/redoc`, JSON `/openapi.json`), covering all routes and errors. Automated tests verifying spec ↔ implementation conformance.
+- [x] **Strict Separation**: Prohibition of full-stack frameworks encompassing UI rendering (pure REST API).
+- [x] **Dynamic Discovery**: `/about.json` endpoint exposing Services, Actions, and REActions (identifiers, descriptions, parameters) via a dynamic `ServiceRegistry` without client-side hard-coding.
+- [x] **Workflow Engine**: Linear chain, max 1 non-nested condition, 2 terminal branches without merging (`then_reactions` / `else_reactions`), demo ≥ 4 REActions (without hard-coding 4 as a structural max). Structural validation on save (`WorkflowValidator`).
+- [x] **Secure Interpolation**: Substitution of `{{ trigger.key }}` / `{{ node_id.key }}` keys only on declared keys, deterministic handling of missing values (`InterpolationError`), **never any user code evaluation** (zero `eval()` / `exec()`, blocking special attributes `__class__` / `__proto__`).
+- [ ] **Hooks & Authentication**: Autonomous deduplicated hooks; local auth + **OIDC** SSO + **OAuth2** delegation (lifecycle & refresh tokens) — *planned for Milestone 2 (MVP)*.
 ---
-## 2. Comparatif des Alternatives (État de l'art)
+## 2. Comparison of Alternatives (State of the Art)
 <table header-row="true" header-column="true">
 <tr>
-<td>Critères d'Évaluation</td>
-<td>Option 1 : NestJS (TypeScript)</td>
-<td>**Option 2 : FastAPI (Python) — Retenu ✅**</td>
-<td>Option 3 : Gin (Go)</td>
+<td>Evaluation Criteria</td>
+<td>Option 1: NestJS (TypeScript)</td>
+<td>**Option 2: FastAPI (Python) — Selected ✅**</td>
+<td>Option 3: Gin (Go)</td>
 </tr>
 <tr>
-<td>Performance & Scalabilité</td>
-<td>✅ Très bonne (Node async, workers BullMQ + Redis faciles)</td>
-<td>✅ Bonne (async Python `uvicorn`/`uvloop`, workers Celery/ARQ + Redis)</td>
-<td>✅ Excellente (goroutines natives, benchmarks HTTP/moteur très bas)</td>
+<td>Performance & Scalability</td>
+<td>✅ Very good (async Node, easy BullMQ + Redis workers)</td>
+<td>✅ Good (async Python `uvicorn`/`uvloop`, Celery/ARQ + Redis workers)</td>
+<td>✅ Excellent (native goroutines, very low HTTP/engine benchmarks)</td>
 </tr>
 <tr>
-<td>Sécurité & Auth OAuth2 / OIDC</td>
-<td>✅ Libs matures (Passport, Arctic), Guards & Rate-limit intégrés</td>
-<td>✅ Solide (Authlib / httpx-oauth, dépendances FastAPI, Pydantic v2)</td>
-<td>⚠️ Plus bas niveau (`x/oauth2`, plus de code à écrire)</td>
+<td>Security & OAuth2 / OIDC Auth</td>
+<td>✅ Mature libs (Passport, Arctic), built-in Guards & Rate-limit</td>
+<td>✅ Solid (Authlib / httpx-oauth, FastAPI dependencies, Pydantic v2)</td>
+<td>⚠️ Lower-level (`x/oauth2`, more boilerplate code to write)</td>
 </tr>
 <tr>
-<td>Contrat OpenAPI / Typage</td>
-<td>✅ Génération Swagger auto via DTO (`@nestjs/swagger`), mais boilerplate de décorateurs</td>
-<td>✅ **Natif via Pydantic v2** (OpenAPI v3 + Swagger/Redoc inclus sans dérive)</td>
-<td>❌ Commentaires + génération manuelle (`swag init`), risque de dérive spec ↔ code</td>
+<td>OpenAPI Contract / Typing</td>
+<td>✅ Auto Swagger generation via DTO (`@nestjs/swagger`), but decorator boilerplate</td>
+<td>✅ **Native via Pydantic v2** (OpenAPI v3 + Swagger/Redoc included with zero drift)</td>
+<td>❌ Comments + manual generation (`swag init`), risk of spec ↔ code drift</td>
 </tr>
 <tr>
-<td>Vélocité & Courbe d'apprentissage</td>
-<td>⚠️ Architecture lourde au démarrage (Modules, DI, friction TS 7 / `ts-jest`)</td>
-<td>✅ **Très rapide à démarrer**, syntaxe légère, 15 tests en **0.55 s**</td>
-<td>⚠️ Plus verbeux sur la gestion d'erreurs et le typage JSON</td>
+<td>Velocity & Learning Curve</td>
+<td>⚠️ Heavy initial architecture (Modules, DI, TS 7 / `ts-jest` friction)</td>
+<td>✅ **Very fast to start**, lightweight syntax, 15 tests in **0.55 s**</td>
+<td>⚠️ More verbose for error handling and JSON typing</td>
 </tr>
 <tr>
-<td>Écosystème & Maintenance</td>
-<td>✅ Énorme écosystème NPM, ESLint/Jest/npm audit faciles en CI</td>
-<td>✅ Très bon écosystème SDK/IA (`httpx`), Ruff/Pytest/pip-audit en CI</td>
-<td>✅ Binaire simple, golangci-lint, mais moins de SDK tiers officiels</td>
+<td>Ecosystem & Maintenance</td>
+<td>✅ Huge NPM ecosystem, easy ESLint/Jest/npm audit in CI</td>
+<td>✅ Very good SDK/AI ecosystem (`httpx`), Ruff/Pytest/pip-audit in CI</td>
+<td>✅ Single binary, golangci-lint, but fewer official third-party SDKs</td>
 </tr>
 </table>
 ---
-## 3. Protocole & Résultats du POC (Code exploratoire)
-- **Hypothèse / Points critiques testés** :
-	1. Génération automatique du contrat **OpenAPI v3** (Swagger UI + JSON brut).
-	2. **Découverte dynamique** (`/about.json`) alimentée par un registre modulaire (`ServiceRegistry`) exposant 5 services (Google, GitHub, Discord, Microsoft, Notion).
-	3. **Validation structurelle à la sauvegarde** (`POST /api/workflows`) : trigger obligatoire, services/actions/réactions connus, unicité des IDs, max 1 condition non imbriquée, vérification statique des variables `{{ scope.key }}`.
-	4. **Interpolation stricte & sécurisée** : substitution récursive sans `eval()`/`exec()`, blocage des injections de code et attributs spéciaux (`__class__`, `__proto__`, `constructor`), erreur déterministe si clé absente.
-	5. **Moteur d'exécution linéaire & conditionnel** : branchement IF/ELSE (2 branches terminales sans fusion) et scénario de démo enchaînant **4 REActions** (Discord + Teams + Google Calendar + Notion).
-- **Branche / Dossiers Git des POCs** : branche `poc/backend` — 3 POCs réalisés à **parité fonctionnelle** :
+## 3. POC Protocol & Results (Exploratory Code)
+- **Hypothesis / Critical Points Tested**:
+	1. Automatic generation of the **OpenAPI v3** contract (Swagger UI + raw JSON).
+	2. **Dynamic discovery** (`/about.json`) powered by a modular registry (`ServiceRegistry`) exposing 5 services (Google, GitHub, Discord, Microsoft, Notion).
+	3. **Structural validation on save** (`POST /api/workflows`): mandatory trigger, known services/actions/reactions, unique IDs, max 1 non-nested condition, static verification of `{{ scope.key }}` variables.
+	4. **Strict & secure interpolation**: recursive substitution without `eval()`/`exec()`, blocking code injection and special attributes (`__class__`, `__proto__`, `constructor`), deterministic error on missing key.
+	5. **Linear & conditional execution engine**: IF/ELSE branching (2 terminal branches without merging) and demo scenario chaining **4 REActions** (Discord + Teams + Google Calendar + Notion).
+- **POC Git Branch / Folders**: `poc/backend` branch — 3 POCs built at **functional parity**:
 	- `poc/backend/FastAPI` *(Python / FastAPI + Pydantic v2 + Pytest)*
 	- `poc/backend/NestJS` *(TypeScript / NestJS 11 + Swagger + Jest)*
 	- `poc/backend/GO` *(Go / Gin + Swaggo + benchmarks)*
-- **Ce qui a été testé & observé** :
-	- **FastAPI (Python)** : **15/15 tests automatisés passés en \~0.55 s** (`test_about.py`, `test_interpolator.py`, `test_workflow_engine.py`, `test_workflow_validator.py`, incluant des tests E2E HTTP de rejet `400` sur variable inconnue et d'exécution de la démo à 4 REActions). OpenAPI v3 (`/docs`, `/redoc`, `/openapi.json`) généré nativement sans aucune configuration additionnelle.
-	- **NestJS (TypeScript)** : **12/12 tests Jest passés en \~6.6 s** (\~12× plus lent que Pytest). Boilerplate plus lourd (décorateurs `@ApiProperty`, DTOs, Modules) et friction d'outillage rencontrée entre TypeScript 7 et `ts-jest` (downgrade requis vers TypeScript `~5.7.3`). 
-	- **Go (Gin)** : Parité fonctionnelle atteinte + benchmarks de performance (`benchmark_http_test.go`, `internal/engine/benchmark_test.go`), mais la dépendance aux annotations commentaires `swag init` confirme le risque de désynchronisation entre documentation Swagger et code réel.
+- **What Was Tested & Observed**:
+	- **FastAPI (Python)**: **15/15 automated tests passed in \~0.55 s** (`test_about.py`, `test_interpolator.py`, `test_workflow_engine.py`, `test_workflow_validator.py`, including HTTP E2E tests for `400` rejection on unknown variables and execution of the 4-REAction demo). OpenAPI v3 (`/docs`, `/redoc`, `/openapi.json`) generated natively with zero additional configuration.
+	- **NestJS (TypeScript)**: **12/12 Jest tests passed in \~6.6 s** (\~12× slower than Pytest). Heavier boilerplate (`@ApiProperty` decorators, DTOs, Modules) and tooling friction encountered between TypeScript 7 and `ts-jest` (downgrade required to TypeScript `~5.7.3`).
+	- **Go (Gin)**: Functional parity achieved + performance benchmarks (`benchmark_http_test.go`, `internal/engine/benchmark_test.go`), but reliance on `swag init` comment annotations confirms the risk of desynchronization between Swagger documentation and actual code.
 ---
-## 4. Choix Final & Compromis (Trade-offs)
-- **Stack retenue** : **FastAPI (****`>= 0.115`****, validé en ****`0.165.0`****) + Python 3 + Pydantic v2 + Uvicorn + Pytest** (avec **PostgreSQL ****`17.2-alpine`** et **Redis ****`7.4.2-alpine`** en versions verrouillées côté Docker).
-- **Justification du choix** :
-	1. **Contrat OpenAPI v3 natif et sans dérive** : Pydantic v2 combine validation stricte des requêtes/réponses (moteur Rust `pydantic-core`) et génération automatique d'OpenAPI v3, permettant aux clients Web et Flutter de consommer directement `/openapi.json`.
-	2. **Productivité & rapidité d'itération** : code nettement plus concis et lisible que NestJS ou Go, courbe d'apprentissage immédiate pour l'équipe, et suite de tests \~12× plus rapide (`0.55 s` vs `6.6 s`).
-	3. **Écosystème adapté aux besoins AREA** : excellentes bibliothèques pour les appels API (`httpx`), l'auth OAuth2/OIDC (`Authlib`), les workers asynchrones (`Celery`/`ARQ` + Redis) et d'éventuelles features IA (`AI-NODE`, `AI-GUARD`).
-- **Compromis & Limites acceptées** :
-	1. **Pas de partage natif de types TypeScript avec le client Web** → *Mitigation* : génération automatique des types/clients Web (`openapi-fetch`) et Mobile à partir de `/openapi.json` validé en CI.
-	2. **Structure de projet moins rigide nativement que NestJS** → *Mitigation* : découpage modulaire strict déjà posé dans le POC (`src/about`, `src/services`, `src/engine`, `src/workflows`) et garde-fous CI (`pytest`, `ruff`, `pip-audit` pour `SEC-DEPS`).
-	3. **Performances brutes inférieures à Go** → *Mitigation* : I/O asynchrone (`async/await` + `uvicorn`/`uvloop`) et déport des hooks et exécutions longues sur des workers asynchrones via Redis.
+## 4. Final Choice & Trade-offs
+- **Selected Stack**: **FastAPI (`>= 0.115`, validated on `0.165.0`) + Python 3 + Pydantic v2 + Uvicorn + Pytest** (with **PostgreSQL `17.2-alpine`** and **Redis `7.4.2-alpine`** pinned in Docker).
+- **Justification of the Choice**:
+	1. **Native, drift-free OpenAPI v3 contract**: Pydantic v2 combines strict request/response validation (Rust `pydantic-core` engine) with automatic OpenAPI v3 generation, allowing Web and Flutter clients to consume `/openapi.json` directly.
+	2. **Productivity & iteration speed**: significantly more concise and readable code than NestJS or Go, immediate learning curve for the team, and a test suite \~12× faster (`0.55 s` vs `6.6 s`).
+	3. **Ecosystem suited to AREA requirements**: excellent libraries for API calls (`httpx`), OAuth2/OIDC auth (`Authlib`), asynchronous workers (`Celery`/`ARQ` + Redis), and potential AI features (`AI-NODE`, `AI-GUARD`).
+- **Accepted Trade-offs & Limits**:
+	1. **No native TypeScript type sharing with the Web client** → *Mitigation*: automatic generation of Web (`openapi-fetch`) and Mobile types/clients from `/openapi.json` validated in CI.
+	2. **Less rigid project structure natively than NestJS** → *Mitigation*: strict modular layout already established in the POC (`src/about`, `src/services`, `src/engine`, `src/workflows`) and CI guardrails (`pytest`, `ruff`, `pip-audit` for `SEC-DEPS`).
+	3. **Lower raw throughput than Go** → *Mitigation*: asynchronous I/O (`async/await` + `uvicorn`/`uvloop`) and offloading hooks and long-running executions to asynchronous workers via Redis.
 ---
-1. Benchmarks Comparatifs (Preuve Empirique)
-Source : `poc/benchmark.md` — Mesures exécutées sur **AMD Ryzen 7 7800X3D 8-Core** (`windows/amd64`, Go `go1.27.4`, Node.js `v24.11.0`, Python/Uvicorn).
-### A. Micro-benchmarks Back-end Go (Gin) — En mémoire
-Commande : `go test -v "-bench=." -benchmem "-run=NONE" . ./internal/engine` (`poc/backend/GO/`).
+1. Comparative Benchmarks (Empirical Evidence)
+Source: `poc/benchmark.md` — Measurements run on **AMD Ryzen 7 7800X3D 8-Core** (`windows/amd64`, Go `go1.27.4`, Node.js `v24.11.0`, Python/Uvicorn).
+### A. Go Back-end Micro-benchmarks (Gin) — In-Memory
+Command: `go test -v "-bench=." -benchmem "-run=NONE" . ./internal/engine` (`poc/backend/GO/`).
 <table header-row="true">
 <tr>
 <td>Benchmark</td>
-<td>Itérations</td>
-<td>Latence (ns/op)</td>
-<td>Mémoire (B/op)</td>
+<td>Iterations</td>
+<td>Latency (ns/op)</td>
+<td>Memory (B/op)</td>
 <td>Allocations (allocs/op)</td>
 </tr>
 <tr>
@@ -125,16 +125,16 @@ Commande : `go test -v "-bench=." -benchmem "-run=NONE" . ./internal/engine` (`p
 <td>370 allocs/op</td>
 </tr>
 </table>
-- L'exécution HTTP complète en mémoire d'un workflow conditionnel à 4 REActions (binding JSON + validation structurelle + interpolation `{{ scope.key }}` + évaluation de condition) prend **\~85 µs** (`11/11` tests passés).
-### B. Benchmark HTTP Cross-Langage (Go vs NestJS vs FastAPI)
-Benchmark HTTP live en loopback (`127.0.0.1`, 30 requêtes de warmup, `0` erreur sur l'ensemble des runs) : **Go (Gin)** binaire compilé (`area-poc-go.exe`), **NestJS (Express)** compilé (`node dist/main.js`), **FastAPI (Uvicorn)** (`uvicorn src.main:app --log-level warning`).
-**Séquentiel (\`concurrency = 1\`, \`1 000\` requêtes) :**
+- Full in-memory HTTP execution of a conditional 4-REAction workflow (JSON binding + structural validation + `{{ scope.key }}` interpolation + condition evaluation) takes **\~85 µs** (`11/11` tests passed).
+### B. Cross-Language HTTP Benchmark (Go vs NestJS vs FastAPI)
+Live loopback HTTP benchmark (`127.0.0.1`, 30 warmup requests, `0` errors across all runs): **Go (Gin)** compiled binary (`area-poc-go.exe`), **NestJS (Express)** compiled (`node dist/main.js`), **FastAPI (Uvicorn)** (`uvicorn src.main:app --log-level warning`).
+**Sequential (`concurrency = 1`, `1 000` requests):**
 <table header-row="true">
 <tr>
 <td>Backend</td>
 <td>Endpoint</td>
-<td>Débit</td>
-<td>Moyenne</td>
+<td>Throughput</td>
+<td>Mean</td>
 <td>p50</td>
 <td>p95</td>
 <td>p99</td>
@@ -194,13 +194,13 @@ Benchmark HTTP live en loopback (`127.0.0.1`, 30 requêtes de warmup, `0` erreur
 <td>9.03 ms</td>
 </tr>
 </table>
-**Concurrent (\`concurrency = 32\`, \`2 000\` requêtes) :**
+**Concurrent (`concurrency = 32`, `2 000` requests):**
 <table header-row="true">
 <tr>
 <td>Backend</td>
 <td>Endpoint</td>
-<td>Débit</td>
-<td>Moyenne</td>
+<td>Throughput</td>
+<td>Mean</td>
 <td>p50</td>
 <td>p95</td>
 <td>p99</td>
@@ -260,6 +260,6 @@ Benchmark HTTP live en loopback (`127.0.0.1`, 30 requêtes de warmup, `0` erreur
 <td>26.15 ms</td>
 </tr>
 </table>
-- **Exécution concurrente de workflows (\`POST .../execute\`)** : **Go (Gin)** domine à **4 556.6 req/s** (**\~1.7×** NestJS et **\~2.4×** FastAPI) avec les latences p50/p95/p99 les plus basses — ce qui confirme le compromis n°3 de la section 4, tout en gardant FastAPI largement suffisant (`1 873.1 req/s`, p99 `26.15 ms`) grâce à l'I/O asynchrone et aux workers Redis.
-- **Note sur \`GET /about.json\`** : Go utilisait `gin.Default()` (avec le middleware synchrone `gin.Logger()` actif sur stdout à chaque requête), alors que NestJS et FastAPI tournaient sans log stdout par requête.
-- **Suites de tests** : Go (`11/11`), NestJS (`12/12`), FastAPI (`15/15`).
+- **Concurrent workflow execution (`POST .../execute`)**: **Go (Gin)** leads at **4 556.6 req/s** (**\~1.7×** NestJS and **\~2.4×** FastAPI) with the lowest p50/p95/p99 latencies — confirming trade-off #3 in section 4, while keeping FastAPI more than sufficient (`1 873.1 req/s`, p99 `26.15 ms`) thanks to async I/O and Redis workers.
+- **Note on `GET /about.json`**: Go used `gin.Default()` (with the synchronous `gin.Logger()` middleware active on stdout for every request), whereas NestJS and FastAPI ran without per-request stdout logging.
+- **Test suites**: Go (`11/11`), NestJS (`12/12`), FastAPI (`15/15`).
