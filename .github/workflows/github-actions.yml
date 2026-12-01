@@ -1,0 +1,11 @@
+name: PetrovaLine
+run-name: ${{ github.actor }} using PetrovaLine
+on: [commit]
+jobs:
+  Explore-GitHub-Actions:
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo "This job will automatically check for secrets in the repository."
+      - name: detect-secrets Action 
+        uses: perryzjc/detect-secrets-action@v1.1.1
+      - run: echo "This job's status is ${{ job.status }}."
