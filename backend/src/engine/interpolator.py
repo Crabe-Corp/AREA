@@ -5,7 +5,6 @@ PLACEHOLDER_RE = re.compile(
     r"\{\{\s*([a-zA-Z][a-zA-Z0-9_]*(?:\.[a-zA-Z][a-zA-Z0-9_]*)*)\s*\}\}"
 )
 
-
 def resolve_path(path: str, context: dict[str, Any]) -> Any:
     """Resolve a dotted scope.key path from the provided context dictionary."""
     current: Any = context
@@ -17,14 +16,12 @@ def resolve_path(path: str, context: dict[str, Any]) -> Any:
         current = current[part]
     return current
 
-
 def interpolate_str(text: str, context: dict[str, Any]) -> str:
     """Replace all {{ scope.key }} placeholders in a string safely (no eval)."""
     return PLACEHOLDER_RE.sub(
         lambda match: str(resolve_path(match.group(1), context)),
         text,
     )
-
 
 def interpolate_config(value: Any, context: dict[str, Any]) -> Any:
     """Recursively interpolate {{ scope.key }} placeholders in a config value."""

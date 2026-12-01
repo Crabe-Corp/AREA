@@ -9,7 +9,6 @@ VALID_SCOPE_PATH_RE = re.compile(
     r"^[a-zA-Z][a-zA-Z0-9_]*(?:\.[a-zA-Z][a-zA-Z0-9_]*)*$"
 )
 
-
 class WorkflowValidationError(ValueError):
     """Raised when a workflow definition fails structural or security validation."""
 
@@ -41,7 +40,6 @@ def _validate_scope_path(
     if allowed_trigger_keys is not None and parts[1] not in allowed_trigger_keys:
         errors.append(f"{location}: unknown trigger key '{parts[1]}'")
 
-
 def _scan_config_placeholders(
     value: Any,
     allowed_trigger_keys: set[str] | None,
@@ -57,7 +55,6 @@ def _scan_config_placeholders(
     elif isinstance(value, dict):
         for key, val in value.items():
             _scan_config_placeholders(val, allowed_trigger_keys, f"{location}.{key}", errors)
-
 
 def validate_workflow(
     workflow: WorkflowCreateRequest,
