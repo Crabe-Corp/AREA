@@ -1,11 +1,21 @@
 name: PetrovaLine
 run-name: ${{ github.actor }} using PetrovaLine
-on: [commit]
+
+on:
+  push:
+  pull_request:
+
 jobs:
-  Explore-GitHub-Actions:
+  secret-scan:
     runs-on: ubuntu-latest
     steps:
-      - run: echo "This job will automatically check for secrets in the repository."
-      - name: detect-secrets Action 
-        uses: perryzjc/detect-secrets-action@v1.1.1
-      - run: echo "This job's status is ${{ job.status }}."
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Scan for secrets (Gitleaks)
+        run: |
+          curl -sSfL https://github.com/gitleaks/gitleaks/releases/download/v8.21.2/gitleaks_8.21.2_linux_x64.tar.gz -o gitleaks.tar.gz
+          tar -xzf gitleaks.tar.gz gitleaks
+          ./gitleaks detect --source . --verbose --redact
