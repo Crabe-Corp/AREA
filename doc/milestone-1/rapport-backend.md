@@ -11,44 +11,15 @@
 - [ ] **Hooks & Authentication**: Autonomous deduplicated hooks; local auth + **OIDC** SSO + **OAuth2** delegation (lifecycle & refresh tokens) — *planned for Milestone 2 (MVP)*.
 ---
 ## 2. Comparison of Alternatives (State of the Art)
-<table header-row="true" header-column="true">
-<tr>
-<td>Evaluation Criteria</td>
-<td>Option 1: NestJS (TypeScript)</td>
-<td>**Option 2: FastAPI (Python) — Selected ✅**</td>
-<td>Option 3: Gin (Go)</td>
-</tr>
-<tr>
-<td>Performance & Scalability</td>
-<td>✅ Very good (async Node, easy BullMQ + Redis workers)</td>
-<td>✅ Good (async Python `uvicorn`/`uvloop`, Celery/ARQ + Redis workers)</td>
-<td>✅ Excellent (native goroutines, very low HTTP/engine benchmarks)</td>
-</tr>
-<tr>
-<td>Security & OAuth2 / OIDC Auth</td>
-<td>✅ Mature libs (Passport, Arctic), built-in Guards & Rate-limit</td>
-<td>✅ Solid (Authlib / httpx-oauth, FastAPI dependencies, Pydantic v2)</td>
-<td>⚠️ Lower-level (`x/oauth2`, more boilerplate code to write)</td>
-</tr>
-<tr>
-<td>OpenAPI Contract / Typing</td>
-<td>✅ Auto Swagger generation via DTO (`@nestjs/swagger`), but decorator boilerplate</td>
-<td>✅ **Native via Pydantic v2** (OpenAPI v3 + Swagger/Redoc included with zero drift)</td>
-<td>❌ Comments + manual generation (`swag init`), risk of spec ↔ code drift</td>
-</tr>
-<tr>
-<td>Velocity & Learning Curve</td>
-<td>⚠️ Heavy initial architecture (Modules, DI, TS 7 / `ts-jest` friction)</td>
-<td>✅ **Very fast to start**, lightweight syntax, 15 tests in **0.55 s**</td>
-<td>⚠️ More verbose for error handling and JSON typing</td>
-</tr>
-<tr>
-<td>Ecosystem & Maintenance</td>
-<td>✅ Huge NPM ecosystem, easy ESLint/Jest/npm audit in CI</td>
-<td>✅ Very good SDK/AI ecosystem (`httpx`), Ruff/Pytest/pip-audit in CI</td>
-<td>✅ Single binary, golangci-lint, but fewer official third-party SDKs</td>
-</tr>
-</table>
+
+| Evaluation Criteria | Option 1: NestJS (TypeScript) | **Option 2: FastAPI (Python) — Selected ✅** | Option 3: Gin (Go) |
+|---|---|---|---|
+| Performance & Scalability | ✅ Very good (async Node, easy BullMQ + Redis workers) | ✅ Good (async Python `uvicorn`/`uvloop`, Celery/ARQ + Redis workers) | ✅ Excellent (native goroutines, very low HTTP/engine benchmarks) |
+| Security & OAuth2 / OIDC Auth | ✅ Mature libs (Passport, Arctic), built-in Guards & Rate-limit | ✅ Solid (Authlib / httpx-oauth, FastAPI dependencies, Pydantic v2) | ⚠️ Lower-level (`x/oauth2`, more boilerplate code to write) |
+| OpenAPI Contract / Typing | ✅ Auto Swagger generation via DTO (`@nestjs/swagger`), but decorator boilerplate | ✅ **Native via Pydantic v2** (OpenAPI v3 + Swagger/Redoc included with zero drift) | ❌ Comments + manual generation (`swag init`), risk of spec ↔ code drift |
+| Velocity & Learning Curve | ⚠️ Heavy initial architecture (Modules, DI, TS 7 / `ts-jest` friction) | ✅ **Very fast to start**, lightweight syntax, 15 tests in **0.55 s** | ⚠️ More verbose for error handling and JSON typing |
+| Ecosystem & Maintenance | ✅ Huge NPM ecosystem, easy ESLint/Jest/npm audit in CI | ✅ Very good SDK/AI ecosystem (`httpx`), Ruff/Pytest/pip-audit in CI | ✅ Single binary, golangci-lint, but fewer official third-party SDKs |
+
 ---
 ## 3. POC Protocol & Results (Exploratory Code)
 - **Hypothesis / Critical Points Tested**:
@@ -81,185 +52,40 @@
 Source: `poc/benchmark.md` — Measurements run on **AMD Ryzen 7 7800X3D 8-Core** (`windows/amd64`, Go `go1.27.4`, Node.js `v24.11.0`, Python/Uvicorn).
 ### A. Go Back-end Micro-benchmarks (Gin) — In-Memory
 Command: `go test -v "-bench=." -benchmem "-run=NONE" . ./internal/engine` (`poc/backend/GO/`).
-<table header-row="true">
-<tr>
-<td>Benchmark</td>
-<td>Iterations</td>
-<td>Latency (ns/op)</td>
-<td>Memory (B/op)</td>
-<td>Allocations (allocs/op)</td>
-</tr>
-<tr>
-<td>BenchmarkInterpolator_InterpolateMap</td>
-<td>436 442</td>
-<td>2 656 ns/op (\~2.66 µs)</td>
-<td>1 120 B/op</td>
-<td>31 allocs/op</td>
-</tr>
-<tr>
-<td>BenchmarkValidator_Validate</td>
-<td>222 691</td>
-<td>5 553 ns/op (\~5.55 µs)</td>
-<td>2 397 B/op</td>
-<td>62 allocs/op</td>
-</tr>
-<tr>
-<td>BenchmarkEngine_Execute4Reactions</td>
-<td>59 800</td>
-<td>21 073 ns/op (\~21.1 µs)</td>
-<td>11 866 B/op</td>
-<td>243 allocs/op</td>
-</tr>
-<tr>
-<td>BenchmarkHTTP_About (GET /about.json)</td>
-<td>127 672</td>
-<td>21 382 ns/op (\~21.4 µs)</td>
-<td>9 786 B/op</td>
-<td>44 allocs/op</td>
-</tr>
-<tr>
-<td>BenchmarkHTTP_ExecuteDemoWorkflow (POST /execute, 4 REActions)</td>
-<td>14 487</td>
-<td>84 849 ns/op (\~84.8 µs)</td>
-<td>28 993 B/op</td>
-<td>370 allocs/op</td>
-</tr>
-</table>
+
+| Benchmark | Iterations | Latency (ns/op) | Memory (B/op) | Allocations (allocs/op) |
+|---|---|---|---|---|
+| BenchmarkInterpolator_InterpolateMap | 436 442 | 2 656 ns/op (\~2.66 µs) | 1 120 B/op | 31 allocs/op |
+| BenchmarkValidator_Validate | 222 691 | 5 553 ns/op (\~5.55 µs) | 2 397 B/op | 62 allocs/op |
+| BenchmarkEngine_Execute4Reactions | 59 800 | 21 073 ns/op (\~21.1 µs) | 11 866 B/op | 243 allocs/op |
+| BenchmarkHTTP_About (GET /about.json) | 127 672 | 21 382 ns/op (\~21.4 µs) | 9 786 B/op | 44 allocs/op |
+| BenchmarkHTTP_ExecuteDemoWorkflow (POST /execute, 4 REActions) | 14 487 | 84 849 ns/op (\~84.8 µs) | 28 993 B/op | 370 allocs/op |
+
 - Full in-memory HTTP execution of a conditional 4-REAction workflow (JSON binding + structural validation + `{{ scope.key }}` interpolation + condition evaluation) takes **\~85 µs** (`11/11` tests passed).
 ### B. Cross-Language HTTP Benchmark (Go vs NestJS vs FastAPI)
 Live loopback HTTP benchmark (`127.0.0.1`, 30 warmup requests, `0` errors across all runs): **Go (Gin)** compiled binary (`area-poc-go.exe`), **NestJS (Express)** compiled (`node dist/main.js`), **FastAPI (Uvicorn)** (`uvicorn src.main:app --log-level warning`).
 **Sequential (`concurrency = 1`, `1 000` requests):**
-<table header-row="true">
-<tr>
-<td>Backend</td>
-<td>Endpoint</td>
-<td>Throughput</td>
-<td>Mean</td>
-<td>p50</td>
-<td>p95</td>
-<td>p99</td>
-</tr>
-<tr>
-<td>Go (Gin)</td>
-<td>GET /about.json</td>
-<td>909.8 req/s</td>
-<td>1.10 ms</td>
-<td>0.53 ms</td>
-<td>3.61 ms</td>
-<td>10.91 ms</td>
-</tr>
-<tr>
-<td>NestJS (Express)</td>
-<td>GET /about.json</td>
-<td>3 166.4 req/s</td>
-<td>0.32 ms</td>
-<td>0.00 ms</td>
-<td>1.00 ms</td>
-<td>2.30 ms</td>
-</tr>
-<tr>
-<td>FastAPI (Uvicorn)</td>
-<td>GET /about.json</td>
-<td>919.1 req/s</td>
-<td>1.09 ms</td>
-<td>0.74 ms</td>
-<td>2.21 ms</td>
-<td>5.08 ms</td>
-</tr>
-<tr>
-<td>Go (Gin)</td>
-<td>POST .../execute (4 REActions)</td>
-<td>1 105.0 req/s</td>
-<td>0.90 ms</td>
-<td>0.53 ms</td>
-<td>2.98 ms</td>
-<td>6.82 ms</td>
-</tr>
-<tr>
-<td>NestJS (Express)</td>
-<td>POST .../execute (4 REActions)</td>
-<td>1 339.9 req/s</td>
-<td>0.75 ms</td>
-<td>0.51 ms</td>
-<td>2.52 ms</td>
-<td>5.54 ms</td>
-</tr>
-<tr>
-<td>FastAPI (Uvicorn)</td>
-<td>POST .../execute (4 REActions)</td>
-<td>727.6 req/s</td>
-<td>1.37 ms</td>
-<td>0.89 ms</td>
-<td>4.52 ms</td>
-<td>9.03 ms</td>
-</tr>
-</table>
+
+| Backend | Endpoint | Throughput | Mean | p50 | p95 | p99 |
+|---|---|---|---|---|---|---|
+| Go (Gin) | GET /about.json | 909.8 req/s | 1.10 ms | 0.53 ms | 3.61 ms | 10.91 ms |
+| NestJS (Express) | GET /about.json | 3 166.4 req/s | 0.32 ms | 0.00 ms | 1.00 ms | 2.30 ms |
+| FastAPI (Uvicorn) | GET /about.json | 919.1 req/s | 1.09 ms | 0.74 ms | 2.21 ms | 5.08 ms |
+| Go (Gin) | POST .../execute (4 REActions) | 1 105.0 req/s | 0.90 ms | 0.53 ms | 2.98 ms | 6.82 ms |
+| NestJS (Express) | POST .../execute (4 REActions) | 1 339.9 req/s | 0.75 ms | 0.51 ms | 2.52 ms | 5.54 ms |
+| FastAPI (Uvicorn) | POST .../execute (4 REActions) | 727.6 req/s | 1.37 ms | 0.89 ms | 4.52 ms | 9.03 ms |
+
 **Concurrent (`concurrency = 32`, `2 000` requests):**
-<table header-row="true">
-<tr>
-<td>Backend</td>
-<td>Endpoint</td>
-<td>Throughput</td>
-<td>Mean</td>
-<td>p50</td>
-<td>p95</td>
-<td>p99</td>
-</tr>
-<tr>
-<td>Go (Gin)</td>
-<td>GET /about.json</td>
-<td>1 780.0 req/s</td>
-<td>17.79 ms</td>
-<td>16.12 ms</td>
-<td>36.20 ms</td>
-<td>58.61 ms</td>
-</tr>
-<tr>
-<td>NestJS (Express)</td>
-<td>GET /about.json</td>
-<td>5 030.4 req/s</td>
-<td>6.26 ms</td>
-<td>5.10 ms</td>
-<td>12.44 ms</td>
-<td>28.47 ms</td>
-</tr>
-<tr>
-<td>FastAPI (Uvicorn)</td>
-<td>GET /about.json</td>
-<td>865.2 req/s</td>
-<td>36.85 ms</td>
-<td>23.67 ms</td>
-<td>148.96 ms</td>
-<td>319.53 ms</td>
-</tr>
-<tr>
-<td>Go (Gin)</td>
-<td>POST .../execute (4 REActions)</td>
-<td>4 556.6 req/s</td>
-<td>6.98 ms</td>
-<td>5.43 ms</td>
-<td>15.96 ms</td>
-<td>24.37 ms</td>
-</tr>
-<tr>
-<td>NestJS (Express)</td>
-<td>POST .../execute (4 REActions)</td>
-<td>2 701.3 req/s</td>
-<td>11.74 ms</td>
-<td>10.64 ms</td>
-<td>23.22 ms</td>
-<td>38.73 ms</td>
-</tr>
-<tr>
-<td>FastAPI (Uvicorn)</td>
-<td>POST .../execute (4 REActions)</td>
-<td>1 873.1 req/s</td>
-<td>17.02 ms</td>
-<td>16.46 ms</td>
-<td>22.63 ms</td>
-<td>26.15 ms</td>
-</tr>
-</table>
+
+| Backend | Endpoint | Throughput | Mean | p50 | p95 | p99 |
+|---|---|---|---|---|---|---|
+| Go (Gin) | GET /about.json | 1 780.0 req/s | 17.79 ms | 16.12 ms | 36.20 ms | 58.61 ms |
+| NestJS (Express) | GET /about.json | 5 030.4 req/s | 6.26 ms | 5.10 ms | 12.44 ms | 28.47 ms |
+| FastAPI (Uvicorn) | GET /about.json | 865.2 req/s | 36.85 ms | 23.67 ms | 148.96 ms | 319.53 ms |
+| Go (Gin) | POST .../execute (4 REActions) | 4 556.6 req/s | 6.98 ms | 5.43 ms | 15.96 ms | 24.37 ms |
+| NestJS (Express) | POST .../execute (4 REActions) | 2 701.3 req/s | 11.74 ms | 10.64 ms | 23.22 ms | 38.73 ms |
+| FastAPI (Uvicorn) | POST .../execute (4 REActions) | 1 873.1 req/s | 17.02 ms | 16.46 ms | 22.63 ms | 26.15 ms |
+
 - **Concurrent workflow execution (`POST .../execute`)**: **Go (Gin)** leads at **4 556.6 req/s** (**\~1.7×** NestJS and **\~2.4×** FastAPI) with the lowest p50/p95/p99 latencies — confirming trade-off #3 in section 4, while keeping FastAPI more than sufficient (`1 873.1 req/s`, p99 `26.15 ms`) thanks to async I/O and Redis workers.
 - **Note on `GET /about.json`**: Go used `gin.Default()` (with the synchronous `gin.Logger()` middleware active on stdout for every request), whereas NestJS and FastAPI ran without per-request stdout logging.
 - **Test suites**: Go (`11/11`), NestJS (`12/12`), FastAPI (`15/15`).

@@ -7,26 +7,9 @@
 - **Android Mobile Client**: *[E.g.: Accessibility Scanner / TalkBack]*
 - **Audited Screens**: Sign-up/Sign-in, Dashboard, Web Builder, Service Subscriptions, Execution History.
 ## 2. Findings & Fixes
-<table header-row="true">
-<tr>
-<td>Client</td>
-<td>Screen / Component</td>
-<td>Detected Issue (WCAG Criterion)</td>
-<td>Status</td>
-<td>Action / Justification if unfixed</td>
-</tr>
-<tr>
-<td>Web</td>
-<td>[Screen]</td>
-<td>[E.g.: Insufficient contrast 1.4.3]</td>
-<td>Fixed</td>
-<td>[Fix details]</td>
-</tr>
-<tr>
-<td>Mobile</td>
-<td>[Screen]</td>
-<td>[E.g.: Missing label 4.1.2]</td>
-<td>Fixed</td>
-<td>[Fix details]</td>
-</tr>
-</table>
+
+| Client | Screen / Component | Detected Issue (WCAG Criterion) | Status | Action / Justification if unfixed |
+|---|---|---|---|---|
+| Web | [Screen] | [E.g.: Insufficient contrast 1.4.3] | Fixed | [Fix details] |
+| Mobile | [Screen] | [E.g.: Missing label 4.1.2] | Fixed | [Fix details] |
+

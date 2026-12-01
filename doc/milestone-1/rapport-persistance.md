@@ -8,44 +8,15 @@
 - [x] **Traceability & History**: Persistence of hook states, event deduplication (preventing the same event from being reprocessed in a loop), execution log (`SYS-OBS`).
 ---
 ## 2. Comparison of Alternatives (State of the Art)
-<table header-row="true" header-column="true">
-<tr>
-<td>Evaluation Criteria</td>
-<td>Option 1: PostgreSQL (Relational + JSONB)</td>
-<td>Option 2: MongoDB (NoSQL Document)</td>
-<td>Option 3: SQLite (Embedded)</td>
-</tr>
-<tr>
-<td>Performance & Scalability</td>
-<td>✅ Very good (advanced indexing, handles multi-worker load well)</td>
-<td>✅ Very good on large volumes of JSON logs/documents</td>
-<td>⚠️ Limited on concurrent writes (file lock, not ideal with multiple workers)</td>
-</tr>
-<tr>
-<td>Security & Encryption at Rest</td>
-<td>✅ Fine-grained access control (roles), TLS, ideal for storing server-side AEAD-encrypted tokens</td>
-<td>✅ TLS + roles, but watch out for NoSQL injection if queries are poorly validated</td>
-<td>❌ No native network/role management (simple local file, less suitable for multi-container prod)</td>
-</tr>
-<tr>
-<td>Integrity & Migrations</td>
-<td>✅ Strict ACID constraints (Users ↔ OIDC ↔ Tokens), flexible JSONB for workflows, Prisma/Alembic/TypeORM migrations</td>
-<td>⚠️ Schema-less (flexible for nodes, but relational integrity and transactions are harder to maintain)</td>
-<td>✅ ACID, but limited migrations (restricted ALTER TABLE) and no JSONB as rich as Postgres</td>
-</tr>
-<tr>
-<td>Velocity & Learning Curve</td>
-<td>✅ Industry standard known by all, excellent support with Prisma / Drizzle / SQLAlchemy</td>
-<td>✅ Fast initially without a fixed schema, but requires discipline for relations</td>
-<td>✅ Zero initial config, but hits limits quickly when adding a separate Worker (ENG-ASYNC)</td>
-</tr>
-<tr>
-<td>Ecosystem & Backups</td>
-<td>✅ Official Docker image, simple pg_dump / pg_restore (ideal for SYS-BACKUP)</td>
-<td>✅ Official Docker image, easy mongodump / mongorestore</td>
-<td>⚠️ Hot file-copy backup risky without lock/backup API</td>
-</tr>
-</table>
+
+| Evaluation Criteria | Option 1: PostgreSQL (Relational + JSONB) | Option 2: MongoDB (NoSQL Document) | Option 3: SQLite (Embedded) |
+|---|---|---|---|
+| Performance & Scalability | ✅ Very good (advanced indexing, handles multi-worker load well) | ✅ Very good on large volumes of JSON logs/documents | ⚠️ Limited on concurrent writes (file lock, not ideal with multiple workers) |
+| Security & Encryption at Rest | ✅ Fine-grained access control (roles), TLS, ideal for storing server-side AEAD-encrypted tokens | ✅ TLS + roles, but watch out for NoSQL injection if queries are poorly validated | ❌ No native network/role management (simple local file, less suitable for multi-container prod) |
+| Integrity & Migrations | ✅ Strict ACID constraints (Users ↔ OIDC ↔ Tokens), flexible JSONB for workflows, Prisma/Alembic/TypeORM migrations | ⚠️ Schema-less (flexible for nodes, but relational integrity and transactions are harder to maintain) | ✅ ACID, but limited migrations (restricted ALTER TABLE) and no JSONB as rich as Postgres |
+| Velocity & Learning Curve | ✅ Industry standard known by all, excellent support with Prisma / Drizzle / SQLAlchemy | ✅ Fast initially without a fixed schema, but requires discipline for relations | ✅ Zero initial config, but hits limits quickly when adding a separate Worker (ENG-ASYNC) |
+| Ecosystem & Backups | ✅ Official Docker image, simple pg_dump / pg_restore (ideal for SYS-BACKUP) | ✅ Official Docker image, easy mongodump / mongorestore | ⚠️ Hot file-copy backup risky without lock/backup API |
+
 ---
 ## 3. POC Protocol & Results (Exploratory Code)
 - **Hypothesis / Critical Points Tested**: Authenticated encryption of OAuth2 tokens at rest (**AES-256-GCM** with AAD `userID:provider` — `SEC-CRYPTO`), sequential and concurrent multi-worker writes (32 goroutines / 32 workers — `ENG-ASYNC`, `SYS-OBS`), and JSON querying of workflows by `trigger.service` (`JSONB @> + GIN` index vs virtual columns / B-tree / NoSQL).
@@ -60,116 +31,29 @@
 1. Empirical Benchmarks (poc/benchmark.md)
 Reproducible measurements on **AMD Ryzen 7 7800X3D 8-Core** (`windows/amd64`), Docker containers `postgres:17-alpine`, `mysql:8.4`, `mongo:8` (`poc/database/docker-compose.yml`).
 ### A. Encryption at Rest (`SEC-CRYPTO` — AES-256-GCM AEAD)
-<table header-row="true">
-<tr>
-<td>Runtime / Operation</td>
-<td>Iterations</td>
-<td>Latency</td>
-<td>Memory / op</td>
-<td>Errors</td>
-</tr>
-<tr>
-<td>Go — BenchmarkTokenCipher_Encrypt</td>
-<td>4 030 528</td>
-<td>295.8 ns/op (\~0.30 µs)</td>
-<td>384 B/op (6 allocs)</td>
-<td>0</td>
-</tr>
-<tr>
-<td>Go — BenchmarkTokenCipher_Decrypt</td>
-<td>6 231 538</td>
-<td>192.3 ns/op (\~0.19 µs)</td>
-<td>192 B/op (4 allocs)</td>
-<td>0</td>
-</tr>
-<tr>
-<td>Node.js — Crypto_AES256GCM_Encrypt</td>
-<td>10 000</td>
-<td>0.0080 ms/op</td>
-<td>—</td>
-<td>0</td>
-</tr>
-<tr>
-<td>Node.js — Crypto_AES256GCM_Decrypt</td>
-<td>10 000</td>
-<td>0.0046 ms/op</td>
-<td>—</td>
-<td>0</td>
-</tr>
-</table>
+
+| Runtime / Operation | Iterations | Latency | Memory / op | Errors |
+|---|---|---|---|---|
+| Go — BenchmarkTokenCipher_Encrypt | 4 030 528 | 295.8 ns/op (\~0.30 µs) | 384 B/op (6 allocs) | 0 |
+| Go — BenchmarkTokenCipher_Decrypt | 6 231 538 | 192.3 ns/op (\~0.19 µs) | 192 B/op (4 allocs) | 0 |
+| Node.js — Crypto_AES256GCM_Encrypt | 10 000 | 0.0080 ms/op | — | 0 |
+| Node.js — Crypto_AES256GCM_Decrypt | 10 000 | 0.0046 ms/op | — | 0 |
+
 ### B. Go DB Comparison (PostgreSQL vs MySQL vs MongoDB vs SQLite)
-<table header-row="true">
-<tr>
-<td>Database</td>
-<td>Sequential Log (SYS-OBS)</td>
-<td>Concurrent 32w (ENG-ASYNC)</td>
-<td>JSON Query trigger.service</td>
-<td>Contention / Errors</td>
-</tr>
-<tr>
-<td>PostgreSQL 17 (JSONB + GIN)</td>
-<td>4.19 ms/op</td>
-<td>0.80 ms/op</td>
-<td>0.43 ms/op</td>
-<td>0 errors (MVCC)</td>
-</tr>
-<tr>
-<td>MySQL 8.4 (virtual col. + B-tree)</td>
-<td>4.03 ms/op</td>
-<td>0.40 ms/op</td>
-<td>1.15 ms/op</td>
-<td>0 errors (InnoDB)</td>
-</tr>
-<tr>
-<td>MongoDB 8 (bson.M)</td>
-<td>0.45 ms/op</td>
-<td>0.13 ms/op</td>
-<td>0.52 ms/op</td>
-<td>0 errors (WiredTiger)</td>
-</tr>
-<tr>
-<td>SQLite (embedded)</td>
-<td>10.03 ms/op</td>
-<td>0.10 ms/op (failures)</td>
-<td>0.10 ms/op</td>
-<td>10 081 SQLITE_BUSY / 10 155 (\~99.3% failure)</td>
-</tr>
-</table>
+
+| Database | Sequential Log (SYS-OBS) | Concurrent 32w (ENG-ASYNC) | JSON Query trigger.service | Contention / Errors |
+|---|---|---|---|---|
+| PostgreSQL 17 (JSONB + GIN) | 4.19 ms/op | 0.80 ms/op | 0.43 ms/op | 0 errors (MVCC) |
+| MySQL 8.4 (virtual col. + B-tree) | 4.03 ms/op | 0.40 ms/op | 1.15 ms/op | 0 errors (InnoDB) |
+| MongoDB 8 (bson.M) | 0.45 ms/op | 0.13 ms/op | 0.52 ms/op | 0 errors (WiredTiger) |
+| SQLite (embedded) | 10.03 ms/op | 0.10 ms/op (failures) | 0.10 ms/op | 10 081 SQLITE_BUSY / 10 155 (\~99.3% failure) |
+
 ### C. Node.js / NestJS Cross-Validation (`poc/database/nestjs/`)
-<table header-row="true">
-<tr>
-<td>Database</td>
-<td>WriteExecutionLog</td>
-<td>ConcurrentWrite (32w)</td>
-<td>FindWorkflowsByTriggerService</td>
-<td>Errors</td>
-</tr>
-<tr>
-<td>PostgreSQL 17</td>
-<td>1.2849 ms/op</td>
-<td>0.2717 ms/op</td>
-<td>0.5132 ms/op</td>
-<td>0</td>
-</tr>
-<tr>
-<td>MySQL 8.4</td>
-<td>3.5457 ms/op</td>
-<td>0.4585 ms/op</td>
-<td>0.7837 ms/op</td>
-<td>0</td>
-</tr>
-<tr>
-<td>MongoDB 8</td>
-<td>0.6232 ms/op</td>
-<td>0.3100 ms/op</td>
-<td>0.6123 ms/op</td>
-<td>0</td>
-</tr>
-<tr>
-<td>SQLite (node:sqlite)</td>
-<td>2.6081 ms/op</td>
-<td>—</td>
-<td>0.0472 ms/op</td>
-<td>0 (sequential)</td>
-</tr>
-</table>
+
+| Database | WriteExecutionLog | ConcurrentWrite (32w) | FindWorkflowsByTriggerService | Errors |
+|---|---|---|---|---|
+| PostgreSQL 17 | 1.2849 ms/op | 0.2717 ms/op | 0.5132 ms/op | 0 |
+| MySQL 8.4 | 3.5457 ms/op | 0.4585 ms/op | 0.7837 ms/op | 0 |
+| MongoDB 8 | 0.6232 ms/op | 0.3100 ms/op | 0.6123 ms/op | 0 |
+| SQLite (node:sqlite) | 2.6081 ms/op | — | 0.0472 ms/op | 0 (sequential) |
+

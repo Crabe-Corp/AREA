@@ -7,7 +7,7 @@ This folder brings together the **3 technology selection + POC reports** (Front-
 **Architecture & Technical Decisions (Common Base)**
 **Brainstorming — Technical Choices, Connections & Questions**
 **Additional Features Catalog - Points & Validation Criteria**
-<mention-database url="https://app.notion.com/p/423e09474cd7816581ccc26a4862942f?v=423e09474cd781768c38000c449eda31">📋 Kanban - Additional Features (D ≥ 8)</mention-database> 
+<mention-database url="milestone-1/catalogue-additional-features.md#-kanban--additional-features-d--8?v=423e09474cd781768c38000c449eda31">📋 Kanban - Additional Features (D ≥ 8)</mention-database> 
 
 ## 📋 Checklist — Milestone 1 (D+7)
 - [x] 3 Tech & POC reports (Front-end, Back-end, Persistence) with security criteria

@@ -8,50 +8,15 @@
 - **Google Workspace** (OAuth2): Gmail, Drive, Calendar — *Which Actions / REActions exactly?*
 - **Microsoft Suite** (OAuth2): Outlook, OneDrive, Teams — *Azure App Registration / permissions complexity?*
 ### Other leads to explore (fill up to S ≥ 5)
-<table header-row="true">
-<tr>
-<td>Candidate Service</td>
-<td>Auth</td>
-<td>Action Ideas (A)</td>
-<td>REAction Ideas (R)</td>
-<td>Reliability / API Notes</td>
-</tr>
-<tr>
-<td>**GitHub**</td>
-<td>OAuth2</td>
-<td>New PR / Issue / Push</td>
-<td>Create an Issue / Comment</td>
-<td>Very reliable native webhooks</td>
-</tr>
-<tr>
-<td>**Discord**</td>
-<td>OAuth2 / Bot</td>
-<td>New message / Reaction</td>
-<td>Send a message / Embed</td>
-<td>Easy to test in live demo</td>
-</tr>
-<tr>
-<td>**Notion**</td>
-<td>OAuth2</td>
-<td>New page in database</td>
-<td>Create a page / Append block</td>
-<td>Very visual during defense</td>
-</tr>
-<tr>
-<td>**Timer / Scheduler**</td>
-<td>Internal</td>
-<td>Every X min / Cron</td>
-<td>—</td>
-<td>Zero external dependency (stable)</td>
-</tr>
-<tr>
-<td>**Webhook / HTTP**</td>
-<td>Internal / Key</td>
-<td>Receive HTTP request</td>
-<td>Outbound HTTP call</td>
-<td>Useful if paired with `SEC-SSRF`</td>
-</tr>
-</table>
+
+| Candidate Service | Auth | Action Ideas (A) | REAction Ideas (R) | Reliability / API Notes |
+|---|---|---|---|---|
+| **GitHub** | OAuth2 | New PR / Issue / Push | Create an Issue / Comment | Very reliable native webhooks |
+| **Discord** | OAuth2 / Bot | New message / Reaction | Send a message / Embed | Easy to test in live demo |
+| **Notion** | OAuth2 | New page in database | Create a page / Append block | Very visual during defense |
+| **Timer / Scheduler** | Internal | Every X min / Cron | — | Zero external dependency (stable) |
+| **Webhook / HTTP** | Internal / Key | Receive HTTP request | Outbound HTTP call | Useful if paired with `SEC-SSRF` |
+
 ### ❓ Questions to decide on services
 - Which **flagship workflow with ≥ 4 REActions** do we want to demonstrate at the Final (a real time-saving use case)?
 - Which services support **true webhooks** vs **polling**?
