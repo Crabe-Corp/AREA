@@ -15,6 +15,7 @@ jobs:
       - name: Lint Python with Ruff
         uses: astral-sh/ruff-action@v3
         with:
+          version: "0.17.6"
           src: "./backend"
           args: "check --output-format=github"
 
