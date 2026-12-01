@@ -2,23 +2,105 @@ name: NorthStar
 run-name: ${{ github.actor }} using NorthStar
 
 on:
+  push:
   pull_request:
 
 jobs:
-  linter-scan:
+  lint-backend:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
         uses: actions/checkout@v5
+
+      - name: Lint Python with Ruff
+        uses: astral-sh/ruff-action@v3
         with:
-          fetch-depth: 0
+          src: "./backend"
+          args: "check --output-format=github"
 
-      - name: Fetch base branch
-        run: git fetch origin "${{ github.base_ref }}:refs/remotes/origin/${{ github.base_ref }}"
+  lint-web:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v5
 
-      - name: Super-Linter
-        uses: super-linter/super-linter@v9.0.0
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          DEFAULT_BRANCH: ${{ github.base_ref }}
-          VALIDATE_ALL_CODEBASE: false
+      - name: Check if ./web exists
+        id: check_web
+        run: |
+          if [ -f "web/package.json" ]; then
+            echo "exists=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "exists=false" >> "$GITHUB_OUTPUT"
+            echo "Dossier ./web non encore présent — job ignoré pour le moment."
+          fi
+
+      - name: Setup Node.js 22
+        if: steps.check_web.outputs.exists == 'true'
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+          cache-dependency-path: web/package-lock.json
+
+      - name: Install & Lint Web
+        if: steps.check_web.outputs.exists == 'true'
+        working-directory: ./web
+        run: |
+          npm ci
+          if npm run | grep -q " lint"; then
+            npm run lint
+          else
+            npx tsc --noEmit
+          fi
+
+  lint-mobile:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v5
+
+      - name: Check if ./mobile exists
+        id: check_mobile
+        run: |
+          if [ -f "mobile/pubspec.yaml" ]; then
+            echo "exists=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "exists=false" >> "$GITHUB_OUTPUT"
+            echo "Dossier ./mobile non encore présent — job ignoré pour le moment."
+          fi
+
+      - name: Setup Flutter
+        if: steps.check_mobile.outputs.exists == 'true'
+        uses: subosito/flutter-action@v2
+        with:
+          channel: "stable"
+
+      - name: Format & Analyze Flutter
+        if: steps.check_mobile.outputs.exists == 'true'
+        working-directory: ./mobile
+        run: |
+          flutter pub get
+          dart format --output=none --set-exit-if-changed .
+          flutter analyze
+
+  lint-docker:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v5
+
+      - name: Install Hadolint v2.12.0
+        run: |
+          curl -sSfL https://github.com/hadolint/hadolint/releases/download/v2.12.0/hadolint-Linux-x86_64 -o hadolint
+          chmod +x hadolint
+
+      - name: Lint Dockerfiles
+        run: |
+          DOCKERFILES=$(find . -maxdepth 3 -iname "dockerfile*" -not -path "./poc/*" -not -path "./.git/*")
+          if [ -z "$DOCKERFILES" ]; then
+            echo "Aucun Dockerfile trouvé hors poc/."
+            exit 0
+          fi
+          echo "Analyse des Dockerfiles :"
+          echo "$DOCKERFILES"
+          ./hadolint --failure-threshold error $DOCKERFILES
