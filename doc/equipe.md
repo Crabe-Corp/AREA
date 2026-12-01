@@ -1,0 +1,8 @@
+# 👥 Équipe & Défense Individuelle
+
+| Membre | Décision Défendue (Final) | Preuves / Commits | Question Architecturale (Plan) | Rôle / Périmètre | Statut Plan |
+|---|---|---|---|---|---|
+| Jawed | React(TypeScript) + Vite | Branche poc/web: “docs: markdown file to justify front technical choice” | Sur quel criteres faut il porter le plus notre regard lors du choix de la technologie utilisé pour un projet WEB ? | Front-end Site Web | Validé |
+| Grégoire | Flutter | Branche poc/mobile : même page d'accueil réalisée dans les trois technos. | Quelle technologie choisir pour le client mobile d'AREA (Flutter, Kotlin ou React Native) pour couvrir Android, et éventuellement iOS, sans dupliquer la base de code, tout en restant conforme à WCAG AA et au contrat OpenAPI ? | App Mobile (Android) | Validé |
+| Joseph | Docker et reverse-proxy | Branche dev : infra docker pousser et poc/infra avec le schema | Comment concevoir une infrastructure Docker Compose reproductible et sécurisée permettant de faire tourner et communiquer le Web, l'API, l'APK Mobile et la base de données sans exposer nos services internes ni nos secrets ? | Docker & Back-end (avec Lucas) | À définir |
+| Lucas | [À compléter pour la soutenance Finale] | Branche poc/backend : FastAPI (15/15 tests), NestJS (12/12), Go (11/11), poc/database + poc/benchmark.md | Comment architecturer un système de connecteurs extensibles (ENG-EXT) et un contrat OpenAPI v3 / /about.json auto-généré avec une découpe en services conteneurisés et répliqués (tolérance aux pannes), sans modifier le cœur du moteur pour ajouter un service ? | Back-end (Application Server, OpenAPI v3, /about.json, Moteur de workflows, Hooks) + Connecteurs GitHub & Discord | Validé |
