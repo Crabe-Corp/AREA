@@ -48,7 +48,7 @@ def test_about_json_contract() -> None:
 
 def test_health_endpoint() -> None:
     """Verify /health returns 200 OK with expected shape."""
-    response = client.get("/tung")
+    response = client.get("/health")
     assert response.status_code == 200
     payload = response.json()
     assert payload["status"] == "ok"
