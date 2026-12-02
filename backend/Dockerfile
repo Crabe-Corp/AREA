@@ -1,6 +1,6 @@
-# Dockerfile — API FastAPI (Maquette AREA)
-# Image de base alignée avec poc/infra (python:3.12-slim en version verrouillée)
-FROM python:3.12.8-slim
+# Dockerfile — API FastAPI (AREA MVP)
+# Image de base récente verrouillée par digest SHA256 immuable (anti supply-chain)
+FROM python:3.12.16-slim@sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016
 
 WORKDIR /app
 
