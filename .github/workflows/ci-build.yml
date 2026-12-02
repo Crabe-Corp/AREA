@@ -6,6 +6,7 @@ on:
     branches:
       - dev
       - main
+      - feature/CI/MVP-02-test
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
