@@ -3,15 +3,15 @@ run-name: ${{ github.actor }} using ProximaCentori
 
 on:
   pull_request:
+    branches:
+      - dev
+      - main
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
-  # ----------------------------------------------------------------------------
-  # 1. Validation & Build Docker Compose + Smoke Test de la stack
-  # ----------------------------------------------------------------------------
   check-docker-build:
     runs-on: ubuntu-latest
     env:
@@ -36,7 +36,7 @@ jobs:
           if [ -f "web/package.json" ]; then
             docker compose build client_web
           else
-            echo "ℹ️ ./web/package.json non encore présent — build client_web ignoré pour le moment."
+            echo "./web/package.json non encore présent — build client_web ignoré pour le moment."
           fi
 
       - name: Start stack & smoke test API
@@ -44,7 +44,7 @@ jobs:
           docker compose up -d --wait postgres redis api
           curl -sf http://localhost:8080/about.json | head -c 300
           echo ""
-          echo "✅ Stack démarrée et /about.json répond 200 OK."
+          echo "Stack démarrée et /about.json répond 200 OK."
 
       - name: Show logs on failure
         if: failure()
@@ -54,10 +54,6 @@ jobs:
         if: always()
         run: docker compose down -v
 
-  # ----------------------------------------------------------------------------
-  # 2. Compilation reproductible de l'APK Android (profil mobile)
-  # S'active automatiquement dès que ./mobile/pubspec.yaml est présent
-  # ----------------------------------------------------------------------------
   check-apk-compilation:
     runs-on: ubuntu-latest
     env:
@@ -78,7 +74,7 @@ jobs:
             echo "exists=true" >> "$GITHUB_OUTPUT"
           else
             echo "exists=false" >> "$GITHUB_OUTPUT"
-            echo "ℹ️ ./mobile/pubspec.yaml non encore présent — build APK ignoré pour le moment."
+            echo "./mobile/pubspec.yaml non encore présent — build APK ignoré pour le moment."
           fi
 
       - name: Build & run Flutter APK builder container
@@ -96,7 +92,7 @@ jobs:
             -v "$(pwd)/ci-artifacts:/out" \
             alpine:3.21.3 sh -c "ls -lh /apk/client.apk && cp /apk/client.apk /out/client.apk"
           test -s ./ci-artifacts/client.apk
-          echo "✅ client.apk généré et vérifié."
+          echo "client.apk généré et vérifié."
 
       - name: Upload client.apk artifact
         if: steps.check_mobile.outputs.exists == 'true'
