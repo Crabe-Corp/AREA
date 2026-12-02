@@ -6,7 +6,7 @@ WORKDIR /app
 
 # Installation de curl uniquement pour le healthcheck Docker
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends curl \
+    && apt-get install -y --no-install-recommends curl libzstd1=1.5.7+dfsg-1+deb13u1 \
     && rm -rf /var/lib/apt/lists/*
 
 # Installation des dépendances Python
