@@ -29,8 +29,8 @@ jobs:
       - name: Install dependencies & test tools
         working-directory: ./backend
         run: |
-          pip install --no-cache-dir -r requirements.txt
-          pip install --no-cache-dir pytest pytest-asyncio httpx
+          pip install -r requirements.txt
+          pip install pytest pytest-asyncio httpx
 
       - name: Run Pytest suite
         working-directory: ./backend
