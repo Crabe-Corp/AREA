@@ -1,0 +1,29 @@
+# Dockerfile — API FastAPI (Maquette AREA)
+# Image de base alignée avec poc/infra (python:3.12-slim en version verrouillée)
+FROM python:3.12.8-slim
+
+WORKDIR /app
+
+# Installation de curl uniquement pour le healthcheck Docker
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends curl \
+    && rm -rf /var/lib/apt/lists/*
+
+# Installation des dépendances Python
+COPY requirements.txt .
+RUN pip install --no-cache-dir -r requirements.txt
+
+# Copie du code source
+COPY src/ ./src/
+
+# Utilisateur non-root
+RUN useradd --create-home --uid 1000 appuser \
+    && chown -R appuser:appuser /app
+USER appuser
+
+EXPOSE 8080
+
+HEALTHCHECK --interval=15s --timeout=5s --start-period=5s --retries=3 \
+  CMD curl -f http://localhost:8080/about.json || exit 1
+
+CMD ["uvicorn", "src.main:app", "--host", "0.0.0.0", "--port", "8080"]

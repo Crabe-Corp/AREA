@@ -1,0 +1,7 @@
+name: ProximaCentori
+run-name: ${{ github.actor }} using ProximaCentori
+
+on:
+  pull_request:
+
+jobs:
