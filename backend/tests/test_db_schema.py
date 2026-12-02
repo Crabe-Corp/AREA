@@ -4,7 +4,6 @@ import src.db.models  # noqa: F401 - ensure all models are registered
 from src.db.base import Base
 from src.db.config import DatabaseSettings
 
-
 EXPECTED_TABLES = {
     "users",
     "email_verification_tokens",
