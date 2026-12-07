@@ -1,11 +1,30 @@
-from fastapi import APIRouter, HTTPException, status
+from datetime import UTC, datetime, timedelta
+from typing import Annotated
 
+from fastapi import APIRouter, Depends, HTTPException, Request, status
+from sqlalchemy.exc import IntegrityError
+
+from src.auth.config import get_auth_settings
+from src.auth.dependencies import get_current_user
+from src.auth.email import EmailSender, get_email_sender
+from src.auth.repository import AuthRepository, get_auth_repository
+from src.auth.security import (
+    create_access_token,
+    generate_opaque_token,
+    hash_password,
+    hash_token,
+    password_needs_rehash,
+    verify_password,
+)
+from src.db.models.auth import User
 from src.schemas.auth import (
     LoginRequest,
+    LogoutRequest,
     RefreshRequest,
     RegisterRequest,
     TokenResponse,
     UserProfileResponse,
+    VerifyEmailRequest,
 )
 from src.schemas.common import ErrorResponse, MessageResponse
 
@@ -26,41 +45,242 @@ def _not_implemented() -> HTTPException:
     )
 
 
+def _client_metadata(request: Request) -> tuple[str | None, str | None]:
+    user_agent = request.headers.get("user-agent")
+    ip_address = request.client.host if request.client else None
+    return user_agent, ip_address
+
+
 @router.post(
     "/register",
     response_model=MessageResponse,
     status_code=status.HTTP_201_CREATED,
     summary="Register a local user (MVP-07)",
+    responses={409: {"model": ErrorResponse, "description": "Email already registered"}},
 )
-async def register(payload: RegisterRequest) -> MessageResponse:
-    raise _not_implemented()
+async def register(
+    payload: RegisterRequest,
+    repo: Annotated[AuthRepository, Depends(get_auth_repository)],
+    email_sender: Annotated[EmailSender, Depends(get_email_sender)],
+) -> MessageResponse:
+    normalized_email = str(payload.email).lower().strip()
+    existing_user = await repo.get_user_by_email(normalized_email)
+    if existing_user is not None:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="An account with this email already exists.",
+        )
+
+    settings = get_auth_settings()
+    raw_verify_token = generate_opaque_token()
+    expires_at = datetime.now(UTC) + timedelta(hours=settings.email_verify_expire_hours)
+
+    try:
+        user = await repo.create_user_with_verification_token(
+            name=payload.name.strip(),
+            email=normalized_email,
+            password_hash=hash_password(payload.password),
+            locale=payload.locale,
+            token_hash=hash_token(raw_verify_token),
+            token_expires_at=expires_at,
+        )
+    except IntegrityError as exc:
+        await repo.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="An account with this email already exists.",
+        ) from exc
+
+    email_sender.send_verification_email(
+        email=user.email,
+        name=user.name,
+        token=raw_verify_token,
+        locale=user.locale,
+    )
+    return MessageResponse(
+        message="Account created. Please verify your email before logging in."
+    )
+
+
+@router.post(
+    "/verify",
+    response_model=MessageResponse,
+    status_code=status.HTTP_200_OK,
+    summary="Verify a local user email address (MVP-07)",
+)
+async def verify_email(
+    payload: VerifyEmailRequest,
+    repo: Annotated[AuthRepository, Depends(get_auth_repository)],
+) -> MessageResponse:
+    now = datetime.now(UTC)
+    token_record = await repo.get_verification_token(hash_token(payload.token))
+    if (
+        token_record is None
+        or token_record.used_at is not None
+        or token_record.expires_at <= now
+    ):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Invalid or expired verification token.",
+        )
+
+    user = await repo.get_user_by_id(token_record.user_id)
+    if user is None or not user.is_active:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Invalid or expired verification token.",
+        )
+
+    await repo.mark_email_verified(
+        user=user,
+        token_record=token_record,
+        verified_at=now,
+    )
+    return MessageResponse(message="Email verified successfully.")
 
 
 @router.post(
     "/login",
     response_model=TokenResponse,
     summary="Authenticate with email and password (MVP-07)",
+    responses={403: {"model": ErrorResponse, "description": "Account unverified or disabled"}},
 )
-async def login(payload: LoginRequest) -> TokenResponse:
-    raise _not_implemented()
+async def login(
+    payload: LoginRequest,
+    request: Request,
+    repo: Annotated[AuthRepository, Depends(get_auth_repository)],
+) -> TokenResponse:
+    normalized_email = str(payload.email).lower().strip()
+    user = await repo.get_user_by_email(normalized_email)
+    if (
+        user is None
+        or user.password_hash is None
+        or not verify_password(payload.password, user.password_hash)
+    ):
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid email or password.",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+
+    if not user.is_active:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="User account is disabled.",
+        )
+
+    if not user.is_verified:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Email address is not verified.",
+        )
+
+    if password_needs_rehash(user.password_hash):
+        await repo.update_password_hash(
+            user=user,
+            new_password_hash=hash_password(payload.password),
+        )
+
+    settings = get_auth_settings()
+    now = datetime.now(UTC)
+    access_token = create_access_token(user.id, user.role, settings=settings)
+    raw_refresh_token = generate_opaque_token()
+    user_agent, ip_address = _client_metadata(request)
+
+    await repo.create_session(
+        user_id=user.id,
+        refresh_token_hash=hash_token(raw_refresh_token),
+        expires_at=now + timedelta(days=settings.refresh_token_expire_days),
+        user_agent=user_agent,
+        ip_address=ip_address,
+    )
+
+    return TokenResponse(
+        access_token=access_token,
+        refresh_token=raw_refresh_token,
+        token_type="bearer",
+        expires_in=settings.access_token_expire_seconds,
+    )
 
 
 @router.post(
     "/refresh",
     response_model=TokenResponse,
-    summary="Refresh access token (MVP-07)",
+    summary="Refresh access token with refresh-token rotation (MVP-07)",
 )
-async def refresh_token(payload: RefreshRequest) -> TokenResponse:
-    raise _not_implemented()
+async def refresh_token(
+    payload: RefreshRequest,
+    request: Request,
+    repo: Annotated[AuthRepository, Depends(get_auth_repository)],
+) -> TokenResponse:
+    now = datetime.now(UTC)
+    session = await repo.get_session_by_refresh_hash(hash_token(payload.refresh_token))
+    if (
+        session is None
+        or session.revoked_at is not None
+        or session.expires_at <= now
+    ):
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid or expired refresh token.",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+
+    user = await repo.get_user_by_id(session.user_id)
+    if user is None or not user.is_active:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="User account is inactive or does not exist.",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+
+    settings = get_auth_settings()
+    new_access_token = create_access_token(user.id, user.role, settings=settings)
+    new_raw_refresh = generate_opaque_token()
+    user_agent, ip_address = _client_metadata(request)
+
+    await repo.rotate_session(
+        old_session=session,
+        revoked_at=now,
+        new_refresh_token_hash=hash_token(new_raw_refresh),
+        new_expires_at=now + timedelta(days=settings.refresh_token_expire_days),
+        user_agent=user_agent,
+        ip_address=ip_address,
+    )
+
+    return TokenResponse(
+        access_token=new_access_token,
+        refresh_token=new_raw_refresh,
+        token_type="bearer",
+        expires_in=settings.access_token_expire_seconds,
+    )
 
 
 @router.get(
     "/me",
     response_model=UserProfileResponse,
-    summary="Get current authenticated user profile",
+    summary="Get current authenticated user profile (MVP-07)",
 )
-async def get_me() -> UserProfileResponse:
-    raise _not_implemented()
+async def get_me(
+    current_user: Annotated[User, Depends(get_current_user)],
+) -> UserProfileResponse:
+    return UserProfileResponse.model_validate(current_user)
+
+
+@router.post(
+    "/logout",
+    response_model=MessageResponse,
+    status_code=status.HTTP_200_OK,
+    summary="Revoke refresh token session (MVP-07)",
+)
+async def logout(
+    payload: LogoutRequest,
+    repo: Annotated[AuthRepository, Depends(get_auth_repository)],
+) -> MessageResponse:
+    session = await repo.get_session_by_refresh_hash(hash_token(payload.refresh_token))
+    if session is not None and session.revoked_at is None:
+        await repo.revoke_session(session=session, revoked_at=datetime.now(UTC))
+    return MessageResponse(message="Logged out successfully.")
 
 
 @router.get(
