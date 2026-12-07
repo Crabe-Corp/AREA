@@ -25,6 +25,29 @@ FALLBACK_SERVICE_MANIFESTS: dict[str, ServiceItem] = {
             )
         ],
     ),
+    "github": ServiceItem(
+        name="github",
+        actions=[
+            ActionItem(
+                name="pull_request_opened",
+                description="Triggered when a Pull Request is opened, reopened, or synchronized",
+            ),
+            ActionItem(
+                name="issue_created",
+                description="Triggered when an Issue is created or labeled",
+            ),
+        ],
+        reactions=[
+            ReactionItem(
+                name="create_issue",
+                description="Create a new GitHub Issue in a repository",
+            ),
+            ReactionItem(
+                name="comment_pr_or_issue",
+                description="Post a comment on a GitHub Pull Request or Issue",
+            ),
+        ],
+    ),
 }
 
 
@@ -47,6 +70,7 @@ class ConnectorSettings(BaseSettings):
     )
 
     svc_discord_url: str = "http://svc_discord:8000"
+    svc_github_url: str = "http://svc_github:8000"
     internal_service_secret: str = ""
     connector_timeout_sec: float = 5.0
     discovery_timeout_sec: float = 1.0
@@ -64,6 +88,7 @@ class ConnectorClient:
         self._http_client = http_client
         self._service_urls: dict[str, str] = {
             "discord": self._settings.svc_discord_url.rstrip("/"),
+            "github": self._settings.svc_github_url.rstrip("/"),
         }
 
     def _service_base_url(self, service_name: str) -> str:
@@ -190,6 +215,29 @@ class ConnectorClient:
             json_body={
                 "credentials": credentials,
                 "config": config,
+            },
+        )
+
+    async def parse_github_webhook(
+        self,
+        raw_body: str,
+        signature_256: str | None,
+        event_type: str,
+        webhook_secret: str,
+        delivery_id: str | None = None,
+    ) -> dict[str, Any]:
+        """Forward a raw GitHub webhook delivery to svc_github for HMAC verification and parsing."""
+        base_url = self._service_base_url("github")
+        return await self._request(
+            "POST",
+            f"{base_url}/webhooks/parse",
+            timeout=self._settings.connector_timeout_sec,
+            json_body={
+                "raw_body": raw_body,
+                "signature_256": signature_256,
+                "event_type": event_type,
+                "delivery_id": delivery_id,
+                "webhook_secret": webhook_secret,
             },
         )
 

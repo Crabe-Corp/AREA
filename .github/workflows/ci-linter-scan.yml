@@ -20,7 +20,7 @@ jobs:
         uses: astral-sh/ruff-action@v3
         with:
           version: "0.17.6"
-          src: "./backend ./services/discord"
+          src: "./backend ./services/discord ./services/github"
           args: "check --output-format=github"
 
   lint-web:

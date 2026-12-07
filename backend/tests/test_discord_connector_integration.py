@@ -64,16 +64,18 @@ def test_connector_client_calls_discord_microservice_with_internal_token() -> No
 def test_about_json_aggregates_live_discord_manifest() -> None:
     def handler(request: httpx.Request) -> httpx.Response:
         assert request.url.path == "/manifest"
-        return httpx.Response(
-            200,
-            json={
-                "name": "discord",
-                "display_name": "Discord",
-                "auth_type": "api_key",
-                "actions": [{"name": "new_message", "description": "Live Discord trigger"}],
-                "reactions": [{"name": "send_message", "description": "Live Discord reaction"}],
-            },
-        )
+        if request.url.host == "svc_discord":
+            return httpx.Response(
+                200,
+                json={
+                    "name": "discord",
+                    "display_name": "Discord",
+                    "auth_type": "api_key",
+                    "actions": [{"name": "new_message", "description": "Live Discord trigger"}],
+                    "reactions": [{"name": "send_message", "description": "Live Discord reaction"}],
+                },
+            )
+        return httpx.Response(503, json={"detail": "offline"})
 
     mock_http = httpx.AsyncClient(transport=httpx.MockTransport(handler))
     mock_connector = ConnectorClient(
@@ -85,11 +87,11 @@ def test_about_json_aggregates_live_discord_manifest() -> None:
         with TestClient(app) as client:
             response = client.get("/about.json")
         assert response.status_code == 200
-        services = response.json()["server"]["services"]
-        assert len(services) == 1
-        assert services[0]["name"] == "discord"
-        assert services[0]["actions"][0]["name"] == "new_message"
-        assert services[0]["actions"][0]["description"] == "Live Discord trigger"
-        assert services[0]["reactions"][0]["name"] == "send_message"
+        services_by_name = {svc["name"]: svc for svc in response.json()["server"]["services"]}
+        assert "discord" in services_by_name
+        discord = services_by_name["discord"]
+        assert discord["actions"][0]["name"] == "new_message"
+        assert discord["actions"][0]["description"] == "Live Discord trigger"
+        assert discord["reactions"][0]["name"] == "send_message"
     finally:
         app.dependency_overrides.pop(get_connector_client, None)
