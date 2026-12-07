@@ -1,0 +1,147 @@
+import 'package:flutter/material.dart';
+
+import '../app.dart';
+import '../theme/solar_theme.dart';
+import '../widgets/workflow_card.dart';
+import 'workflow_detail_screen.dart';
+
+/// Screen 05 — Full Workflows List with Search, Status Filters, and Web-only Builder Notice.
+class WorkflowsScreen extends StatefulWidget {
+  const WorkflowsScreen({super.key});
+
+  @override
+  State<WorkflowsScreen> createState() => _WorkflowsScreenState();
+}
+
+class _WorkflowsScreenState extends State<WorkflowsScreen> {
+  String _query = '';
+  int _filter = 0; // 0 = all, 1 = active, 2 = paused
+
+  @override
+  Widget build(BuildContext context) {
+    final state = AreaAppScope.of(context);
+    final s = state.strings;
+    final cs = context.cs;
+    final solar = context.solar;
+
+    final all = state.workflows;
+    final activeCount = all.where((w) => w.enabled).length;
+    final pausedCount = all.length - activeCount;
+
+    final filtered = all.where((w) {
+      if (_filter == 1 && !w.enabled) return false;
+      if (_filter == 2 && w.enabled) return false;
+      if (_query.isNotEmpty) {
+        final q = _query.toLowerCase();
+        return w.name.toLowerCase().contains(q) ||
+            w.routeSummary.toLowerCase().contains(q);
+      }
+      return true;
+    }).toList();
+
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(24, 8, 24, 110),
+      children: [
+        TextField(
+          onChanged: (v) => setState(() => _query = v),
+          decoration: InputDecoration(
+            prefixIcon: Icon(Icons.search_rounded,
+                size: 20, color: solar.secondaryText),
+            hintText: s.searchWorkflowHint,
+          ),
+        ),
+        const SizedBox(height: 12),
+        Wrap(
+          spacing: 8,
+          children: [
+            _buildChip(
+              context,
+              label: '${s.filterAll} (${all.length})',
+              selected: _filter == 0,
+              onTap: () => setState(() => _filter = 0),
+            ),
+            _buildChip(
+              context,
+              label: '${s.filterActive} ($activeCount)',
+              selected: _filter == 1,
+              onTap: () => setState(() => _filter = 1),
+            ),
+            _buildChip(
+              context,
+              label: '${s.filterPaused} ($pausedCount)',
+              selected: _filter == 2,
+              onTap: () => setState(() => _filter = 2),
+            ),
+          ],
+        ),
+        const SizedBox(height: 12),
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+          decoration: BoxDecoration(
+            color: cs.primaryContainer,
+            borderRadius: BorderRadius.circular(10),
+          ),
+          child: Row(
+            children: [
+              Icon(Icons.info_outline_rounded, size: 16, color: cs.primary),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  s.webBuilderNotice,
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w500,
+                    color: cs.primary,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 12),
+        for (final wf in filtered) ...[
+          WorkflowCard(
+            workflow: wf,
+            strings: s,
+            reduceMotion: state.reduceAnimations,
+            onToggle: (v) => state.toggleWorkflow(wf.id, v),
+            onTap: () {
+              Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) => WorkflowDetailScreen(workflowId: wf.id),
+                ),
+              );
+            },
+          ),
+          const SizedBox(height: 10),
+        ],
+      ],
+    );
+  }
+
+  Widget _buildChip(
+    BuildContext context, {
+    required String label,
+    required bool selected,
+    required VoidCallback onTap,
+  }) {
+    final cs = context.cs;
+    final solar = context.solar;
+    return ChoiceChip(
+      label: Text(label),
+      selected: selected,
+      showCheckmark: false,
+      selectedColor: cs.primaryContainer,
+      backgroundColor: cs.surface,
+      side: BorderSide(
+        color: selected ? cs.primary : cs.outline.withValues(alpha: 0.45),
+      ),
+      labelStyle: TextStyle(
+        fontSize: 12,
+        fontWeight: FontWeight.w500,
+        color: selected ? cs.primary : solar.secondaryText,
+      ),
+      onSelected: (_) => onTap(),
+    );
+  }
+}
