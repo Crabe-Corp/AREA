@@ -1,5 +1,10 @@
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
+
 from fastapi import FastAPI
 
+from src.clients.connectors import get_connector_client
+from src.db.session import dispose_engine
 from src.logger.logger import logger as AppLogger
 from src.routes import register_routes
 
@@ -14,6 +19,14 @@ OPENAPI_TAGS = [
 ]
 
 
+@asynccontextmanager
+async def lifespan(_application: FastAPI) -> AsyncIterator[None]:
+    """Manage shared HTTP connection pools and database engine lifecycle."""
+    yield
+    await get_connector_client().aclose()
+    await dispose_engine()
+
+
 def create_app() -> FastAPI:
     """Create and configure the FastAPI application."""
     application = FastAPI(
@@ -23,6 +36,7 @@ def create_app() -> FastAPI:
         ),
         version="0.2.0",
         openapi_tags=OPENAPI_TAGS,
+        lifespan=lifespan,
     )
 
     @application.get("/", tags=["Health"], summary="API Root")
