@@ -1,3 +1,6 @@
+import math
+from datetime import UTC, datetime
+from email.utils import parsedate_to_datetime
 from functools import lru_cache
 from typing import Any
 
@@ -51,12 +54,34 @@ FALLBACK_SERVICE_MANIFESTS: dict[str, ServiceItem] = {
 }
 
 
+def _parse_retry_after(header_value: str | None) -> float | None:
+    """Parse an HTTP Retry-After header (seconds or HTTP-date) into non-negative seconds."""
+    if not header_value:
+        return None
+    raw = header_value.strip()
+    if not raw:
+        return None
+    try:
+        parsed = float(raw)
+        return max(0.0, parsed) if math.isfinite(parsed) else None
+    except ValueError:
+        pass
+    try:
+        target = parsedate_to_datetime(raw)
+        if target.tzinfo is None:
+            target = target.replace(tzinfo=UTC)
+        return max(0.0, (target - datetime.now(UTC)).total_seconds())
+    except (TypeError, ValueError):
+        return None
+
+
 class ConnectorClientError(Exception):
     """Error raised when communicating with an internal connector microservice."""
 
-    def __init__(self, status_code: int, detail: str) -> None:
+    def __init__(self, status_code: int, detail: str, retry_after: float | None = None) -> None:
         self.status_code = status_code
         self.detail = detail
+        self.retry_after = retry_after
         super().__init__(detail)
 
 
@@ -86,10 +111,26 @@ class ConnectorClient:
     ) -> None:
         self._settings = settings or ConnectorSettings()
         self._http_client = http_client
+        self._owned_client: httpx.AsyncClient | None = None
         self._service_urls: dict[str, str] = {
             "discord": self._settings.svc_discord_url.rstrip("/"),
             "github": self._settings.svc_github_url.rstrip("/"),
         }
+
+    def _get_client(self) -> httpx.AsyncClient:
+        if self._http_client is not None:
+            return self._http_client
+        if self._owned_client is None or self._owned_client.is_closed:
+            self._owned_client = httpx.AsyncClient(
+                limits=httpx.Limits(max_connections=100, max_keepalive_connections=20),
+            )
+        return self._owned_client
+
+    async def aclose(self) -> None:
+        """Close the internally managed pooled HTTP client (never closes an injected client)."""
+        if self._owned_client is not None and not self._owned_client.is_closed:
+            await self._owned_client.aclose()
+        self._owned_client = None
 
     def _service_base_url(self, service_name: str) -> str:
         url = self._service_urls.get(service_name)
@@ -110,14 +151,15 @@ class ConnectorClient:
         timeout: float,
         json_body: dict[str, Any] | None = None,
     ) -> dict[str, Any]:
-        if self._http_client is not None:
-            response = await self._http_client.request(
-                method, url, headers=self._headers(), json=json_body, timeout=timeout
-            )
-        else:
-            client_timeout = httpx.Timeout(timeout, connect=min(timeout, 0.5))
-            async with httpx.AsyncClient(timeout=client_timeout) as client:
-                response = await client.request(method, url, headers=self._headers(), json=json_body)
+        client = self._get_client()
+        request_timeout = httpx.Timeout(timeout, connect=min(timeout, 0.5))
+        response = await client.request(
+            method,
+            url,
+            headers=self._headers(),
+            json=json_body,
+            timeout=request_timeout,
+        )
 
         if 200 <= response.status_code < 300:
             return response.json()
@@ -129,11 +171,37 @@ class ConnectorClient:
                 detail = str(payload["detail"])
         except ValueError:
             pass
-        raise ConnectorClientError(response.status_code, detail)
+        retry_after = (
+            _parse_retry_after(response.headers.get("Retry-After"))
+            if response.status_code in (429, 503)
+            else None
+        )
+        raise ConnectorClientError(response.status_code, detail, retry_after=retry_after)
+
+    async def check_health(self, service_name: str) -> bool:
+        """Return True if the connector microservice responds 200 OK on /health."""
+        base_url = self._service_urls.get(service_name)
+        if not base_url:
+            return False
+        client = self._get_client()
+        timeout = self._settings.discovery_timeout_sec
+        request_timeout = httpx.Timeout(timeout, connect=min(timeout, 0.5))
+        try:
+            response = await client.request(
+                "GET",
+                f"{base_url}/health",
+                headers=self._headers(),
+                timeout=request_timeout,
+            )
+            return response.status_code == 200
+        except httpx.HTTPError:
+            return False
 
     async def fetch_manifest(self, service_name: str) -> dict[str, Any] | None:
         """Fetch /manifest from a registered connector microservice (returns None if unreachable)."""
-        base_url = self._service_base_url(service_name)
+        base_url = self._service_urls.get(service_name)
+        if not base_url:
+            return None
         try:
             return await self._request(
                 "GET",
@@ -205,13 +273,15 @@ class ConnectorClient:
         reaction_name: str,
         credentials: dict[str, Any],
         config: dict[str, Any],
+        timeout_sec: float | None = None,
     ) -> dict[str, Any]:
         """Execute a connector REAction with user-configured credentials and interpolated config."""
         base_url = self._service_base_url(service_name)
+        effective_timeout = timeout_sec if timeout_sec is not None else self._settings.connector_timeout_sec
         return await self._request(
             "POST",
             f"{base_url}/reactions/{reaction_name}/execute",
-            timeout=self._settings.connector_timeout_sec,
+            timeout=effective_timeout,
             json_body={
                 "credentials": credentials,
                 "config": config,
