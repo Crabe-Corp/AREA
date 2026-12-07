@@ -1,5 +1,6 @@
 import time
 
+
 class logger:
     def __init__(self, name):
         self.name = name

@@ -1,9 +1,8 @@
 from pathlib import Path
 
+import src.db.models  # noqa: F401 - ensure all models are registered
 from src.db.base import Base
 from src.db.config import DatabaseSettings
-import src.db.models  # noqa: F401 - ensure all models are registered
-
 
 EXPECTED_TABLES = {
     "users",

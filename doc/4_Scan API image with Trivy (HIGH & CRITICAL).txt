@@ -1,0 +1,715 @@
+﻿2026-12-02T15:57:39.1543352Z ##[group]Run aquasecurity/trivy-action@v0.36.0
+2026-12-02T15:57:39.1543584Z with:
+2026-12-02T15:57:39.1543735Z   image-ref: mercury-api:1.0.0
+2026-12-02T15:57:39.1543904Z   format: table
+2026-12-02T15:57:39.1544052Z   exit-code: 1
+2026-12-02T15:57:39.1544190Z   ignore-unfixed: true
+2026-12-02T15:57:39.1544343Z   severity: HIGH,CRITICAL
+2026-12-02T15:57:39.1544503Z   scan-type: image
+2026-12-02T15:57:39.1544645Z   scan-ref: .
+2026-12-02T15:57:39.1544785Z   vuln-type: os,library
+2026-12-02T15:57:39.1544969Z   cache-dir: /home/runner/work/AREA/AREA/.cache/trivy
+2026-12-02T15:57:39.1545181Z   list-all-pkgs: false
+2026-12-02T15:57:39.1545329Z   version: v0.70.0
+2026-12-02T15:57:39.1545629Z   cache: true
+2026-12-02T15:57:39.1545767Z   skip-setup-trivy: false
+2026-12-02T15:57:39.1547196Z   token-setup-trivy: ***
+2026-12-02T15:57:39.1547347Z env:
+2026-12-02T15:57:39.1547477Z   PROXY_PORT: 8081
+2026-12-02T15:57:39.1547749Z   API_PORT: 8080
+2026-12-02T15:57:39.1547894Z   POSTGRES_USER: ci_user
+2026-12-02T15:57:39.1548101Z   POSTGRES_PASSWORD: ci_ephemeral_password
+2026-12-02T15:57:39.1548286Z   POSTGRES_DB: ci_area_db
+2026-12-02T15:57:39.1548447Z   JWT_SECRET: ci_ephemeral_jwt_secret
+2026-12-02T15:57:39.1548621Z ##[endgroup]
+2026-12-02T15:57:39.1595535Z ##[start-action display=Install Trivy;id=__aquasecurity_trivy-action.__aquasecurity_setup-trivy]
+2026-12-02T15:57:39.1688246Z ##[group]Run aquasecurity/setup-trivy@3fb12ec12f41e471780db15c232d5dd185dcb514
+2026-12-02T15:57:39.1688536Z with:
+2026-12-02T15:57:39.1688676Z   version: v0.70.0
+2026-12-02T15:57:39.1688822Z   cache: true
+2026-12-02T15:57:39.1690292Z   token: ***
+2026-12-02T15:57:39.1690441Z   path: $HOME/.local/bin
+2026-12-02T15:57:39.1690633Z   github-server-url: https://github.com
+2026-12-02T15:57:39.1690818Z env:
+2026-12-02T15:57:39.1690949Z   PROXY_PORT: 8081
+2026-12-02T15:57:39.1691092Z   API_PORT: 8080
+2026-12-02T15:57:39.1691238Z   POSTGRES_USER: ci_user
+2026-12-02T15:57:39.1691404Z   POSTGRES_PASSWORD: ci_ephemeral_password
+2026-12-02T15:57:39.1691593Z   POSTGRES_DB: ci_area_db
+2026-12-02T15:57:39.1691769Z   JWT_SECRET: ci_ephemeral_jwt_secret
+2026-12-02T15:57:39.1691948Z ##[endgroup]
+2026-12-02T15:57:39.1696942Z ##[start-action display=Binary dir;id=__aquasecurity_trivy-action.__aquasecurity_setup-trivy.binary-dir]
+2026-12-02T15:57:39.1714002Z ##[group]Run echo "dir=$HOME/.local/bin/trivy-bin" >> $GITHUB_OUTPUT
+2026-12-02T15:57:39.1714339Z [36;1mecho "dir=$HOME/.local/bin/trivy-bin" >> $GITHUB_OUTPUT[0m
+2026-12-02T15:57:39.1746626Z shell: /usr/bin/bash --noprofile --norc -e -o pipefail {0}
+2026-12-02T15:57:39.1746860Z env:
+2026-12-02T15:57:39.1747000Z   PROXY_PORT: 8081
+2026-12-02T15:57:39.1747152Z   API_PORT: 8080
+2026-12-02T15:57:39.1747296Z   POSTGRES_USER: ci_user
+2026-12-02T15:57:39.1747467Z   POSTGRES_PASSWORD: ci_ephemeral_password
+2026-12-02T15:57:39.1747741Z   POSTGRES_DB: ci_area_db
+2026-12-02T15:57:39.1747907Z   JWT_SECRET: ci_ephemeral_jwt_secret
+2026-12-02T15:57:39.1748080Z ##[endgroup]
+2026-12-02T15:57:39.1831943Z ##[end-action id=__aquasecurity_trivy-action.__aquasecurity_setup-trivy.binary-dir;outcome=success;conclusion=success;duration_ms=13]
+2026-12-02T15:57:39.1835490Z ##[start-action display=Check the version for caching;id=__aquasecurity_trivy-action.__aquasecurity_setup-trivy.__run]
+2026-12-02T15:57:39.1840886Z ##[end-action id=__aquasecurity_trivy-action.__aquasecurity_setup-trivy.__run;outcome=skipped;conclusion=skipped;duration_ms=0]
+2026-12-02T15:57:39.1842424Z ##[start-action display=Restore Trivy binary from cache;id=__aquasecurity_trivy-action.__aquasecurity_setup-trivy.cache]
+2026-12-02T15:57:39.1881266Z ##[group]Run actions/cache/restore@9255dc7a253b0ccc959486e2bca901246202afeb
+2026-12-02T15:57:39.1881543Z with:
+2026-12-02T15:57:39.1881697Z   path: /home/runner/.local/bin/trivy-bin
+2026-12-02T15:57:39.1881894Z   key: trivy-binary-v0.70.0-Linux-X64
+2026-12-02T15:57:39.1882093Z   enableCrossOsArchive: false
+2026-12-02T15:57:39.1882268Z   fail-on-cache-miss: false
+2026-12-02T15:57:39.1882432Z   lookup-only: false
+2026-12-02T15:57:39.1882764Z env:
+2026-12-02T15:57:39.1882897Z   PROXY_PORT: 8081
+2026-12-02T15:57:39.1883041Z   API_PORT: 8080
+2026-12-02T15:57:39.1883186Z   POSTGRES_USER: ci_user
+2026-12-02T15:57:39.1883355Z   POSTGRES_PASSWORD: ci_ephemeral_password
+2026-12-02T15:57:39.1883540Z   POSTGRES_DB: ci_area_db
+2026-12-02T15:57:39.1883706Z   JWT_SECRET: ci_ephemeral_jwt_secret
+2026-12-02T15:57:39.1883878Z ##[endgroup]
+2026-12-02T15:57:39.5002293Z Cache not found for input keys: trivy-binary-v0.70.0-Linux-X64
+2026-12-02T15:57:39.5079346Z ##[end-action id=__aquasecurity_trivy-action.__aquasecurity_setup-trivy.cache;outcome=success;conclusion=success;duration_ms=323]
+2026-12-02T15:57:39.5081956Z ##[start-action display=Checkout install script;id=__aquasecurity_trivy-action.__aquasecurity_setup-trivy.__actions_checkout]
+2026-12-02T15:57:39.5169906Z ##[group]Run actions/checkout@8e8c483db84b4bee98b60c0593521ed34d9990e8
+2026-12-02T15:57:39.5170170Z with:
+2026-12-02T15:57:39.5170322Z   repository: aquasecurity/trivy
+2026-12-02T15:57:39.5170508Z   sparse-checkout: contrib
+
+2026-12-02T15:57:39.5170673Z   path: trivy
+2026-12-02T15:57:39.5170812Z   fetch-depth: 1
+2026-12-02T15:57:39.5170975Z   ref: 75c4dc0f45c5d7ffd05ae26df1e0c666787bdf2a
+2026-12-02T15:57:39.5171199Z   github-server-url: https://github.com
+2026-12-02T15:57:39.5172686Z   token: ***
+2026-12-02T15:57:39.5172824Z   ssh-strict: true
+2026-12-02T15:57:39.5172964Z   ssh-user: git
+2026-12-02T15:57:39.5173115Z   persist-credentials: true
+2026-12-02T15:57:39.5173276Z   clean: true
+2026-12-02T15:57:39.5173426Z   sparse-checkout-cone-mode: true
+2026-12-02T15:57:39.5173600Z   fetch-tags: false
+2026-12-02T15:57:39.5173752Z   show-progress: true
+2026-12-02T15:57:39.5173904Z   lfs: false
+2026-12-02T15:57:39.5174035Z   submodules: false
+2026-12-02T15:57:39.5174182Z   set-safe-directory: true
+2026-12-02T15:57:39.5174337Z env:
+2026-12-02T15:57:39.5174465Z   PROXY_PORT: 8081
+2026-12-02T15:57:39.5174603Z   API_PORT: 8080
+2026-12-02T15:57:39.5174742Z   POSTGRES_USER: ci_user
+2026-12-02T15:57:39.5174911Z   POSTGRES_PASSWORD: ci_ephemeral_password
+2026-12-02T15:57:39.5175101Z   POSTGRES_DB: ci_area_db
+2026-12-02T15:57:39.5175262Z   JWT_SECRET: ci_ephemeral_jwt_secret
+2026-12-02T15:57:39.5175440Z ##[endgroup]
+2026-12-02T15:57:39.5877983Z Syncing repository: aquasecurity/trivy
+2026-12-02T15:57:39.5898515Z ##[group]Getting Git version info
+2026-12-02T15:57:39.5906173Z Working directory is '/home/runner/work/AREA/AREA/trivy'
+2026-12-02T15:57:39.5990734Z [command]/usr/bin/git version
+2026-12-02T15:57:39.6060865Z git version 2.56.1
+2026-12-02T15:57:39.6092879Z ##[endgroup]
+2026-12-02T15:57:39.6094831Z Temporarily overriding HOME='/home/runner/work/_temp/10b08cb6-d59c-4816-86a0-f0cd3ef00e3a' before making global git config changes
+2026-12-02T15:57:39.6095711Z Adding repository directory to the temporary git global config as a safe directory
+2026-12-02T15:57:39.6096443Z [command]/usr/bin/git config --global --add safe.directory /home/runner/work/AREA/AREA/trivy
+2026-12-02T15:57:39.6189788Z ##[group]Initializing the repository
+2026-12-02T15:57:39.6190543Z [command]/usr/bin/git init /home/runner/work/AREA/AREA/trivy
+2026-12-02T15:57:39.6235908Z hint: Using 'master' as the name for the initial branch. This default branch name
+2026-12-02T15:57:39.6239767Z hint: will change to "main" in Git 3.0. To configure the initial branch name
+2026-12-02T15:57:39.6240465Z hint: to use in all of your new repositories, which will suppress this warning,
+2026-12-02T15:57:39.6241065Z hint: call:
+2026-12-02T15:57:39.6241521Z hint:
+2026-12-02T15:57:39.6241979Z hint: 	git config --global init.defaultBranch <name>
+2026-12-02T15:57:39.6242454Z hint:
+2026-12-02T15:57:39.6242910Z hint: Names commonly chosen instead of 'master' are 'main', 'trunk' and
+2026-12-02T15:57:39.6243598Z hint: 'development'. The just-created branch can be renamed via this command:
+2026-12-02T15:57:39.6244143Z hint:
+2026-12-02T15:57:39.6244522Z hint: 	git branch -m <name>
+2026-12-02T15:57:39.6244931Z hint:
+2026-12-02T15:57:39.6245451Z hint: Disable this message with "git config set advice.defaultBranchName false"
+2026-12-02T15:57:39.6246501Z Initialized empty Git repository in /home/runner/work/AREA/AREA/trivy/.git/
+2026-12-02T15:57:39.6248403Z [command]/usr/bin/git remote add origin https://github.com/aquasecurity/trivy
+2026-12-02T15:57:39.6342810Z ##[endgroup]
+2026-12-02T15:57:39.6347526Z ##[group]Disabling automatic garbage collection
+2026-12-02T15:57:39.6348351Z [command]/usr/bin/git config --local gc.auto 0
+2026-12-02T15:57:39.6451930Z ##[endgroup]
+2026-12-02T15:57:39.6452372Z ##[group]Setting up auth
+2026-12-02T15:57:39.6452675Z Removing SSH command configuration
+2026-12-02T15:57:39.6453073Z [command]/usr/bin/git config --local --name-only --get-regexp core\.sshCommand
+2026-12-02T15:57:39.6530178Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'core\.sshCommand' && git config --local --unset-all 'core.sshCommand' || :"
+2026-12-02T15:57:39.7076059Z Removing HTTP extra header
+2026-12-02T15:57:39.7077058Z [command]/usr/bin/git config --local --name-only --get-regexp http\.https\:\/\/github\.com\/\.extraheader
+2026-12-02T15:57:39.7118125Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'http\.https\:\/\/github\.com\/\.extraheader' && git config --local --unset-all 'http.https://github.com/.extraheader' || :"
+2026-12-02T15:57:39.7445785Z Removing includeIf entries pointing to credentials config files
+2026-12-02T15:57:39.7447035Z [command]/usr/bin/git config --local --name-only --get-regexp ^includeIf\.gitdir:
+2026-12-02T15:57:39.7565907Z [command]/usr/bin/git submodule foreach --recursive git config --local --show-origin --name-only --get-regexp remote.origin.url
+2026-12-02T15:57:39.8032502Z [command]/usr/bin/git config --file /home/runner/work/_temp/git-credentials-e674387a-6045-46a7-8ddc-4fa5650abb7f.config http.https://github.com/.extraheader AUTHORIZATION: basic ***
+2026-12-02T15:57:39.8072629Z [command]/usr/bin/git config --local includeIf.gitdir:/home/runner/work/AREA/AREA/trivy/.git.path /home/runner/work/_temp/git-credentials-e674387a-6045-46a7-8ddc-4fa5650abb7f.config
+2026-12-02T15:57:39.8135111Z [command]/usr/bin/git config --local includeIf.gitdir:/home/runner/work/AREA/AREA/trivy/.git/worktrees/*.path /home/runner/work/_temp/git-credentials-e674387a-6045-46a7-8ddc-4fa5650abb7f.config
+2026-12-02T15:57:39.8211402Z [command]/usr/bin/git config --local includeIf.gitdir:/github/workspace/trivy/.git.path /github/runner_temp/git-credentials-e674387a-6045-46a7-8ddc-4fa5650abb7f.config
+2026-12-02T15:57:39.8315628Z [command]/usr/bin/git config --local includeIf.gitdir:/github/workspace/trivy/.git/worktrees/*.path /github/runner_temp/git-credentials-e674387a-6045-46a7-8ddc-4fa5650abb7f.config
+2026-12-02T15:57:39.8415095Z ##[endgroup]
+2026-12-02T15:57:39.8416499Z ##[group]Fetching the repository
+2026-12-02T15:57:39.8421337Z [command]/usr/bin/git -c protocol.version=2 fetch --no-tags --prune --no-recurse-submodules --filter=blob:none --depth=1 origin 75c4dc0f45c5d7ffd05ae26df1e0c666787bdf2a
+2026-12-02T15:57:40.1889930Z From https://github.com/aquasecurity/trivy
+2026-12-02T15:57:40.1898822Z  * branch            75c4dc0f45c5d7ffd05ae26df1e0c666787bdf2a -> FETCH_HEAD
+2026-12-02T15:57:40.1901275Z ##[endgroup]
+2026-12-02T15:57:40.1901808Z ##[group]Determining the checkout info
+2026-12-02T15:57:40.1902339Z ##[endgroup]
+2026-12-02T15:57:40.1903113Z ##[group]Setting up sparse checkout
+2026-12-02T15:57:40.1903732Z [command]/usr/bin/git sparse-checkout set contrib
+2026-12-02T15:57:40.1952317Z ##[endgroup]
+2026-12-02T15:57:40.1953172Z ##[group]Checking out the ref
+2026-12-02T15:57:40.1956249Z [command]/usr/bin/git checkout --progress --force 75c4dc0f45c5d7ffd05ae26df1e0c666787bdf2a
+2026-12-02T15:57:40.8574896Z Note: switching to '75c4dc0f45c5d7ffd05ae26df1e0c666787bdf2a'.
+2026-12-02T15:57:40.8576134Z 
+2026-12-02T15:57:40.8576530Z You are in 'detached HEAD' state. You can look around, make experimental
+2026-12-02T15:57:40.8577253Z changes and commit them, and you can discard any commits you make in this
+2026-12-02T15:57:40.8578923Z state without impacting any branches by switching back to a branch.
+2026-12-02T15:57:40.8587288Z 
+2026-12-02T15:57:40.8588336Z If you want to create a new branch to retain commits you create, you may
+2026-12-02T15:57:40.8588996Z do so (now or later) by using -c with the switch command. Example:
+2026-12-02T15:57:40.8589431Z 
+2026-12-02T15:57:40.8589713Z   git switch -c <new-branch-name>
+2026-12-02T15:57:40.8590022Z 
+2026-12-02T15:57:40.8590271Z Or undo this operation with:
+2026-12-02T15:57:40.8590564Z 
+2026-12-02T15:57:40.8590791Z   git switch -
+2026-12-02T15:57:40.8591050Z 
+2026-12-02T15:57:40.8591378Z Turn off this advice by setting config variable advice.detachedHead to false
+2026-12-02T15:57:40.8592089Z 
+2026-12-02T15:57:40.8592408Z HEAD is now at 75c4dc0 chore: add client option to install script (#9962)
+2026-12-02T15:57:40.8593843Z ##[endgroup]
+2026-12-02T15:57:40.8633653Z [command]/usr/bin/git log -1 --format=%H
+2026-12-02T15:57:40.8693933Z 75c4dc0f45c5d7ffd05ae26df1e0c666787bdf2a
+2026-12-02T15:57:40.8812138Z ##[end-action id=__aquasecurity_trivy-action.__aquasecurity_setup-trivy.__actions_checkout;outcome=success;conclusion=success;duration_ms=1372]
+2026-12-02T15:57:40.8814710Z ##[start-action display=Install Trivy;id=__aquasecurity_trivy-action.__aquasecurity_setup-trivy.__run_2]
+2026-12-02T15:57:40.8835600Z ##[group]Run echo "installing Trivy binary"
+2026-12-02T15:57:40.8835850Z [36;1mecho "installing Trivy binary"[0m
+2026-12-02T15:57:40.8836198Z [36;1mbash ./trivy/contrib/install.sh -b /home/runner/.local/bin/trivy-bin -c setup-trivy v0.70.0[0m
+2026-12-02T15:57:40.8836592Z [36;1mcp -r ./trivy/contrib /home/runner/.local/bin/trivy-bin/contrib[0m
+2026-12-02T15:57:40.8836861Z [36;1mrm -rf ./trivy[0m
+2026-12-02T15:57:40.8868303Z shell: /usr/bin/bash --noprofile --norc -e -o pipefail {0}
+2026-12-02T15:57:40.8868536Z env:
+2026-12-02T15:57:40.8868674Z   PROXY_PORT: 8081
+2026-12-02T15:57:40.8868820Z   API_PORT: 8080
+2026-12-02T15:57:40.8868966Z   POSTGRES_USER: ci_user
+2026-12-02T15:57:40.8869153Z   POSTGRES_PASSWORD: ci_ephemeral_password
+2026-12-02T15:57:40.8869348Z   POSTGRES_DB: ci_area_db
+2026-12-02T15:57:40.8869518Z   JWT_SECRET: ci_ephemeral_jwt_secret
+2026-12-02T15:57:40.8869704Z ##[endgroup]
+2026-12-02T15:57:40.8918673Z installing Trivy binary
+2026-12-02T15:57:40.9186494Z aquasecurity/trivy info checking GitHub for tag 'v0.70.0'
+2026-12-02T15:57:41.1801786Z aquasecurity/trivy info found version: 0.70.0 for v0.70.0/Linux/64bit
+2026-12-02T15:57:42.4874931Z aquasecurity/trivy info installed /home/runner/.local/bin/trivy-bin/trivy
+2026-12-02T15:57:42.5334890Z ##[end-action id=__aquasecurity_trivy-action.__aquasecurity_setup-trivy.__run_2;outcome=success;conclusion=success;duration_ms=1651]
+2026-12-02T15:57:42.5338397Z ##[start-action display=Add Trivy binary to $GITHUB_PATH;id=__aquasecurity_trivy-action.__aquasecurity_setup-trivy.__run_3]
+2026-12-02T15:57:42.5363008Z ##[group]Run echo /home/runner/.local/bin/trivy-bin >> $GITHUB_PATH
+2026-12-02T15:57:42.5363543Z [36;1mecho /home/runner/.local/bin/trivy-bin >> $GITHUB_PATH[0m
+2026-12-02T15:57:42.5405937Z shell: /usr/bin/bash --noprofile --norc -e -o pipefail {0}
+2026-12-02T15:57:42.5406331Z env:
+2026-12-02T15:57:42.5406553Z   PROXY_PORT: 8081
+2026-12-02T15:57:42.5406786Z   API_PORT: 8080
+2026-12-02T15:57:42.5407017Z   POSTGRES_USER: ci_user
+2026-12-02T15:57:42.5407315Z   POSTGRES_PASSWORD: ci_ephemeral_password
+2026-12-02T15:57:42.5407821Z   POSTGRES_DB: ci_area_db
+2026-12-02T15:57:42.5408096Z   JWT_SECRET: ci_ephemeral_jwt_secret
+2026-12-02T15:57:42.5408386Z ##[endgroup]
+2026-12-02T15:57:42.5487233Z ##[end-action id=__aquasecurity_trivy-action.__aquasecurity_setup-trivy.__run_3;outcome=success;conclusion=success;duration_ms=14]
+2026-12-02T15:57:42.5489769Z ##[start-action display=Save Trivy binary to cache;id=__aquasecurity_trivy-action.__aquasecurity_setup-trivy.__actions_cache]
+2026-12-02T15:57:42.5518736Z ##[group]Run actions/cache/save@9255dc7a253b0ccc959486e2bca901246202afeb
+2026-12-02T15:57:42.5519006Z with:
+2026-12-02T15:57:42.5519339Z   path: /home/runner/.local/bin/trivy-bin
+2026-12-02T15:57:42.5519542Z   key: trivy-binary-v0.70.0-Linux-X64
+2026-12-02T15:57:42.5519738Z   enableCrossOsArchive: false
+2026-12-02T15:57:42.5519907Z env:
+2026-12-02T15:57:42.5520044Z   PROXY_PORT: 8081
+2026-12-02T15:57:42.5520193Z   API_PORT: 8080
+2026-12-02T15:57:42.5520340Z   POSTGRES_USER: ci_user
+2026-12-02T15:57:42.5520516Z   POSTGRES_PASSWORD: ci_ephemeral_password
+2026-12-02T15:57:42.5520708Z   POSTGRES_DB: ci_area_db
+2026-12-02T15:57:42.5520877Z   JWT_SECRET: ci_ephemeral_jwt_secret
+2026-12-02T15:57:42.5521057Z ##[endgroup]
+2026-12-02T15:57:42.6812482Z [command]/usr/bin/tar --posix -cf cache.tzst --exclude cache.tzst -P -C /home/runner/work/AREA/AREA --files-from manifest.txt --use-compress-program zstdmt
+2026-12-02T15:57:44.4800185Z Sent 43744469 of 43744469 (100.0%), 41.7 MBs/sec
+2026-12-02T15:57:45.2841000Z Cache saved with key: trivy-binary-v0.70.0-Linux-X64
+2026-12-02T15:57:45.2953436Z ##[end-action id=__aquasecurity_trivy-action.__aquasecurity_setup-trivy.__actions_cache;outcome=success;conclusion=success;duration_ms=2746]
+2026-12-02T15:57:45.2964826Z ##[end-action id=__aquasecurity_trivy-action.__aquasecurity_setup-trivy;outcome=success;conclusion=success;duration_ms=6136]
+2026-12-02T15:57:45.2967182Z ##[start-action display=Get current date;id=__aquasecurity_trivy-action.date]
+2026-12-02T15:57:45.2983980Z ##[group]Run echo "date=$(date +'%Y-%m-%d')" >> $GITHUB_OUTPUT
+2026-12-02T15:57:45.2984301Z [36;1mecho "date=$(date +'%Y-%m-%d')" >> $GITHUB_OUTPUT[0m
+2026-12-02T15:57:45.3014757Z shell: /usr/bin/bash --noprofile --norc -e -o pipefail {0}
+2026-12-02T15:57:45.3015010Z env:
+2026-12-02T15:57:45.3015153Z   PROXY_PORT: 8081
+2026-12-02T15:57:45.3015303Z   API_PORT: 8080
+2026-12-02T15:57:45.3015449Z   POSTGRES_USER: ci_user
+2026-12-02T15:57:45.3015624Z   POSTGRES_PASSWORD: ci_ephemeral_password
+2026-12-02T15:57:45.3015821Z   POSTGRES_DB: ci_area_db
+2026-12-02T15:57:45.3015992Z   JWT_SECRET: ci_ephemeral_jwt_secret
+2026-12-02T15:57:45.3016180Z ##[endgroup]
+2026-12-02T15:57:45.3109288Z ##[end-action id=__aquasecurity_trivy-action.date;outcome=success;conclusion=success;duration_ms=14]
+2026-12-02T15:57:45.3111282Z ##[start-action display=Restore DB from cache;id=__aquasecurity_trivy-action.__actions_cache]
+2026-12-02T15:57:45.3159778Z ##[group]Run actions/cache@27d5ce7f107fe9357f9df03efb73ab90386fccae
+2026-12-02T15:57:45.3160033Z with:
+2026-12-02T15:57:45.3160201Z   path: /home/runner/work/AREA/AREA/.cache/trivy
+2026-12-02T15:57:45.3160413Z   key: cache-trivy-2026-12-02
+2026-12-02T15:57:45.3160595Z   restore-keys: cache-trivy-
+2026-12-02T15:57:45.3160774Z   enableCrossOsArchive: false
+2026-12-02T15:57:45.3160960Z   fail-on-cache-miss: false
+2026-12-02T15:57:45.3161127Z   lookup-only: false
+2026-12-02T15:57:45.3161277Z   save-always: false
+2026-12-02T15:57:45.3161429Z env:
+2026-12-02T15:57:45.3161563Z   PROXY_PORT: 8081
+2026-12-02T15:57:45.3161710Z   API_PORT: 8080
+2026-12-02T15:57:45.3161855Z   POSTGRES_USER: ci_user
+2026-12-02T15:57:45.3162031Z   POSTGRES_PASSWORD: ci_ephemeral_password
+2026-12-02T15:57:45.3162244Z   POSTGRES_DB: ci_area_db
+2026-12-02T15:57:45.3162416Z   JWT_SECRET: ci_ephemeral_jwt_secret
+2026-12-02T15:57:45.3162592Z ##[endgroup]
+2026-12-02T15:57:45.7419264Z Cache not found for input keys: cache-trivy-2026-12-02, cache-trivy-
+2026-12-02T15:57:45.7509627Z ##[end-action id=__aquasecurity_trivy-action.__actions_cache;outcome=success;conclusion=success;duration_ms=439]
+2026-12-02T15:57:45.7514000Z ##[start-action display=Set GitHub Path;id=__aquasecurity_trivy-action.__run]
+2026-12-02T15:57:45.7535864Z ##[group]Run echo "$GITHUB_ACTION_PATH" >> $GITHUB_PATH
+2026-12-02T15:57:45.7536447Z [36;1mecho "$GITHUB_ACTION_PATH" >> $GITHUB_PATH[0m
+2026-12-02T15:57:45.7578927Z shell: /usr/bin/bash --noprofile --norc -e -o pipefail {0}
+2026-12-02T15:57:45.7579311Z env:
+2026-12-02T15:57:45.7579533Z   PROXY_PORT: 8081
+2026-12-02T15:57:45.7579768Z   API_PORT: 8080
+2026-12-02T15:57:45.7580013Z   POSTGRES_USER: ci_user
+2026-12-02T15:57:45.7580575Z   POSTGRES_PASSWORD: ci_ephemeral_password
+2026-12-02T15:57:45.7580882Z   POSTGRES_DB: ci_area_db
+2026-12-02T15:57:45.7581143Z   JWT_SECRET: ci_ephemeral_jwt_secret
+2026-12-02T15:57:45.7581568Z   GITHUB_ACTION_PATH: /home/runner/work/_actions/aquasecurity/trivy-action/v0.36.0
+2026-12-02T15:57:45.7582010Z ##[endgroup]
+2026-12-02T15:57:45.7674738Z ##[end-action id=__aquasecurity_trivy-action.__run;outcome=success;conclusion=success;duration_ms=15]
+2026-12-02T15:57:45.7677868Z ##[start-action display=Clear Trivy Envs file;id=__aquasecurity_trivy-action.__run_2]
+2026-12-02T15:57:45.7696078Z ##[group]Run rm -f trivy_envs.txt
+2026-12-02T15:57:45.7696485Z [36;1mrm -f trivy_envs.txt[0m
+2026-12-02T15:57:45.7696665Z [36;1mtouch trivy_envs.txt[0m
+2026-12-02T15:57:45.7727068Z shell: /usr/bin/bash --noprofile --norc -e -o pipefail {0}
+2026-12-02T15:57:45.7727309Z env:
+2026-12-02T15:57:45.7727455Z   PROXY_PORT: 8081
+2026-12-02T15:57:45.7727793Z   API_PORT: 8080
+2026-12-02T15:57:45.7728000Z   POSTGRES_USER: ci_user
+2026-12-02T15:57:45.7728201Z   POSTGRES_PASSWORD: ci_ephemeral_password
+2026-12-02T15:57:45.7728405Z   POSTGRES_DB: ci_area_db
+2026-12-02T15:57:45.7728578Z   JWT_SECRET: ci_ephemeral_jwt_secret
+2026-12-02T15:57:45.7728762Z ##[endgroup]
+2026-12-02T15:57:45.7825308Z ##[end-action id=__aquasecurity_trivy-action.__run_2;outcome=success;conclusion=success;duration_ms=14]
+2026-12-02T15:57:45.7829899Z ##[start-action display=Set Trivy environment variables;id=__aquasecurity_trivy-action.__run_3]
+2026-12-02T15:57:45.7852853Z ##[group]Run # Note: There is currently no way to distinguish between undefined variables and empty strings in GitHub Actions.
+2026-12-02T15:57:45.7853726Z [36;1m# Note: There is currently no way to distinguish between undefined variables and empty strings in GitHub Actions.[0m
+2026-12-02T15:57:45.7854380Z [36;1m# This limitation affects how we handle default values and empty inputs.[0m
+2026-12-02T15:57:45.7854917Z [36;1m# For more information, see: https://github.com/actions/runner/issues/924[0m
+2026-12-02T15:57:45.7855331Z [36;1m[0m
+2026-12-02T15:57:45.7855704Z [36;1m# The following logic implements the configuration priority described in the README:[0m
+2026-12-02T15:57:45.7856133Z [36;1m#[0m
+2026-12-02T15:57:45.7856339Z [36;1m# Inputs[0m
+2026-12-02T15:57:45.7856567Z [36;1m# Environment Variables[0m
+2026-12-02T15:57:45.7856839Z [36;1m# Config File[0m
+2026-12-02T15:57:45.7857068Z [36;1m# Defaults[0m
+2026-12-02T15:57:45.7857310Z [36;1m#[0m
+2026-12-02T15:57:45.7857884Z [36;1m# As noted above defaults are awkward to handle as GitHub Actions will inject those values as the input[0m
+2026-12-02T15:57:45.7858553Z [36;1m# if the caller doesn't provide them, thus if the input matches the default we don't set it as we[0m
+2026-12-02T15:57:45.7859213Z [36;1m# can't tell the difference.  Plus if we did set it when it was the default value then it could potentially[0m
+2026-12-02T15:57:45.7859937Z [36;1m# override an external environment variable, or something in the callers configuration file, which then wouldn't[0m
+2026-12-02T15:57:45.7860522Z [36;1m# match the configuration priority that is documented.[0m
+2026-12-02T15:57:45.7860865Z [36;1mset_env_var_if_provided() {[0m
+2026-12-02T15:57:45.7861133Z [36;1m  local var_name="$1"[0m
+2026-12-02T15:57:45.7861398Z [36;1m  local input_value="$2"[0m
+2026-12-02T15:57:45.7861667Z [36;1m  local default_value="$3"[0m
+2026-12-02T15:57:45.7861915Z [36;1m[0m
+2026-12-02T15:57:45.7862213Z [36;1m  if [ -n "$input_value" ] && [ "$input_value" != "$default_value" ]; then[0m
+2026-12-02T15:57:45.7862681Z [36;1m    # If action was provided with explicit input by the caller set that[0m
+2026-12-02T15:57:45.7863189Z [36;1m    # Use printf %q to safely escape special characters and prevent command injection[0m
+2026-12-02T15:57:45.7863700Z [36;1m    printf 'export %s=%q\n' "$var_name" "$input_value" >> trivy_envs.txt[0m
+2026-12-02T15:57:45.7864067Z [36;1m  fi[0m
+2026-12-02T15:57:45.7864276Z [36;1m}[0m
+2026-12-02T15:57:45.7864467Z [36;1m[0m
+2026-12-02T15:57:45.7864979Z [36;1m# Set environment variables, handling those with default values[0m
+2026-12-02T15:57:45.7865526Z [36;1m# cf. https://aquasecurity.github.io/trivy/latest/docs/configuration/#environment-variables[0m
+2026-12-02T15:57:45.7866055Z [36;1mset_env_var_if_provided "TRIVY_INPUT" "$INPUT_INPUT" ""[0m
+2026-12-02T15:57:45.7866475Z [36;1mset_env_var_if_provided "TRIVY_EXIT_CODE" "$INPUT_EXIT_CODE" ""[0m
+2026-12-02T15:57:45.7866955Z [36;1mset_env_var_if_provided "TRIVY_IGNORE_UNFIXED" "$INPUT_IGNORE_UNFIXED" "false"[0m
+2026-12-02T15:57:45.7867547Z [36;1mset_env_var_if_provided "TRIVY_PKG_TYPES" "$INPUT_VULN_TYPE" "os,library"[0m
+2026-12-02T15:57:45.7868349Z [36;1mset_env_var_if_provided "TRIVY_SEVERITY" "$INPUT_SEVERITY" "UNKNOWN,LOW,MEDIUM,HIGH,CRITICAL"[0m
+2026-12-02T15:57:45.7868876Z [36;1mset_env_var_if_provided "TRIVY_FORMAT" "$INPUT_FORMAT" "table"[0m
+2026-12-02T15:57:45.7869314Z [36;1mset_env_var_if_provided "TRIVY_TEMPLATE" "$INPUT_TEMPLATE" ""[0m
+2026-12-02T15:57:45.7869754Z [36;1mset_env_var_if_provided "TRIVY_OUTPUT" "$INPUT_OUTPUT" ""[0m
+2026-12-02T15:57:45.7870183Z [36;1mset_env_var_if_provided "TRIVY_SKIP_DIRS" "$INPUT_SKIP_DIRS" ""[0m
+2026-12-02T15:57:45.7870640Z [36;1mset_env_var_if_provided "TRIVY_SKIP_FILES" "$INPUT_SKIP_FILES" ""[0m
+2026-12-02T15:57:45.7871095Z [36;1mset_env_var_if_provided "TRIVY_TIMEOUT" "$INPUT_TIMEOUT" ""[0m
+2026-12-02T15:57:45.7871567Z [36;1mset_env_var_if_provided "TRIVY_IGNORE_POLICY" "$INPUT_IGNORE_POLICY" ""[0m
+2026-12-02T15:57:45.7872044Z [36;1mset_env_var_if_provided "TRIVY_QUIET" "$INPUT_HIDE_PROGRESS" ""[0m
+2026-12-02T15:57:45.7872532Z [36;1mset_env_var_if_provided "TRIVY_LIST_ALL_PKGS" "$INPUT_LIST_ALL_PKGS" "false"[0m
+2026-12-02T15:57:45.7873033Z [36;1mset_env_var_if_provided "TRIVY_SCANNERS" "$INPUT_SCANNERS" ""[0m
+2026-12-02T15:57:45.7873483Z [36;1mset_env_var_if_provided "TRIVY_CONFIG" "$INPUT_TRIVY_CONFIG" ""[0m
+2026-12-02T15:57:45.7873909Z [36;1mset_env_var_if_provided "TRIVY_TF_VARS" "$INPUT_TF_VARS" ""[0m
+2026-12-02T15:57:45.7874354Z [36;1mset_env_var_if_provided "TRIVY_DOCKER_HOST" "$INPUT_DOCKER_HOST" ""[0m
+2026-12-02T15:57:45.7907791Z shell: /usr/bin/bash --noprofile --norc -e -o pipefail {0}
+2026-12-02T15:57:45.7908033Z env:
+2026-12-02T15:57:45.7908182Z   PROXY_PORT: 8081
+2026-12-02T15:57:45.7908331Z   API_PORT: 8080
+2026-12-02T15:57:45.7908484Z   POSTGRES_USER: ci_user
+2026-12-02T15:57:45.7908665Z   POSTGRES_PASSWORD: ci_ephemeral_password
+2026-12-02T15:57:45.7908863Z   POSTGRES_DB: ci_area_db
+2026-12-02T15:57:45.7909044Z   JWT_SECRET: ci_ephemeral_jwt_secret
+2026-12-02T15:57:45.7909223Z   INPUT_INPUT: 
+2026-12-02T15:57:45.7909381Z   INPUT_EXIT_CODE: 1
+2026-12-02T15:57:45.7909541Z   INPUT_IGNORE_UNFIXED: true
+2026-12-02T15:57:45.7909719Z   INPUT_VULN_TYPE: os,library
+2026-12-02T15:57:45.7909897Z   INPUT_SEVERITY: HIGH,CRITICAL
+2026-12-02T15:57:45.7910071Z   INPUT_FORMAT: table
+2026-12-02T15:57:45.7910395Z   INPUT_TEMPLATE: 
+2026-12-02T15:57:45.7910569Z   INPUT_OUTPUT: 
+2026-12-02T15:57:45.7910718Z   INPUT_SKIP_DIRS: 
+2026-12-02T15:57:45.7910864Z   INPUT_SKIP_FILES: 
+2026-12-02T15:57:45.7911017Z   INPUT_TIMEOUT: 
+2026-12-02T15:57:45.7911164Z   INPUT_IGNORE_POLICY: 
+2026-12-02T15:57:45.7911322Z   INPUT_HIDE_PROGRESS: 
+2026-12-02T15:57:45.7911488Z   INPUT_LIST_ALL_PKGS: false
+2026-12-02T15:57:45.7911649Z   INPUT_SCANNERS: 
+2026-12-02T15:57:45.7911798Z   INPUT_TRIVY_CONFIG: 
+2026-12-02T15:57:45.7911950Z   INPUT_TF_VARS: 
+2026-12-02T15:57:45.7912093Z   INPUT_DOCKER_HOST: 
+2026-12-02T15:57:45.7912247Z ##[endgroup]
+2026-12-02T15:57:45.7972586Z ##[end-action id=__aquasecurity_trivy-action.__run_3;outcome=success;conclusion=success;duration_ms=14]
+2026-12-02T15:57:45.7975732Z ##[start-action display=Run Trivy;id=__aquasecurity_trivy-action.__run_4]
+2026-12-02T15:57:45.7990575Z ##[group]Run entrypoint.sh
+2026-12-02T15:57:45.7990785Z [36;1mentrypoint.sh[0m
+2026-12-02T15:57:45.8019257Z shell: /usr/bin/bash --noprofile --norc -e -o pipefail {0}
+2026-12-02T15:57:45.8019490Z env:
+2026-12-02T15:57:45.8019792Z   PROXY_PORT: 8081
+2026-12-02T15:57:45.8019940Z   API_PORT: 8080
+2026-12-02T15:57:45.8020095Z   POSTGRES_USER: ci_user
+2026-12-02T15:57:45.8020273Z   POSTGRES_PASSWORD: ci_ephemeral_password
+2026-12-02T15:57:45.8020475Z   POSTGRES_DB: ci_area_db
+2026-12-02T15:57:45.8020645Z   JWT_SECRET: ci_ephemeral_jwt_secret
+2026-12-02T15:57:45.8020831Z   INPUT_SCAN_TYPE: image
+2026-12-02T15:57:45.8021006Z   INPUT_IMAGE_REF: mercury-api:1.0.0
+2026-12-02T15:57:45.8021194Z   INPUT_SCAN_REF: .
+2026-12-02T15:57:45.8021345Z   INPUT_TRIVYIGNORES: 
+2026-12-02T15:57:45.8021500Z   INPUT_GITHUB_PAT: 
+2026-12-02T15:57:45.8021658Z   INPUT_LIMIT_SEVERITIES_FOR_SARIF: 
+2026-12-02T15:57:45.8022003Z   TRIVY_CACHE_DIR: /home/runner/work/AREA/AREA/.cache/trivy
+2026-12-02T15:57:45.8022230Z ##[endgroup]
+2026-12-02T15:57:45.8113531Z Running Trivy with options: trivy image mercury-api:1.0.0
+2026-12-02T15:57:45.8628166Z 2026-12-02T15:57:45Z	INFO	[vulndb] Need to update DB
+2026-12-02T15:57:45.8629748Z 2026-12-02T15:57:45Z	INFO	[vulndb] Downloading vulnerability DB...
+2026-12-02T15:57:45.8630669Z 2026-12-02T15:57:45Z	INFO	[vulndb] Downloading artifact...	repo="mirror.gcr.io/aquasec/trivy-db:2"
+2026-12-02T15:57:57.9659498Z 6.39 MiB / 140.81 MiB [-->___________________________________________________________] 4.54% ? p/s ?38.65 MiB / 140.81 MiB [---------------->___________________________________________] 27.45% ? p/s ?71.22 MiB / 140.81 MiB [------------------------------>_____________________________] 50.58% ? p/s ?103.97 MiB / 140.81 MiB [--------------------------------->___________] 73.84% 162.65 MiB p/s ETA 0s137.12 MiB / 140.81 MiB [------------------------------------------->_] 97.38% 162.65 MiB p/s ETA 0s140.81 MiB / 140.81 MiB [------------------------------------------->] 100.00% 162.65 MiB p/s ETA 0s140.81 MiB / 140.81 MiB [------------------------------------------->] 100.00% 156.11 MiB p/s ETA 0s140.81 MiB / 140.81 MiB [------------------------------------------->] 100.00% 156.11 MiB p/s ETA 0s140.81 MiB / 140.81 MiB [------------------------------------------->] 100.00% 156.11 MiB p/s ETA 0s140.81 MiB / 140.81 MiB [------------------------------------------->] 100.00% 146.04 MiB p/s ETA 0s140.81 MiB / 140.81 MiB [------------------------------------------->] 100.00% 146.04 MiB p/s ETA 0s140.81 MiB / 140.81 MiB [------------------------------------------->] 100.00% 146.04 MiB p/s ETA 0s140.81 MiB / 140.81 MiB [------------------------------------------->] 100.00% 136.62 MiB p/s ETA 0s140.81 MiB / 140.81 MiB [------------------------------------------->] 100.00% 136.62 MiB p/s ETA 0s140.81 MiB / 140.81 MiB [------------------------------------------->] 100.00% 136.62 MiB p/s ETA 0s140.81 MiB / 140.81 MiB [------------------------------------------->] 100.00% 127.80 MiB p/s ETA 0s140.81 MiB / 140.81 MiB [------------------------------------------->] 100.00% 127.80 MiB p/s ETA 0s140.81 MiB / 140.81 MiB [------------------------------------------->] 100.00% 127.80 MiB p/s ETA 0s140.81 MiB / 140.81 MiB [------------------------------------------->] 100.00% 119.56 MiB p/s ETA 0s140.81 MiB / 140.81 MiB [------------------------------------------->] 100.00% 119.56 MiB p/s ETA 0s140.81 MiB / 140.81 MiB [------------------------------------------->] 100.00% 119.56 MiB p/s ETA 0s140.81 MiB / 140.81 MiB [------------------------------------------->] 100.00% 111.84 MiB p/s ETA 0s140.81 MiB / 140.81 MiB [------------------------------------------->] 100.00% 111.84 MiB p/s ETA 0s140.81 MiB / 140.81 MiB [------------------------------------------->] 100.00% 111.84 MiB p/s ETA 0s140.81 MiB / 140.81 MiB [------------------------------------------->] 100.00% 104.63 MiB p/s ETA 0s140.81 MiB / 140.81 MiB [------------------------------------------->] 100.00% 104.63 MiB p/s ETA 0s140.81 MiB / 140.81 MiB [------------------------------------------->] 100.00% 104.63 MiB p/s ETA 0s140.81 MiB / 140.81 MiB [-------------------------------------------->] 100.00% 97.88 MiB p/s ETA 0s140.81 MiB / 140.81 MiB [-------------------------------------------->] 100.00% 97.88 MiB p/s ETA 0s140.81 MiB / 140.81 MiB [-------------------------------------------->] 100.00% 97.88 MiB p/s ETA 0s140.81 MiB / 140.81 MiB [-------------------------------------------->] 100.00% 91.56 MiB p/s ETA 0s140.81 MiB / 140.81 MiB [-------------------------------------------->] 100.00% 91.56 MiB p/s ETA 0s140.81 MiB / 140.81 MiB [-------------------------------------------->] 100.00% 91.56 MiB p/s ETA 0s140.81 MiB / 140.81 MiB [-------------------------------------------->] 100.00% 85.66 MiB p/s ETA 0s140.81 MiB / 140.81 MiB [-------------------------------------------->] 100.00% 85.66 MiB p/s ETA 0s140.81 MiB / 140.81 MiB [-------------------------------------------->] 100.00% 85.66 MiB p/s ETA 0s140.81 MiB / 140.81 MiB [-------------------------------------------->] 100.00% 80.13 MiB p/s ETA 0s140.81 MiB / 140.81 MiB [-------------------------------------------->] 100.00% 80.13 MiB p/s ETA 0s140.81 MiB / 140.81 MiB [-------------------------------------------->] 100.00% 80.13 MiB p/s ETA 0s140.81 MiB / 140.81 MiB [-------------------------------------------->] 100.00% 74.96 MiB p/s ETA 0s140.81 MiB / 140.81 MiB [-------------------------------------------->] 100.00% 74.96 MiB p/s ETA 0s140.81 MiB / 140.81 MiB [-------------------------------------------->] 100.00% 74.96 MiB p/s ETA 0s140.81 MiB / 140.81 MiB [-------------------------------------------->] 100.00% 70.12 MiB p/s ETA 0s140.81 MiB / 140.81 MiB [-------------------------------------------->] 100.00% 70.12 MiB p/s ETA 0s140.81 MiB / 140.81 MiB [-------------------------------------------->] 100.00% 70.12 MiB p/s ETA 0s140.81 MiB / 140.81 MiB [-------------------------------------------->] 100.00% 65.60 MiB p/s ETA 0s140.81 MiB / 140.81 MiB [-------------------------------------------->] 100.00% 65.60 MiB p/s ETA 0s140.81 MiB / 140.81 MiB [-------------------------------------------->] 100.00% 65.60 MiB p/s ETA 0s140.81 MiB / 140.81 MiB [-------------------------------------------->] 100.00% 61.37 MiB p/s ETA 0s140.81 MiB / 140.81 MiB [-------------------------------------------->] 100.00% 61.37 MiB p/s ETA 0s140.81 MiB / 140.81 MiB [-------------------------------------------->] 100.00% 61.37 MiB p/s ETA 0s140.81 MiB / 140.81 MiB [-------------------------------------------->] 100.00% 57.41 MiB p/s ETA 0s140.81 MiB / 140.81 MiB [-------------------------------------------->] 100.00% 57.41 MiB p/s ETA 0s140.81 MiB / 140.81 MiB [-------------------------------------------->] 100.00% 57.41 MiB p/s ETA 0s140.81 MiB / 140.81 MiB [-------------------------------------------->] 100.00% 53.71 MiB p/s ETA 0s140.81 MiB / 140.81 MiB [-------------------------------------------->] 100.00% 53.71 MiB p/s ETA 0s140.81 MiB / 140.81 MiB [-------------------------------------------->] 100.00% 53.71 MiB p/s ETA 0s140.81 MiB / 140.81 MiB [-------------------------------------------->] 100.00% 50.24 MiB p/s ETA 0s140.81 MiB / 140.81 MiB [------------------------------------------------] 100.00% 12.29 MiB p/s 12s2026-12-02T15:57:57Z	INFO	[vulndb] Artifact successfully downloaded	repo="mirror.gcr.io/aquasec/trivy-db:2"
+2026-12-02T15:57:58.0911043Z 2026-12-02T15:57:58Z	INFO	[vuln] Vulnerability scanning is enabled
+2026-12-02T15:57:58.0979260Z 2026-12-02T15:57:58Z	INFO	[secret] Secret scanning is enabled
+2026-12-02T15:57:58.0980361Z 2026-12-02T15:57:58Z	INFO	[secret] If your scanning is slow, please try '--scanners vuln' to disable secret scanning
+2026-12-02T15:57:58.0981481Z 2026-12-02T15:57:58Z	INFO	[secret] Please see https://trivy.dev/docs/v0.70/guide/scanner/secret#recommendation for faster secret detection
+2026-12-02T15:58:06.7636599Z 2026-12-02T15:58:06Z	INFO	[python] Licenses acquired from one or more METADATA files may be subject to additional terms. Use `--debug` flag to see all affected packages.
+2026-12-02T15:58:07.1499977Z 2026-12-02T15:58:07Z	INFO	Detected OS	family="debian" version="12.9"
+2026-12-02T15:58:07.1500999Z 2026-12-02T15:58:07Z	INFO	[debian] Detecting vulnerabilities...	os_version="12" pkg_num=115
+2026-12-02T15:58:07.1626897Z 2026-12-02T15:58:07Z	INFO	Number of language-specific files	num=1
+2026-12-02T15:58:07.1638506Z 2026-12-02T15:58:07Z	INFO	[python-pkg] Detecting vulnerabilities...
+2026-12-02T15:58:07.1648357Z 2026-12-02T15:58:07Z	WARN	Using severities from other vendors for some vulnerabilities. Read https://trivy.dev/docs/v0.70/guide/scanner/vulnerability#severity-selection for details.
+2026-12-02T15:58:07.2024594Z 
+2026-12-02T15:58:07.2025523Z Report Summary
+2026-12-02T15:58:07.2028967Z 
+2026-12-02T15:58:07.2030361Z ┌──────────────────────────────────────────────────────────────────────────────────┬────────────┬─────────────────┬─────────┐
+2026-12-02T15:58:07.2031540Z │                                      Target                                      │    Type    │ Vulnerabilities │ Secrets │
+2026-12-02T15:58:07.2033060Z ├──────────────────────────────────────────────────────────────────────────────────┼────────────┼─────────────────┼─────────┤
+2026-12-02T15:58:07.2036162Z │ mercury-api:1.0.0 (debian 12.9)                                                  │   debian   │       58        │    -    │
+2026-12-02T15:58:07.2036615Z 
+2026-12-02T15:58:07.2036834Z 📣 [34mNotices:[0m
+2026-12-02T15:58:07.2037175Z   - Version 0.77.0 of Trivy is now available, current version is 0.70.0
+2026-12-02T15:58:07.2037464Z 
+2026-12-02T15:58:07.2037851Z To suppress version checks, run Trivy scans with the --skip-version-check flag
+2026-12-02T15:58:07.2038163Z 
+2026-12-02T15:58:07.2048682Z ├──────────────────────────────────────────────────────────────────────────────────┼────────────┼─────────────────┼─────────┤
+2026-12-02T15:58:07.2049714Z │ usr/local/lib/python3.12/site-packages/annotated_doc-0.0.7.dist-info/METADATA    │ python-pkg │        0        │    -    │
+2026-12-02T15:58:07.2050766Z ├──────────────────────────────────────────────────────────────────────────────────┼────────────┼─────────────────┼─────────┤
+2026-12-02T15:58:07.2051681Z │ usr/local/lib/python3.12/site-packages/annotated_types-0.8.0.dist-info/METADATA  │ python-pkg │        0        │    -    │
+2026-12-02T15:58:07.2052665Z ├──────────────────────────────────────────────────────────────────────────────────┼────────────┼─────────────────┼─────────┤
+2026-12-02T15:58:07.2053599Z │ usr/local/lib/python3.12/site-packages/anyio-4.16.0.dist-info/METADATA           │ python-pkg │        0        │    -    │
+2026-12-02T15:58:07.2054559Z ├──────────────────────────────────────────────────────────────────────────────────┼────────────┼─────────────────┼─────────┤
+2026-12-02T15:58:07.2055455Z │ usr/local/lib/python3.12/site-packages/click-8.5.1.dist-info/METADATA            │ python-pkg │        0        │    -    │
+2026-12-02T15:58:07.2056405Z ├──────────────────────────────────────────────────────────────────────────────────┼────────────┼─────────────────┼─────────┤
+2026-12-02T15:58:07.2057338Z │ usr/local/lib/python3.12/site-packages/dnspython-2.9.2.dist-info/METADATA        │ python-pkg │        0        │    -    │
+2026-12-02T15:58:07.2058412Z ├──────────────────────────────────────────────────────────────────────────────────┼────────────┼─────────────────┼─────────┤
+2026-12-02T15:58:07.2062226Z │ usr/local/lib/python3.12/site-packages/email_validator-2.4.0.dist-info/METADATA  │ python-pkg │        0        │    -    │
+2026-12-02T15:58:07.2063251Z ├──────────────────────────────────────────────────────────────────────────────────┼────────────┼─────────────────┼─────────┤
+2026-12-02T15:58:07.2064146Z │ usr/local/lib/python3.12/site-packages/fastapi-0.165.0.dist-info/METADATA        │ python-pkg │        0        │    -    │
+2026-12-02T15:58:07.2065104Z ├──────────────────────────────────────────────────────────────────────────────────┼────────────┼─────────────────┼─────────┤
+2026-12-02T15:58:07.2066230Z │ usr/local/lib/python3.12/site-packages/h11-0.16.0.dist-info/METADATA             │ python-pkg │        0        │    -    │
+2026-12-02T15:58:07.2067160Z ├──────────────────────────────────────────────────────────────────────────────────┼────────────┼─────────────────┼─────────┤
+2026-12-02T15:58:07.2068242Z │ usr/local/lib/python3.12/site-packages/idna-3.20.dist-info/METADATA              │ python-pkg │        0        │    -    │
+2026-12-02T15:58:07.2069228Z ├──────────────────────────────────────────────────────────────────────────────────┼────────────┼─────────────────┼─────────┤
+2026-12-02T15:58:07.2070141Z │ usr/local/lib/python3.12/site-packages/opentelemetry_api-1.45.3.dist-info/METAD- │ python-pkg │        0        │    -    │
+2026-12-02T15:58:07.2070997Z │ ATA                                                                              │            │                 │         │
+2026-12-02T15:58:07.2071804Z ├──────────────────────────────────────────────────────────────────────────────────┼────────────┼─────────────────┼─────────┤
+2026-12-02T15:58:07.2072698Z │ usr/local/lib/python3.12/site-packages/pip-24.3.1.dist-info/METADATA             │ python-pkg │        0        │    -    │
+2026-12-02T15:58:07.2073679Z ├──────────────────────────────────────────────────────────────────────────────────┼────────────┼─────────────────┼─────────┤
+2026-12-02T15:58:07.2074777Z │ usr/local/lib/python3.12/site-packages/pydantic-2.14.4.dist-info/METADATA        │ python-pkg │        0        │    -    │
+2026-12-02T15:58:07.2075746Z ├──────────────────────────────────────────────────────────────────────────────────┼────────────┼─────────────────┼─────────┤
+2026-12-02T15:58:07.2076664Z │ usr/local/lib/python3.12/site-packages/pydantic_core-2.50.5.dist-info/METADATA   │ python-pkg │        0        │    -    │
+2026-12-02T15:58:07.2078027Z ├──────────────────────────────────────────────────────────────────────────────────┼────────────┼─────────────────┼─────────┤
+2026-12-02T15:58:07.2079099Z │ usr/local/lib/python3.12/site-packages/starlette-1.10.0.dist-info/METADATA       │ python-pkg │        0        │    -    │
+2026-12-02T15:58:07.2080082Z ├──────────────────────────────────────────────────────────────────────────────────┼────────────┼─────────────────┼─────────┤
+2026-12-02T15:58:07.2081002Z │ usr/local/lib/python3.12/site-packages/typing_extensions-4.16.0.dist-info/METAD- │ python-pkg │        0        │    -    │
+2026-12-02T15:58:07.2081881Z │ ATA                                                                              │            │                 │         │
+2026-12-02T15:58:07.2082715Z ├──────────────────────────────────────────────────────────────────────────────────┼────────────┼─────────────────┼─────────┤
+2026-12-02T15:58:07.2083627Z │ usr/local/lib/python3.12/site-packages/typing_inspection-0.4.5.dist-info/METADA- │ python-pkg │        0        │    -    │
+2026-12-02T15:58:07.2084460Z │ TA                                                                               │            │                 │         │
+2026-12-02T15:58:07.2085276Z ├──────────────────────────────────────────────────────────────────────────────────┼────────────┼─────────────────┼─────────┤
+2026-12-02T15:58:07.2086193Z │ usr/local/lib/python3.12/site-packages/uvicorn-0.55.0.dist-info/METADATA         │ python-pkg │        0        │    -    │
+2026-12-02T15:58:07.2087175Z └──────────────────────────────────────────────────────────────────────────────────┴────────────┴─────────────────┴─────────┘
+2026-12-02T15:58:07.2087859Z Legend:
+2026-12-02T15:58:07.2088206Z - '-': Not scanned
+2026-12-02T15:58:07.2088596Z - '0': Clean (no security findings detected)
+2026-12-02T15:58:07.2088943Z 
+2026-12-02T15:58:07.2089082Z 
+2026-12-02T15:58:07.2089318Z For OSS Maintainers: VEX Notice
+2026-12-02T15:58:07.2089699Z --------------------------------
+2026-12-02T15:58:07.2090570Z If you're an OSS maintainer and Trivy has detected vulnerabilities in your project that you believe are not actually exploitable, consider issuing a VEX (Vulnerability Exploitability eXchange) statement.
+2026-12-02T15:58:07.2091976Z VEX allows you to communicate the actual status of vulnerabilities in your project, improving security transparency and reducing false positives for your users.
+2026-12-02T15:58:07.2093006Z Learn more and start using VEX: https://trivy.dev/docs/v0.70/guide/supply-chain/vex/repo#publishing-vex-documents
+2026-12-02T15:58:07.2093682Z 
+2026-12-02T15:58:07.2094029Z To disable this notice, set the TRIVY_DISABLE_VEX_NOTICE environment variable.
+2026-12-02T15:58:07.2094460Z 
+2026-12-02T15:58:07.2094595Z 
+2026-12-02T15:58:07.2094851Z mercury-api:1.0.0 (debian 12.9)
+2026-12-02T15:58:07.2098823Z ===============================
+2026-12-02T15:58:07.2099078Z Total: 58 (HIGH: 51, CRITICAL: 7)
+2026-12-02T15:58:07.2099249Z 
+2026-12-02T15:58:07.2099826Z ┌────────────────────┬─────────────────┬──────────┬────────┬───────────────────┬─────────────────────────┬──────────────────────────────────────────────────────────────┐
+2026-12-02T15:58:07.2100846Z │      Library       │  Vulnerability  │ Severity │ Status │ Installed Version │      Fixed Version      │                            Title                             │
+2026-12-02T15:58:07.2101926Z ├────────────────────┼─────────────────┼──────────┼────────┼───────────────────┼─────────────────────────┼──────────────────────────────────────────────────────────────┤
+2026-12-02T15:58:07.2102841Z │ apt                │ CVE-2026-109518 │ HIGH     │ fixed  │ 2.6.1             │ 2.6.2                   │ apt: apt: Remote code execution via hard link reuse during   │
+2026-12-02T15:58:07.2103678Z │                    │                 │          │        │                   │                         │ package download...                                          │
+2026-12-02T15:58:07.2104440Z │                    │                 │          │        │                   │                         │ https://avd.aquasec.com/nvd/cve-2026-109518                  │
+2026-12-02T15:58:07.2105317Z ├────────────────────┼─────────────────┤          │        ├───────────────────┼─────────────────────────┼──────────────────────────────────────────────────────────────┤
+2026-12-02T15:58:07.2106170Z │ gpgv               │ CVE-2025-68973  │          │        │ 2.2.40-1.1        │ 2.2.40-1.1+deb12u2      │ GnuPG: GnuPG: Information disclosure and potential arbitrary │
+2026-12-02T15:58:07.2107545Z │                    │                 │          │        │                   │                         │ code execution via out-of-bounds write...                    │
+2026-12-02T15:58:07.2109051Z │                    │                 │          │        │                   │                         │ https://avd.aquasec.com/nvd/cve-2025-68973                   │
+2026-12-02T15:58:07.2110105Z ├────────────────────┼─────────────────┤          │        ├───────────────────┼─────────────────────────┼──────────────────────────────────────────────────────────────┤
+2026-12-02T15:58:07.2110670Z │ libapt-pkg6.0      │ CVE-2026-109518 │          │        │ 2.6.1             │ 2.6.2                   │ apt: apt: Remote code execution via hard link reuse during   │
+2026-12-02T15:58:07.2111304Z │                    │                 │          │        │                   │                         │ package download...                                          │
+2026-12-02T15:58:07.2111774Z │                    │                 │          │        │                   │                         │ https://avd.aquasec.com/nvd/cve-2026-109518                  │
+2026-12-02T15:58:07.2112309Z ├────────────────────┼─────────────────┤          │        ├───────────────────┼─────────────────────────┼──────────────────────────────────────────────────────────────┤
+2026-12-02T15:58:07.2112862Z │ libcap2            │ CVE-2026-4878   │          │        │ 1:2.66-4          │ 1:2.66-4+deb12u3        │ libcap: libcap: Privilege escalation via TOCTOU race         │
+2026-12-02T15:58:07.2113385Z │                    │                 │          │        │                   │                         │ condition in cap_set_file()                                  │
+2026-12-02T15:58:07.2113859Z │                    │                 │          │        │                   │                         │ https://avd.aquasec.com/nvd/cve-2026-4878                    │
+2026-12-02T15:58:07.2114391Z ├────────────────────┼─────────────────┼──────────┤        ├───────────────────┼─────────────────────────┼──────────────────────────────────────────────────────────────┤
+2026-12-02T15:58:07.2114985Z │ libgnutls30        │ CVE-2026-33845  │ CRITICAL │        │ 3.7.9-2+deb12u3   │ 3.7.9-2+deb12u7         │ gnutls: GnuTLS: Denial of Service via DTLS zero-length       │
+2026-12-02T15:58:07.2115516Z │                    │                 │          │        │                   │                         │ fragment                                                     │
+2026-12-02T15:58:07.2115963Z │                    │                 │          │        │                   │                         │ https://avd.aquasec.com/nvd/cve-2026-33845                   │
+2026-12-02T15:58:07.2116462Z │                    ├─────────────────┤          │        │                   │                         ├──────────────────────────────────────────────────────────────┤
+2026-12-02T15:58:07.2116944Z │                    │ CVE-2026-42010  │          │        │                   │                         │ gnutls: gnutls: Authentication Bypass via NUL Character in   │
+2026-12-02T15:58:07.2117527Z │                    │                 │          │        │                   │                         │ Username                                                     │
+2026-12-02T15:58:07.2118542Z │                    │                 │          │        │                   │                         │ https://avd.aquasec.com/nvd/cve-2026-42010                   │
+2026-12-02T15:58:07.2119052Z │                    ├─────────────────┼──────────┤        │                   ├─────────────────────────┼──────────────────────────────────────────────────────────────┤
+2026-12-02T15:58:07.2119683Z │                    │ CVE-2025-32988  │ HIGH     │        │                   │ 3.7.9-2+deb12u5         │ gnutls: Vulnerability in GnuTLS otherName SAN export         │
+2026-12-02T15:58:07.2120203Z │                    │                 │          │        │                   │                         │ https://avd.aquasec.com/nvd/cve-2025-32988                   │
+2026-12-02T15:58:07.2120694Z │                    ├─────────────────┤          │        │                   │                         ├──────────────────────────────────────────────────────────────┤
+2026-12-02T15:58:07.2121177Z │                    │ CVE-2025-32990  │          │        │                   │                         │ gnutls: Vulnerability in GnuTLS certtool template parsing    │
+2026-12-02T15:58:07.2121678Z │                    │                 │          │        │                   │                         │ https://avd.aquasec.com/nvd/cve-2025-32990                   │
+2026-12-02T15:58:07.2122186Z │                    ├─────────────────┤          │        │                   ├─────────────────────────┼──────────────────────────────────────────────────────────────┤
+2026-12-02T15:58:07.2122695Z │                    │ CVE-2026-33846  │          │        │                   │ 3.7.9-2+deb12u7         │ gnutls: GnuTLS: Denial of Service via heap buffer overflow   │
+2026-12-02T15:58:07.2123206Z │                    │                 │          │        │                   │                         │ in DTLS handshake...                                         │
+2026-12-02T15:58:07.2123670Z │                    │                 │          │        │                   │                         │ https://avd.aquasec.com/nvd/cve-2026-33846                   │
+2026-12-02T15:58:07.2124154Z │                    ├─────────────────┤          │        │                   │                         ├──────────────────────────────────────────────────────────────┤
+2026-12-02T15:58:07.2124652Z │                    │ CVE-2026-3833   │          │        │                   │                         │ gnutls: GnuTLS: Policy bypass due to case-sensitive          │
+2026-12-02T15:58:07.2125145Z │                    │                 │          │        │                   │                         │ nameConstraints comparison                                   │
+2026-12-02T15:58:07.2125711Z │                    │                 │          │        │                   │                         │ https://avd.aquasec.com/nvd/cve-2026-3833                    │
+2026-12-02T15:58:07.2126194Z │                    ├─────────────────┤          │        │                   │                         ├──────────────────────────────────────────────────────────────┤
+2026-12-02T15:58:07.2126677Z │                    │ CVE-2026-42009  │          │        │                   │                         │ gnutls: gnutls: Denial of Service via DTLS packet reordering │
+2026-12-02T15:58:07.2127162Z │                    │                 │          │        │                   │                         │ vulnerability                                                │
+2026-12-02T15:58:07.2127868Z │                    │                 │          │        │                   │                         │ https://avd.aquasec.com/nvd/cve-2026-42009                   │
+2026-12-02T15:58:07.2128409Z ├────────────────────┼─────────────────┤          │        ├───────────────────┼─────────────────────────┼──────────────────────────────────────────────────────────────┤
+2026-12-02T15:58:07.2128983Z │ libgssapi-krb5-2   │ CVE-2026-40355  │          │        │ 1.20.1-2+deb12u2  │ 1.20.1-2+deb12u5        │ krb5: MIT Kerberos 5: Denial of Service via NULL pointer     │
+2026-12-02T15:58:07.2129526Z │                    │                 │          │        │                   │                         │ dereference in...                                            │
+2026-12-02T15:58:07.2129986Z │                    │                 │          │        │                   │                         │ https://avd.aquasec.com/nvd/cve-2026-40355                   │
+2026-12-02T15:58:07.2130511Z │                    ├─────────────────┤          │        │                   │                         ├──────────────────────────────────────────────────────────────┤
+2026-12-02T15:58:07.2130994Z │                    │ CVE-2026-40356  │          │        │                   │                         │ krb5: MIT Kerberos 5 (krb5): Denial of Service via integer   │
+2026-12-02T15:58:07.2131477Z │                    │                 │          │        │                   │                         │ underflow and...                                             │
+2026-12-02T15:58:07.2131939Z │                    │                 │          │        │                   │                         │ https://avd.aquasec.com/nvd/cve-2026-40356                   │
+2026-12-02T15:58:07.2132441Z ├────────────────────┼─────────────────┤          │        │                   │                         ├──────────────────────────────────────────────────────────────┤
+2026-12-02T15:58:07.2132962Z │ libk5crypto3       │ CVE-2026-40355  │          │        │                   │                         │ krb5: MIT Kerberos 5: Denial of Service via NULL pointer     │
+2026-12-02T15:58:07.2133458Z │                    │                 │          │        │                   │                         │ dereference in...                                            │
+2026-12-02T15:58:07.2134034Z │                    │                 │          │        │                   │                         │ https://avd.aquasec.com/nvd/cve-2026-40355                   │
+2026-12-02T15:58:07.2134517Z │                    ├─────────────────┤          │        │                   │                         ├──────────────────────────────────────────────────────────────┤
+2026-12-02T15:58:07.2134995Z │                    │ CVE-2026-40356  │          │        │                   │                         │ krb5: MIT Kerberos 5 (krb5): Denial of Service via integer   │
+2026-12-02T15:58:07.2135602Z │                    │                 │          │        │                   │                         │ underflow and...                                             │
+2026-12-02T15:58:07.2136059Z │                    │                 │          │        │                   │                         │ https://avd.aquasec.com/nvd/cve-2026-40356                   │
+2026-12-02T15:58:07.2136561Z ├────────────────────┼─────────────────┤          │        │                   │                         ├──────────────────────────────────────────────────────────────┤
+2026-12-02T15:58:07.2137072Z │ libkrb5-3          │ CVE-2026-40355  │          │        │                   │                         │ krb5: MIT Kerberos 5: Denial of Service via NULL pointer     │
+2026-12-02T15:58:07.2137562Z │                    │                 │          │        │                   │                         │ dereference in...                                            │
+2026-12-02T15:58:07.2138296Z │                    │                 │          │        │                   │                         │ https://avd.aquasec.com/nvd/cve-2026-40355                   │
+2026-12-02T15:58:07.2138786Z │                    ├─────────────────┤          │        │                   │                         ├──────────────────────────────────────────────────────────────┤
+2026-12-02T15:58:07.2139268Z │                    │ CVE-2026-40356  │          │        │                   │                         │ krb5: MIT Kerberos 5 (krb5): Denial of Service via integer   │
+2026-12-02T15:58:07.2139769Z │                    │                 │          │        │                   │                         │ underflow and...                                             │
+2026-12-02T15:58:07.2140226Z │                    │                 │          │        │                   │                         │ https://avd.aquasec.com/nvd/cve-2026-40356                   │
+2026-12-02T15:58:07.2140731Z ├────────────────────┼─────────────────┤          │        │                   │                         ├──────────────────────────────────────────────────────────────┤
+2026-12-02T15:58:07.2141312Z │ libkrb5support0    │ CVE-2026-40355  │          │        │                   │                         │ krb5: MIT Kerberos 5: Denial of Service via NULL pointer     │
+2026-12-02T15:58:07.2141916Z │                    │                 │          │        │                   │                         │ dereference in...                                            │
+2026-12-02T15:58:07.2142371Z │                    │                 │          │        │                   │                         │ https://avd.aquasec.com/nvd/cve-2026-40355                   │
+2026-12-02T15:58:07.2159475Z │                    ├─────────────────┤          │        │                   │                         ├──────────────────────────────────────────────────────────────┤
+2026-12-02T15:58:07.2160524Z │                    │ CVE-2026-40356  │          │        │                   │                         │ krb5: MIT Kerberos 5 (krb5): Denial of Service via integer   │
+2026-12-02T15:58:07.2161199Z │                    │                 │          │        │                   │                         │ underflow and...                                             │
+2026-12-02T15:58:07.2161693Z │                    │                 │          │        │                   │                         │ https://avd.aquasec.com/nvd/cve-2026-40356                   │
+2026-12-02T15:58:07.2162230Z ├────────────────────┼─────────────────┤          │        ├───────────────────┼─────────────────────────┼──────────────────────────────────────────────────────────────┤
+2026-12-02T15:58:07.2162786Z │ liblzma5           │ CVE-2025-31115  │          │        │ 5.4.1-0.2         │ 5.4.1-1                 │ xz: XZ has a heap-use-after-free bug in threaded .xz decoder │
+2026-12-02T15:58:07.2163306Z │                    │                 │          │        │                   │                         │ https://avd.aquasec.com/nvd/cve-2025-31115                   │
+2026-12-02T15:58:07.2163850Z ├────────────────────┼─────────────────┤          │        ├───────────────────┼─────────────────────────┼──────────────────────────────────────────────────────────────┤
+2026-12-02T15:58:07.2164457Z │ libpam-modules     │ CVE-2025-6020   │          │        │ 1.5.2-6+deb12u1   │ 1.5.2-6+deb12u3         │ linux-pam: Linux-pam directory Traversal                     │
+2026-12-02T15:58:07.2165006Z │                    │                 │          │        │                   │                         │ https://avd.aquasec.com/nvd/cve-2025-6020                    │
+2026-12-02T15:58:07.2165469Z ├────────────────────┤                 │          │        │                   │                         │                                                              │
+2026-12-02T15:58:07.2165932Z │ libpam-modules-bin │                 │          │        │                   │                         │                                                              │
+2026-12-02T15:58:07.2166386Z │                    │                 │          │        │                   │                         │                                                              │
+2026-12-02T15:58:07.2166816Z ├────────────────────┤                 │          │        │                   │                         │                                                              │
+2026-12-02T15:58:07.2167385Z │ libpam-runtime     │                 │          │        │                   │                         │                                                              │
+2026-12-02T15:58:07.2168030Z │                    │                 │          │        │                   │                         │                                                              │
+2026-12-02T15:58:07.2168461Z ├────────────────────┤                 │          │        │                   │                         │                                                              │
+2026-12-02T15:58:07.2169006Z │ libpam0g           │                 │          │        │                   │                         │                                                              │
+2026-12-02T15:58:07.2169429Z │                    │                 │          │        │                   │                         │                                                              │
+2026-12-02T15:58:07.2169942Z ├────────────────────┼─────────────────┤          │        ├───────────────────┼─────────────────────────┼──────────────────────────────────────────────────────────────┤
+2026-12-02T15:58:07.2170518Z │ libpcre2-8-0       │ CVE-2026-103111 │          │        │ 10.42-1           │ 10.42-1+deb12u2         │ pcre2: pcre2: Out-of-bounds write via crafted regular        │
+2026-12-02T15:58:07.2171044Z │                    │                 │          │        │                   │                         │ expression                                                   │
+2026-12-02T15:58:07.2171517Z │                    │                 │          │        │                   │                         │ https://avd.aquasec.com/nvd/cve-2026-103111                  │
+2026-12-02T15:58:07.2172029Z │                    ├─────────────────┤          │        │                   ├─────────────────────────┼──────────────────────────────────────────────────────────────┤
+2026-12-02T15:58:07.2172554Z │                    │ CVE-2026-86145  │          │        │                   │ 10.42-1+deb12u1         │ pcre2: PCRE2: Out-of-bounds write allows arbitrary code      │
+2026-12-02T15:58:07.2173068Z │                    │                 │          │        │                   │                         │ execution via crafted regular expressions...                 │
+2026-12-02T15:58:07.2173548Z │                    │                 │          │        │                   │                         │ https://avd.aquasec.com/nvd/cve-2026-86145                   │
+2026-12-02T15:58:07.2174042Z │                    ├─────────────────┤          │        │                   │                         ├──────────────────────────────────────────────────────────────┤
+2026-12-02T15:58:07.2174528Z │                    │ CVE-2026-89157  │          │        │                   │                         │ pcre2: PCRE2: Out-of-bounds write via large pattern input    │
+2026-12-02T15:58:07.2175142Z │                    │                 │          │        │                   │                         │ https://avd.aquasec.com/nvd/cve-2026-89157                   │
+2026-12-02T15:58:07.2175627Z │                    ├─────────────────┤          │        │                   │                         ├──────────────────────────────────────────────────────────────┤
+2026-12-02T15:58:07.2176110Z │                    │ CVE-2026-89161  │          │        │                   │                         │ pcre2: PCRE2: Memory corruption vulnerability in             │
+2026-12-02T15:58:07.2176672Z │                    │                 │          │        │                   │                         │ pcre2_jit_match                                              │
+2026-12-02T15:58:07.2177139Z │                    │                 │          │        │                   │                         │ https://avd.aquasec.com/nvd/cve-2026-89161                   │
+2026-12-02T15:58:07.2177852Z ├────────────────────┼─────────────────┤          │        ├───────────────────┼─────────────────────────┼──────────────────────────────────────────────────────────────┤
+2026-12-02T15:58:07.2178428Z │ libsqlite3-0       │ CVE-2025-6965   │          │        │ 3.40.1-2+deb12u1  │ 3.40.1-2+deb12u2        │ sqlite: Integer Truncation in SQLite                         │
+2026-12-02T15:58:07.2178971Z │                    │                 │          │        │                   │                         │ https://avd.aquasec.com/nvd/cve-2025-6965                    │
+2026-12-02T15:58:07.2179516Z ├────────────────────┼─────────────────┼──────────┤        ├───────────────────┼─────────────────────────┼──────────────────────────────────────────────────────────────┤
+2026-12-02T15:58:07.2180103Z │ libssl3            │ CVE-2026-31789  │ CRITICAL │        │ 3.0.15-1~deb12u1  │ 3.0.19-1~deb12u2        │ openssl: OpenSSL: Heap buffer overflow on 32-bit systems     │
+2026-12-02T15:58:07.2180666Z │                    │                 │          │        │                   │                         │ from large X.509 certificate...                              │
+2026-12-02T15:58:07.2181131Z │                    │                 │          │        │                   │                         │ https://avd.aquasec.com/nvd/cve-2026-31789                   │
+2026-12-02T15:58:07.2181642Z │                    ├─────────────────┼──────────┤        │                   ├─────────────────────────┼──────────────────────────────────────────────────────────────┤
+2026-12-02T15:58:07.2182167Z │                    │ CVE-2025-15467  │ HIGH     │        │                   │ 3.0.18-1~deb12u2        │ openssl: OpenSSL: Remote code execution or Denial of Service │
+2026-12-02T15:58:07.2182698Z │                    │                 │          │        │                   │                         │ via oversized Initialization...                              │
+2026-12-02T15:58:07.2183174Z │                    │                 │          │        │                   │                         │ https://avd.aquasec.com/nvd/cve-2025-15467                   │
+2026-12-02T15:58:07.2183771Z │                    ├─────────────────┤          │        │                   │                         ├──────────────────────────────────────────────────────────────┤
+2026-12-02T15:58:07.2184263Z │                    │ CVE-2025-69421  │          │        │                   │                         │ openssl: OpenSSL: Denial of Service via malformed PKCS#12    │
+2026-12-02T15:58:07.2184754Z │                    │                 │          │        │                   │                         │ file processing                                              │
+2026-12-02T15:58:07.2185366Z │                    │                 │          │        │                   │                         │ https://avd.aquasec.com/nvd/cve-2025-69421                   │
+2026-12-02T15:58:07.2185872Z │                    ├─────────────────┤          │        │                   ├─────────────────────────┼──────────────────────────────────────────────────────────────┤
+2026-12-02T15:58:07.2186398Z │                    │ CVE-2026-28387  │          │        │                   │ 3.0.19-1~deb12u2        │ openssl: OpenSSL: Arbitrary code execution due to            │
+2026-12-02T15:58:07.2186908Z │                    │                 │          │        │                   │                         │ use-after-free in DANE TLSA authentication...                │
+2026-12-02T15:58:07.2187379Z │                    │                 │          │        │                   │                         │ https://avd.aquasec.com/nvd/cve-2026-28387                   │
+2026-12-02T15:58:07.2188074Z │                    ├─────────────────┤          │        │                   │                         ├──────────────────────────────────────────────────────────────┤
+2026-12-02T15:58:07.2188553Z │                    │ CVE-2026-28388  │          │        │                   │                         │ openssl: OpenSSL: Denial of Service due to NULL pointer      │
+2026-12-02T15:58:07.2189051Z │                    │                 │          │        │                   │                         │ dereference in delta...                                      │
+2026-12-02T15:58:07.2189525Z │                    │                 │          │        │                   │                         │ https://avd.aquasec.com/nvd/cve-2026-28388                   │
+2026-12-02T15:58:07.2190010Z │                    ├─────────────────┤          │        │                   │                         ├──────────────────────────────────────────────────────────────┤
+2026-12-02T15:58:07.2190504Z │                    │ CVE-2026-28389  │          │        │                   │                         │ openssl: OpenSSL: Denial of Service vulnerability in CMS     │
+2026-12-02T15:58:07.2190990Z │                    │                 │          │        │                   │                         │ processing                                                   │
+2026-12-02T15:58:07.2191555Z │                    │                 │          │        │                   │                         │ https://avd.aquasec.com/nvd/cve-2026-28389                   │
+2026-12-02T15:58:07.2192038Z │                    ├─────────────────┤          │        │                   │                         ├──────────────────────────────────────────────────────────────┤
+2026-12-02T15:58:07.2192532Z │                    │ CVE-2026-28390  │          │        │                   │                         │ openssl: OpenSSL: Denial of Service due to NULL pointer      │
+2026-12-02T15:58:07.2193115Z │                    │                 │          │        │                   │                         │ dereference in CMS...                                        │
+2026-12-02T15:58:07.2193578Z │                    │                 │          │        │                   │                         │ https://avd.aquasec.com/nvd/cve-2026-28390                   │
+2026-12-02T15:58:07.2194088Z │                    ├─────────────────┤          │        │                   ├─────────────────────────┼──────────────────────────────────────────────────────────────┤
+2026-12-02T15:58:07.2194605Z │                    │ CVE-2026-45447  │          │        │                   │ 3.0.20-1~deb12u2        │ openssl: Heap Use-After-Free in OpenSSL PKCS7_verify()       │
+2026-12-02T15:58:07.2195118Z │                    │                 │          │        │                   │                         │ https://avd.aquasec.com/nvd/cve-2026-45447                   │
+2026-12-02T15:58:07.2195633Z │                    ├─────────────────┤          │        │                   ├─────────────────────────┼──────────────────────────────────────────────────────────────┤
+2026-12-02T15:58:07.2196153Z │                    │ CVE-2026-84782  │          │        │                   │ 3.0.22-1~deb12u2        │ openssl: compat-openssl: openssl: Information disclosure via │
+2026-12-02T15:58:07.2196675Z │                    │                 │          │        │                   │                         │ DTLS handshake retransmission                                │
+2026-12-02T15:58:07.2197147Z │                    │                 │          │        │                   │                         │ https://avd.aquasec.com/nvd/cve-2026-84782                   │
+2026-12-02T15:58:07.2197833Z ├────────────────────┼─────────────────┤          │        ├───────────────────┼─────────────────────────┼──────────────────────────────────────────────────────────────┤
+2026-12-02T15:58:07.2198412Z │ libzstd1           │ CVE-2026-124851 │          │        │ 1.5.4+dfsg2-5     │ 1.5.4+dfsg2-5+deb12u1   │ zstd: Zstandard Information Disclosure via Uninitialized     │
+2026-12-02T15:58:07.2198957Z │                    │                 │          │        │                   │                         │ Buffer                                                       │
+2026-12-02T15:58:07.2199508Z │                    │                 │          │        │                   │                         │ https://avd.aquasec.com/nvd/cve-2026-124851                  │
+2026-12-02T15:58:07.2200046Z ├────────────────────┼─────────────────┼──────────┤        ├───────────────────┼─────────────────────────┼──────────────────────────────────────────────────────────────┤
+2026-12-02T15:58:07.2200625Z │ openssl            │ CVE-2026-31789  │ CRITICAL │        │ 3.0.15-1~deb12u1  │ 3.0.19-1~deb12u2        │ openssl: OpenSSL: Heap buffer overflow on 32-bit systems     │
+2026-12-02T15:58:07.2201170Z │                    │                 │          │        │                   │                         │ from large X.509 certificate...                              │
+2026-12-02T15:58:07.2201733Z │                    │                 │          │        │                   │                         │ https://avd.aquasec.com/nvd/cve-2026-31789                   │
+2026-12-02T15:58:07.2202246Z │                    ├─────────────────┼──────────┤        │                   ├─────────────────────────┼──────────────────────────────────────────────────────────────┤
+2026-12-02T15:58:07.2202777Z │                    │ CVE-2025-15467  │ HIGH     │        │                   │ 3.0.18-1~deb12u2        │ openssl: OpenSSL: Remote code execution or Denial of Service │
+2026-12-02T15:58:07.2203285Z │                    │                 │          │        │                   │                         │ via oversized Initialization...                              │
+2026-12-02T15:58:07.2203756Z │                    │                 │          │        │                   │                         │ https://avd.aquasec.com/nvd/cve-2025-15467                   │
+2026-12-02T15:58:07.2204246Z │                    ├─────────────────┤          │        │                   │                         ├──────────────────────────────────────────────────────────────┤
+2026-12-02T15:58:07.2204730Z │                    │ CVE-2025-69421  │          │        │                   │                         │ openssl: OpenSSL: Denial of Service via malformed PKCS#12    │
+2026-12-02T15:58:07.2205224Z │                    │                 │          │        │                   │                         │ file processing                                              │
+2026-12-02T15:58:07.2205682Z │                    │                 │          │        │                   │                         │ https://avd.aquasec.com/nvd/cve-2025-69421                   │
+2026-12-02T15:58:07.2206178Z │                    ├─────────────────┤          │        │                   ├─────────────────────────┼──────────────────────────────────────────────────────────────┤
+2026-12-02T15:58:07.2206699Z │                    │ CVE-2026-28387  │          │        │                   │ 3.0.19-1~deb12u2        │ openssl: OpenSSL: Arbitrary code execution due to            │
+2026-12-02T15:58:07.2207206Z │                    │                 │          │        │                   │                         │ use-after-free in DANE TLSA authentication...                │
+2026-12-02T15:58:07.2207948Z │                    │                 │          │        │                   │                         │ https://avd.aquasec.com/nvd/cve-2026-28387                   │
+2026-12-02T15:58:07.2208437Z │                    ├─────────────────┤          │        │                   │                         ├──────────────────────────────────────────────────────────────┤
+2026-12-02T15:58:07.2208916Z │                    │ CVE-2026-28388  │          │        │                   │                         │ openssl: OpenSSL: Denial of Service due to NULL pointer      │
+2026-12-02T15:58:07.2209503Z │                    │                 │          │        │                   │                         │ dereference in delta...                                      │
+2026-12-02T15:58:07.2209970Z │                    │                 │          │        │                   │                         │ https://avd.aquasec.com/nvd/cve-2026-28388                   │
+2026-12-02T15:58:07.2210462Z │                    ├─────────────────┤          │        │                   │                         ├──────────────────────────────────────────────────────────────┤
+2026-12-02T15:58:07.2210942Z │                    │ CVE-2026-28389  │          │        │                   │                         │ openssl: OpenSSL: Denial of Service vulnerability in CMS     │
+2026-12-02T15:58:07.2211433Z │                    │                 │          │        │                   │                         │ processing                                                   │
+2026-12-02T15:58:07.2211899Z │                    │                 │          │        │                   │                         │ https://avd.aquasec.com/nvd/cve-2026-28389                   │
+2026-12-02T15:58:07.2212388Z │                    ├─────────────────┤          │        │                   │                         ├──────────────────────────────────────────────────────────────┤
+2026-12-02T15:58:07.2212881Z │                    │ CVE-2026-28390  │          │        │                   │                         │ openssl: OpenSSL: Denial of Service due to NULL pointer      │
+2026-12-02T15:58:07.2213365Z │                    │                 │          │        │                   │                         │ dereference in CMS...                                        │
+2026-12-02T15:58:07.2213829Z │                    │                 │          │        │                   │                         │ https://avd.aquasec.com/nvd/cve-2026-28390                   │
+2026-12-02T15:58:07.2214340Z │                    ├─────────────────┤          │        │                   ├─────────────────────────┼──────────────────────────────────────────────────────────────┤
+2026-12-02T15:58:07.2214855Z │                    │ CVE-2026-45447  │          │        │                   │ 3.0.20-1~deb12u2        │ openssl: Heap Use-After-Free in OpenSSL PKCS7_verify()       │
+2026-12-02T15:58:07.2215462Z │                    │                 │          │        │                   │                         │ https://avd.aquasec.com/nvd/cve-2026-45447                   │
+2026-12-02T15:58:07.2215964Z │                    ├─────────────────┤          │        │                   ├─────────────────────────┼──────────────────────────────────────────────────────────────┤
+2026-12-02T15:58:07.2216481Z │                    │ CVE-2026-84782  │          │        │                   │ 3.0.22-1~deb12u2        │ openssl: compat-openssl: openssl: Information disclosure via │
+2026-12-02T15:58:07.2216989Z │                    │                 │          │        │                   │                         │ DTLS handshake retransmission                                │
+2026-12-02T15:58:07.2217539Z │                    │                 │          │        │                   │                         │ https://avd.aquasec.com/nvd/cve-2026-84782                   │
+2026-12-02T15:58:07.2218281Z ├────────────────────┼─────────────────┼──────────┤        ├───────────────────┼─────────────────────────┼──────────────────────────────────────────────────────────────┤
+2026-12-02T15:58:07.2218865Z │ perl-base          │ CVE-2026-13221  │ CRITICAL │        │ 5.36.0-7+deb12u1  │ 5.36.0-7+deb12u4        │ perl: Perl: Incorrect regular expression processing via      │
+2026-12-02T15:58:07.2219423Z │                    │                 │          │        │                   │                         │ large regular expressions                                    │
+2026-12-02T15:58:07.2219893Z │                    │                 │          │        │                   │                         │ https://avd.aquasec.com/nvd/cve-2026-13221                   │
+2026-12-02T15:58:07.2220388Z │                    ├─────────────────┤          │        │                   │                         ├──────────────────────────────────────────────────────────────┤
+2026-12-02T15:58:07.2220885Z │                    │ CVE-2026-42496  │          │        │                   │                         │ perl-archive-tar: perl-archive-tar: Path traversal via       │
+2026-12-02T15:58:07.2221398Z │                    │                 │          │        │                   │                         │ crafted symlinks allows arbitrary file access                │
+2026-12-02T15:58:07.2221870Z │                    │                 │          │        │                   │                         │ https://avd.aquasec.com/nvd/cve-2026-42496                   │
+2026-12-02T15:58:07.2222360Z │                    ├─────────────────┤          │        │                   │                         ├──────────────────────────────────────────────────────────────┤
+2026-12-02T15:58:07.2222850Z │                    │ CVE-2026-8376   │          │        │                   │                         │ perl: Perl: Heap buffer overflow when compiling regular      │
+2026-12-02T15:58:07.2223341Z │                    │                 │          │        │                   │                         │ expressions on 32-bit builds...                              │
+2026-12-02T15:58:07.2223930Z │                    │                 │          │        │                   │                         │ https://avd.aquasec.com/nvd/cve-2026-8376                    │
+2026-12-02T15:58:07.2224444Z │                    ├─────────────────┼──────────┤        │                   ├─────────────────────────┼──────────────────────────────────────────────────────────────┤
+2026-12-02T15:58:07.2224969Z │                    │ CVE-2023-31484  │ HIGH     │        │                   │ 5.36.0-7+deb12u3        │ perl: CPAN.pm does not verify TLS certificates when          │
+2026-12-02T15:58:07.2225592Z │                    │                 │          │        │                   │                         │ downloading distributions over HTTPS...                      │
+2026-12-02T15:58:07.2226067Z │                    │                 │          │        │                   │                         │ https://avd.aquasec.com/nvd/cve-2023-31484                   │
+2026-12-02T15:58:07.2226579Z │                    ├─────────────────┤          │        │                   ├─────────────────────────┼──────────────────────────────────────────────────────────────┤
+2026-12-02T15:58:07.2227094Z │                    │ CVE-2024-56406  │          │        │                   │ 5.36.0-7+deb12u2        │ perl: Perl 5.34, 5.36, 5.38 and 5.40 are vulnerable to a     │
+2026-12-02T15:58:07.2227576Z │                    │                 │          │        │                   │                         │ heap...                                                      │
+2026-12-02T15:58:07.2228193Z │                    │                 │          │        │                   │                         │ https://avd.aquasec.com/nvd/cve-2024-56406                   │
+2026-12-02T15:58:07.2228698Z │                    ├─────────────────┤          │        │                   ├─────────────────────────┼──────────────────────────────────────────────────────────────┤
+2026-12-02T15:58:07.2229225Z │                    │ CVE-2026-42497  │          │        │                   │ 5.36.0-7+deb12u4        │ perl-Archive-Tar: perl-Archive-Tar: Arbitrary file           │
+2026-12-02T15:58:07.2229748Z │                    │                 │          │        │                   │                         │ modification via crafted hardlinks during archive extraction │
+2026-12-02T15:58:07.2230234Z │                    │                 │          │        │                   │                         │ https://avd.aquasec.com/nvd/cve-2026-42497                   │
+2026-12-02T15:58:07.2230726Z │                    ├─────────────────┤          │        │                   │                         ├──────────────────────────────────────────────────────────────┤
+2026-12-02T15:58:07.2231245Z │                    │ CVE-2026-48962  │          │        │                   │                         │ perl-IO-Compress: perl-IO-Compress: Arbitrary code execution │
+2026-12-02T15:58:07.2231874Z │                    │                 │          │        │                   │                         │ via attacker-controlled output glob                          │
+2026-12-02T15:58:07.2232349Z │                    │                 │          │        │                   │                         │ https://avd.aquasec.com/nvd/cve-2026-48962                   │
+2026-12-02T15:58:07.2232835Z │                    ├─────────────────┤          │        │                   │                         ├──────────────────────────────────────────────────────────────┤
+2026-12-02T15:58:07.2233422Z │                    │ CVE-2026-57432  │          │        │                   │                         │ perl: Perl: Information disclosure via integer overflow in   │
+2026-12-02T15:58:07.2233913Z │                    │                 │          │        │                   │                         │ pack/unpack operations                                       │
+2026-12-02T15:58:07.2234388Z │                    │                 │          │        │                   │                         │ https://avd.aquasec.com/nvd/cve-2026-57432                   │
+2026-12-02T15:58:07.2234876Z │                    ├─────────────────┤          │        │                   │                         ├──────────────────────────────────────────────────────────────┤
+2026-12-02T15:58:07.2235385Z │                    │ CVE-2026-57433  │          │        │                   │                         │ Storable: Storable: Denial of Service via signed integer     │
+2026-12-02T15:58:07.2235877Z │                    │                 │          │        │                   │                         │ overflow in deserialization                                  │
+2026-12-02T15:58:07.2236364Z │                    │                 │          │        │                   │                         │ https://avd.aquasec.com/nvd/cve-2026-57433                   │
+2026-12-02T15:58:07.2236908Z ├────────────────────┼─────────────────┤          │        ├───────────────────┼─────────────────────────┼──────────────────────────────────────────────────────────────┤
+2026-12-02T15:58:07.2237478Z │ zlib1g             │ CVE-2026-85091  │          │        │ 1:1.2.13.dfsg-1   │ 1:1.2.13.dfsg-1+deb12u1 │ zlib: zlib: Heap buffer overflow in gz_vacate() allows       │
+2026-12-02T15:58:07.2238099Z │                    │                 │          │        │                   │                         │ arbitrary code execution                                     │
+2026-12-02T15:58:07.2238569Z │                    │                 │          │        │                   │                         │ https://avd.aquasec.com/nvd/cve-2026-85091                   │
+2026-12-02T15:58:07.2239124Z └────────────────────┴─────────────────┴──────────┴────────┴───────────────────┴─────────────────────────┴──────────────────────────────────────────────────────────────┘
+2026-12-02T15:58:07.2250471Z ##[error]Process completed with exit code 1.
+2026-12-02T15:58:07.2257299Z ##[end-action id=__aquasecurity_trivy-action.__run_4;outcome=failure;conclusion=failure;duration_ms=21428]
+2026-12-02T15:58:07.2260782Z ##[start-action display=Remove Trivy Envs file;id=__aquasecurity_trivy-action.__run_5]
+2026-12-02T15:58:07.2278588Z ##[group]Run rm -f trivy_envs.txt
+2026-12-02T15:58:07.2278826Z [36;1mrm -f trivy_envs.txt[0m
+2026-12-02T15:58:07.2309350Z shell: /usr/bin/bash --noprofile --norc -e -o pipefail {0}
+2026-12-02T15:58:07.2309582Z env:
+2026-12-02T15:58:07.2309724Z   PROXY_PORT: 8081
+2026-12-02T15:58:07.2309873Z   API_PORT: 8080
+2026-12-02T15:58:07.2310171Z   POSTGRES_USER: ci_user
+2026-12-02T15:58:07.2310349Z   POSTGRES_PASSWORD: ci_ephemeral_password
+2026-12-02T15:58:07.2310551Z   POSTGRES_DB: ci_area_db
+2026-12-02T15:58:07.2310721Z   JWT_SECRET: ci_ephemeral_jwt_secret
+2026-12-02T15:58:07.2310904Z ##[endgroup]
+2026-12-02T15:58:07.2392707Z ##[end-action id=__aquasecurity_trivy-action.__run_5;outcome=success;conclusion=success;duration_ms=13]

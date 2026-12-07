@@ -3,9 +3,9 @@ from logging.config import fileConfig
 from alembic import context
 from sqlalchemy import engine_from_config, pool
 
+import src.db.models  # noqa: F401 - register all ORM models on Base.metadata
 from src.db.base import Base
 from src.db.config import get_database_settings
-import src.db.models  # noqa: F401 - register all ORM models on Base.metadata
 
 config = context.config
 
