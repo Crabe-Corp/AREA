@@ -4,9 +4,14 @@ FROM python:3.12.16-slim@sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee78
 
 WORKDIR /app
 
-# Installation de curl uniquement pour le healthcheck Docker
+# Installation de curl + correctifs OS épinglés (libzstd1 & OpenSSL — ISS Trivy 0 CVE)
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends curl libzstd1=1.5.7+dfsg-1+deb13u1 \
+    && apt-get install -y --no-install-recommends \
+        curl \
+        libzstd1=1.5.7+dfsg-1+deb13u1 \
+        libssl3t64=3.5.10-1~deb13u1 \
+        openssl=3.5.10-1~deb13u1 \
+        openssl-provider-legacy=3.5.10-1~deb13u1 \
     && rm -rf /var/lib/apt/lists/*
 
 # Installation des dépendances Python
