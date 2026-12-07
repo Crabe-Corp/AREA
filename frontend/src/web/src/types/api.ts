@@ -1,6 +1,29 @@
-export type NavTab = 'accueil' | 'routines' | 'explorer' | 'services';
+export type NavTab =
+  | 'accueil'
+  | 'builder'
+  | 'routines'
+  | 'explorer'
+  | 'services'
+  | 'settings';
+
+export type AppRoute =
+  | NavTab
+  | 'accessibilite'
+  | 'cgu'
+  | 'confidentialite'
+  | 'aide'
+  | 'login'
+  | 'register';
 
 export type ThemeMode = 'light' | 'dark';
+
+export type FontScale = '100' | '115' | '130';
+
+export interface AccessibilityPrefs {
+  reducedMotion: boolean;
+  fontScale: FontScale;
+  highContrastBorders: boolean;
+}
 
 export type ServiceIconName =
   | 'github'

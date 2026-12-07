@@ -1,8 +1,7 @@
 import { useState } from 'react';
 import {
   WORKFLOW_TEMPLATES,
-  formatActionSummary,
-  formatReactionSummary,
+  formatServiceLabel,
   resolveServiceIcon,
 } from '../../data/seedData';
 import type { WorkflowTemplate } from '../../types/api';
@@ -23,15 +22,14 @@ export function ExplorerView({ onAdoptTemplate }: ExplorerViewProps) {
       : WORKFLOW_TEMPLATES.filter((tpl) => tpl.category === category);
 
   return (
-    <section aria-label="Catalogue de modèles AREA">
+    <section aria-label="Catalogue de modèles Solar">
       <div className="toolbar-row">
-        <div className="filter-pills" role="group" aria-label="Filtrer par catégorie">
+        <div className="filter-pills" role="group" aria-label="Catégories">
           {CATEGORIES.map((cat) => (
             <button
               key={cat}
               type="button"
               className={`filter-pill ${category === cat ? 'is-active' : ''}`}
-              aria-pressed={category === cat}
               onClick={() => setCategory(cat)}
             >
               {cat}
@@ -52,26 +50,16 @@ export function ExplorerView({ onAdoptTemplate }: ExplorerViewProps) {
               </div>
               <div>
                 <h3 className="routine-title">{tpl.name}</h3>
-                <p className="routine-trigger">{tpl.description}</p>
-                <p className="form-hint" style={{ marginBottom: 8 }}>
-                  {formatActionSummary(tpl.trigger.service, tpl.trigger.action)}
+                <p className="routine-trigger" style={{ marginTop: 4 }}>
+                  {tpl.description}
                 </p>
-                {tpl.condition && (
-                  <div style={{ marginBottom: 8 }}>
-                    <span className="condition-chip">
-                      SI {tpl.condition.field} {tpl.condition.operator}{' '}
-                      {String(tpl.condition.value ?? '')}
-                    </span>
-                  </div>
-                )}
-                <div className="routine-chain">
+                <div className="routine-chain" style={{ marginTop: 10 }}>
+                  <span>{formatServiceLabel(tpl.trigger.service)}</span>
                   <span className="chain-arrow">
                     <ArrowRightIcon />
                   </span>
                   <span>
-                    {tpl.reactions
-                      .map((r) => formatReactionSummary(r.service, r.reaction))
-                      .join(' + ')}
+                    {tpl.reactions.map((r) => formatServiceLabel(r.service)).join(', ')}
                   </span>
                 </div>
               </div>

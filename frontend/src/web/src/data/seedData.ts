@@ -11,7 +11,7 @@ import type {
 export const DEFAULT_USER: UserProfileResponse = {
   id: '00000000-0000-4000-8000-000000000001',
   name: 'Alex',
-  email: 'alex@area.epitech.eu',
+  email: 'alex@solar.epitech.eu',
   role: 'user',
   locale: 'fr',
   is_verified: true,
@@ -38,7 +38,7 @@ export const FALLBACK_SERVICE_CATALOG: ServiceItem[] = [
       {
         name: 'create_issue',
         description: 'Créer une issue GitHub',
-        defaultConfig: { repo: 'Crabe-Corp/AREA', title: 'Suivi : {{ trigger.title }}' },
+        defaultConfig: { repo: 'Crabe-Corp/Solar', title: 'Suivi : {{ trigger.title }}' },
       },
       {
         name: 'comment_pr_or_issue',
@@ -62,7 +62,7 @@ export const FALLBACK_SERVICE_CATALOG: ServiceItem[] = [
         name: 'send_email',
         description: 'Envoyer un e-mail récapitulatif',
         defaultConfig: {
-          to: 'compta@area.epitech.eu',
+          to: 'compta@solar.epitech.eu',
           subject: 'Archive : {{ trigger.subject }}',
         },
       },
@@ -134,7 +134,7 @@ export const FALLBACK_SERVICE_CATALOG: ServiceItem[] = [
       {
         name: 'trigger_job',
         description: 'Déclencher un pipeline Jenkins',
-        defaultConfig: { job: 'area-staging-deploy', branch: '{{ trigger.branch }}' },
+        defaultConfig: { job: 'solar-staging-deploy', branch: '{{ trigger.branch }}' },
       },
     ],
   },
@@ -149,7 +149,7 @@ export const INITIAL_SERVICES: ServiceConnectionStatus[] = [
     scopes: ['gmail.readonly', 'gmail.send', 'calendar.events'],
     expires_at: '2026-12-10T18:00:00Z',
     description: 'Détection de factures Gmail, envoi automatique et agenda Calendar.',
-    account_hint: 'alex@area.epitech.eu',
+    account_hint: 'alex@solar.epitech.eu',
   },
   {
     service: 'github',
@@ -169,7 +169,7 @@ export const INITIAL_SERVICES: ServiceConnectionStatus[] = [
     scopes: ['messages.read', 'chat:write'],
     expires_at: null,
     description: "Notifications d'équipe temps réel et écoute de salons dédiés.",
-    account_hint: 'Serveur AREA · #ops',
+    account_hint: 'Serveur Solar · #ops',
   },
   {
     service: 'notion',
@@ -231,7 +231,7 @@ export const INITIAL_WORKFLOWS: WorkflowResponse[] = [
     trigger: {
       service: 'github',
       action: 'pull_request_opened',
-      config: { repo: 'Crabe-Corp/AREA' },
+      config: { repo: 'Crabe-Corp/Solar' },
     },
     condition: null,
     reactions: [
@@ -257,7 +257,7 @@ export const INITIAL_WORKFLOWS: WorkflowResponse[] = [
     trigger: {
       service: 'jenkins',
       action: 'build_finished',
-      config: { job: 'area-main-ci' },
+      config: { job: 'solar-main-ci' },
     },
     condition: {
       field: 'trigger.status',
@@ -269,7 +269,7 @@ export const INITIAL_WORKFLOWS: WorkflowResponse[] = [
         service: 'github',
         reaction: 'create_issue',
         config: {
-          repo: 'Crabe-Corp/AREA',
+          repo: 'Crabe-Corp/Solar',
           title: 'CI en échec sur {{ trigger.job }} (#{{ trigger.build_number }})',
         },
       },
@@ -321,7 +321,7 @@ export const INITIAL_LOGS: ExecutionLogResponse[] = [
     summary: 'Jeton Jenkins expiré lors de la vérification du job',
     status: 'failed',
     steps_count: 0,
-    trigger_payload: { job: 'area-main-ci', build_number: 84 },
+    trigger_payload: { job: 'solar-main-ci', build_number: 84 },
     step_results: [],
     error_message: 'HTTP 401 sur le connecteur Jenkins CI',
     duration_ms: 310,
@@ -338,14 +338,14 @@ export const WORKFLOW_TEMPLATES: WorkflowTemplate[] = [
     trigger: {
       service: 'github',
       action: 'pull_request_opened',
-      config: { repo: 'Crabe-Corp/AREA' },
+      config: { repo: 'Crabe-Corp/Solar' },
     },
     condition: null,
     reactions: [
       {
         service: 'jenkins',
         reaction: 'trigger_job',
-        config: { job: 'area-preview-env', branch: '{{ trigger.branch }}' },
+        config: { job: 'solar-preview-env', branch: '{{ trigger.branch }}' },
       },
       {
         service: 'github',
@@ -385,7 +385,7 @@ export const WORKFLOW_TEMPLATES: WorkflowTemplate[] = [
     trigger: {
       service: 'notion',
       action: 'new_database_item',
-      config: { database: 'Roadmap AREA' },
+      config: { database: 'Roadmap Solar' },
     },
     condition: {
       field: 'trigger.status',
@@ -423,7 +423,7 @@ export const WORKFLOW_TEMPLATES: WorkflowTemplate[] = [
         service: 'github',
         reaction: 'create_issue',
         config: {
-          repo: 'Crabe-Corp/AREA',
+          repo: 'Crabe-Corp/Solar',
           title: 'Signalement Discord de {{ trigger.author }}',
         },
       },

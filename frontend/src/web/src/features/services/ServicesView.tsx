@@ -9,7 +9,7 @@ interface ServicesViewProps {
 
 export function ServicesView({ services, onToggleService }: ServicesViewProps) {
   return (
-    <section aria-label="Services et connecteurs OAuth2">
+    <section aria-label="Services connectés">
       <div className="cards-grid">
         {services.map((srv) => (
           <article key={srv.service} className="catalog-card">
@@ -24,27 +24,15 @@ export function ServicesView({ services, onToggleService }: ServicesViewProps) {
                     <span>Connecté</span>
                   </span>
                 ) : (
-                  <span className="meta-chip">Disponible · {srv.auth_type.toUpperCase()}</span>
+                  <span className="meta-chip">Disponible</span>
                 )}
               </div>
 
               <div>
                 <h3 className="routine-title">{srv.display_name}</h3>
-                <p className="routine-trigger">
-                  {srv.description ?? `Connecteur ${srv.display_name} (${srv.auth_type})`}
+                <p className="routine-trigger" style={{ marginTop: 4 }}>
+                  {srv.description ?? `Intégration ${srv.display_name}`}
                 </p>
-                <p className="form-hint">
-                  Compte : {srv.account_hint ?? (srv.connected ? 'Connecté' : 'Non connecté')}
-                </p>
-                {srv.scopes.length > 0 && (
-                  <div className="token-row">
-                    {srv.scopes.map((scope) => (
-                      <span key={scope} className="meta-chip">
-                        {scope.trim()}
-                      </span>
-                    ))}
-                  </div>
-                )}
               </div>
             </div>
 
@@ -53,7 +41,7 @@ export function ServicesView({ services, onToggleService }: ServicesViewProps) {
               className={`secondary-btn ${srv.connected ? 'is-neutral' : ''}`}
               onClick={() => onToggleService(srv)}
             >
-              {srv.connected ? 'Révoquer la connexion' : 'Connecter via OAuth2 / Clé'}
+              {srv.connected ? 'Déconnecter' : 'Connecter'}
             </button>
           </article>
         ))}

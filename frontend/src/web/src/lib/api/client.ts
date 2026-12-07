@@ -18,8 +18,23 @@ import type {
   WorkflowResponse,
 } from '../../types/api';
 
-const API_BASE = (import.meta.env.VITE_API_BASE_URL as string | undefined) ?? '';
-const TOKEN_STORAGE_KEY = 'area_access_token';
+const ENV_API_BASE = (import.meta.env.VITE_API_BASE_URL as string | undefined) ?? '';
+const API_BASE_STORAGE_KEY = 'solar_api_base_url';
+const TOKEN_STORAGE_KEY = 'solar_access_token';
+const USER_STORAGE_KEY = 'solar_user_profile';
+
+export function getApiBaseUrl(): string {
+  return window.localStorage.getItem(API_BASE_STORAGE_KEY) ?? ENV_API_BASE;
+}
+
+export function setApiBaseUrl(url: string): void {
+  const clean = url.trim().replace(/\/+$/, '');
+  if (clean) {
+    window.localStorage.setItem(API_BASE_STORAGE_KEY, clean);
+  } else {
+    window.localStorage.removeItem(API_BASE_STORAGE_KEY);
+  }
+}
 
 export function getStoredToken(): string | null {
   return window.localStorage.getItem(TOKEN_STORAGE_KEY);
@@ -30,6 +45,25 @@ export function setStoredToken(token: string | null): void {
     window.localStorage.setItem(TOKEN_STORAGE_KEY, token);
   } else {
     window.localStorage.removeItem(TOKEN_STORAGE_KEY);
+  }
+}
+
+export function getStoredUser(): UserProfileResponse | null {
+  const raw = window.localStorage.getItem(USER_STORAGE_KEY);
+  if (!raw) return DEFAULT_USER;
+  if (raw === 'logged_out') return null;
+  try {
+    return JSON.parse(raw) as UserProfileResponse;
+  } catch {
+    return DEFAULT_USER;
+  }
+}
+
+export function setStoredUser(user: UserProfileResponse | null): void {
+  if (!user) {
+    window.localStorage.setItem(USER_STORAGE_KEY, 'logged_out');
+  } else {
+    window.localStorage.setItem(USER_STORAGE_KEY, JSON.stringify(user));
   }
 }
 
@@ -49,7 +83,8 @@ async function requestJson<T>(path: string, init?: RequestInit): Promise<T> {
     headers.set('Authorization', `Bearer ${token}`);
   }
 
-  const response = await fetch(`${API_BASE}${path}`, {
+  const base = getApiBaseUrl();
+  const response = await fetch(`${base}${path}`, {
     ...init,
     headers,
   });
@@ -71,6 +106,7 @@ export async function fetchDiscoveryCatalog(): Promise<{
   services: ServiceItem[];
   syncMode: BackendSyncMode;
   serverTime: number | null;
+  clientHost: string | null;
 }> {
   try {
     const about = await requestJson<AboutResponse>('/about.json');
@@ -80,12 +116,14 @@ export async function fetchDiscoveryCatalog(): Promise<{
       services,
       syncMode: about.server.services.length > 0 ? 'live' : 'contract-mock',
       serverTime: about.server.current_time,
+      clientHost: about.client.host,
     };
   } catch {
     return {
       services: FALLBACK_SERVICE_CATALOG,
       syncMode: 'offline',
       serverTime: null,
+      clientHost: null,
     };
   }
 }
@@ -196,7 +234,7 @@ export async function toggleServiceConnection(
   return {
     ...current,
     connected: true,
-    account_hint: 'alex@area.epitech.eu',
+    account_hint: 'alex@solar.epitech.eu',
   };
 }
 
@@ -210,21 +248,21 @@ export async function loginUser(
     });
     setStoredToken(tokens.access_token);
     const profile = await requestJson<UserProfileResponse>('/api/v1/auth/me');
+    setStoredUser(profile);
     return { user: profile, simulated: false };
   } catch (err) {
     if (!(err instanceof EndpointPendingError) && err instanceof TypeError === false) {
       throw err;
     }
-    setStoredToken('demo-jwt-orbites');
+    setStoredToken('demo-jwt-area');
     const localName = payload.email.split('@')[0] || 'Alex';
-    return {
-      user: {
-        ...DEFAULT_USER,
-        name: localName.charAt(0).toUpperCase() + localName.slice(1),
-        email: payload.email,
-      },
-      simulated: true,
+    const fallbackUser: UserProfileResponse = {
+      ...DEFAULT_USER,
+      name: localName.charAt(0).toUpperCase() + localName.slice(1),
+      email: payload.email,
     };
+    setStoredUser(fallbackUser);
+    return { user: fallbackUser, simulated: true };
   }
 }
 
@@ -241,15 +279,27 @@ export async function registerUser(
     if (!(err instanceof EndpointPendingError) && err instanceof TypeError === false) {
       throw err;
     }
-    setStoredToken('demo-jwt-orbites');
-    return {
-      user: {
-        ...DEFAULT_USER,
-        name: payload.name,
-        email: payload.email,
-        locale: payload.locale ?? 'fr',
-      },
-      simulated: true,
+    setStoredToken('demo-jwt-area');
+    const createdUser: UserProfileResponse = {
+      ...DEFAULT_USER,
+      id: crypto.randomUUID(),
+      name: payload.name,
+      email: payload.email,
+      locale: payload.locale ?? 'fr',
+      created_at: new Date().toISOString(),
     };
+    setStoredUser(createdUser);
+    return { user: createdUser, simulated: true };
+  }
+}
+
+export async function deleteAccountRequest(): Promise<void> {
+  try {
+    await requestJson('/api/v1/auth/me', { method: 'DELETE' });
+  } catch {
+    // Nettoyage local assuré même si DELETE /me renvoie 501 ou hors-ligne
+  } finally {
+    setStoredToken(null);
+    setStoredUser(null);
   }
 }
