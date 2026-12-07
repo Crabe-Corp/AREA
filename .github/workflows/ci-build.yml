@@ -1,0 +1,107 @@
+name: ProximaCentori
+run-name: ${{ github.actor }} using ProximaCentori
+
+on:
+  pull_request:
+    branches:
+      - dev
+      - main
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check-docker-build:
+    runs-on: ubuntu-latest
+    env:
+      PROXY_PORT: "8081"
+      API_PORT: "8080"
+      POSTGRES_USER: ci_user
+      POSTGRES_PASSWORD: ci_ephemeral_password
+      POSTGRES_DB: ci_area_db
+      JWT_SECRET: ci_ephemeral_jwt_secret
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v5
+
+      - name: Validate docker-compose.yml syntax
+        run: docker compose config --quiet
+
+      - name: Build API image
+        run: docker compose build api
+
+      - name: Build Web image (if ./web/package.json exists)
+        run: |
+          if [ -f "web/package.json" ]; then
+            docker compose build client_web
+          else
+            echo "./web/package.json non encore présent — build client_web ignoré pour le moment."
+          fi
+
+      - name: Start stack & smoke test API
+        run: |
+          docker compose up -d --wait postgres redis api
+          curl -sf http://localhost:8080/about.json | head -c 300
+          echo ""
+          echo "Stack démarrée et /about.json répond 200 OK."
+
+      - name: Show logs on failure
+        if: failure()
+        run: docker compose logs --tail=100
+
+      - name: Cleanup Docker stack
+        if: always()
+        run: docker compose down -v
+
+  check-apk-compilation:
+    runs-on: ubuntu-latest
+    env:
+      PROXY_PORT: "8081"
+      API_PORT: "8080"
+      POSTGRES_USER: ci_user
+      POSTGRES_PASSWORD: ci_ephemeral_password
+      POSTGRES_DB: ci_area_db
+      JWT_SECRET: ci_ephemeral_jwt_secret
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v5
+
+      - name: Check if ./mobile/pubspec.yaml exists
+        id: check_mobile
+        run: |
+          if [ -f "mobile/pubspec.yaml" ]; then
+            echo "exists=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "exists=false" >> "$GITHUB_OUTPUT"
+            echo "./mobile/pubspec.yaml non encore présent — build APK ignoré pour le moment."
+          fi
+
+      - name: Build & run Flutter APK builder container
+        if: steps.check_mobile.outputs.exists == 'true'
+        run: |
+          docker compose --profile mobile build client_mobile
+          docker compose --profile mobile up --exit-code-from client_mobile client_mobile
+
+      - name: Extract & verify client.apk from shared volume
+        if: steps.check_mobile.outputs.exists == 'true'
+        run: |
+          mkdir -p ./ci-artifacts
+          docker run --rm \
+            -v mercury_apk_data:/apk:ro \
+            -v "$(pwd)/ci-artifacts:/out" \
+            alpine:3.21.3 sh -c "ls -lh /apk/client.apk && cp /apk/client.apk /out/client.apk"
+          test -s ./ci-artifacts/client.apk
+          echo "client.apk généré et vérifié."
+
+      - name: Upload client.apk artifact
+        if: steps.check_mobile.outputs.exists == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: area-client-apk
+          path: ./ci-artifacts/client.apk
+          retention-days: 7
+
+      - name: Cleanup mobile containers & volumes
+        if: always() && steps.check_mobile.outputs.exists == 'true'
+        run: docker compose --profile mobile down -v
