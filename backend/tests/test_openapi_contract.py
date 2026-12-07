@@ -26,8 +26,12 @@ def test_openapi_v3_contract_served() -> None:
         "/api/v1/services/{service}/callback",
         "/api/v1/services/{service}",
         "/api/v1/workflows",
+        "/api/v1/workflows/preflight",
         "/api/v1/workflows/{workflow_id}",
         "/api/v1/workflows/{workflow_id}/toggle",
+        "/api/v1/workflows/{workflow_id}/preflight",
+        "/api/v1/workflows/{workflow_id}/dry-run",
+        "/api/v1/workflows/{workflow_id}/execute",
         "/api/v1/workflows/{workflow_id}/logs",
     ]
     for path in expected_paths:

@@ -1,0 +1,255 @@
+{
+  "schema_version": 1,
+  "diagram_type": "architecture",
+  "meta": {
+    "title": "Moteur de Workflow AREA (MVP-04)",
+    "animation": "trace",
+    "quality_profile": "showcase",
+    "views": [
+      {
+        "id": "preflight-securite",
+        "label": "Preflight 6 couches",
+        "focus": ["clients", "routes", "auth_creds", "preflight", "connector_pool", "svc_discord", "svc_github"],
+        "note": "Valide structure, SSTI, santé des connecteurs et tokens utilisateur avant toute activation."
+      },
+      {
+        "id": "execution-moteur",
+        "label": "Exécution E2E",
+        "focus": ["routes", "runner", "connector_pool", "svc_discord", "svc_github", "log_sink", "postgres"],
+        "note": "Chaînage multi-nœuds {{ node.key }}, IF/ELSE, timeouts, retry borné / 429 différé et log atomique."
+      },
+      {
+        "id": "logs-resilience",
+        "label": "Logs & Isolation",
+        "focus": ["routes", "auth_creds", "runner", "log_sink", "postgres"],
+        "note": "Anti-IDOR par user_id, sanitization 32 Ko, 1 seul INSERT atomique et pagination par curseur."
+      }
+    ]
+  },
+  "components": [
+    {
+      "id": "clients",
+      "type": "frontend",
+      "label": "Web & Mobile",
+      "sublabel": "Builder • Preflight • Logs",
+      "brand": "react",
+      "pos": [40, 225],
+      "size": [155, 68]
+    },
+    {
+      "id": "routes",
+      "type": "backend",
+      "label": "Routes & Service",
+      "sublabel": "FastAPI /api/v1/workflows",
+      "tag": "CRUD • Anti-IDOR",
+      "brand": "fastapi",
+      "pos": [275, 221],
+      "size": [170, 76]
+    },
+    {
+      "id": "auth_creds",
+      "type": "security",
+      "label": "Auth & Tokens",
+      "sublabel": "User ID • SecretStr",
+      "tag": "Prêt MVP-07/09",
+      "pos": [275, 460],
+      "size": [170, 68]
+    },
+    {
+      "id": "preflight",
+      "type": "security",
+      "label": "Preflight (6 couches)",
+      "sublabel": "DAG • SSTI • Health • Scopes",
+      "tag": "422 typé par nœud",
+      "pos": [540, 95],
+      "size": [185, 76]
+    },
+    {
+      "id": "runner",
+      "type": "backend",
+      "label": "WorkflowRunner",
+      "sublabel": "IF/ELSE • {{ node.key }}",
+      "tag": "Timeouts • Dry-Run • 429",
+      "pos": [540, 285],
+      "size": [185, 76]
+    },
+    {
+      "id": "log_sink",
+      "type": "messagebus",
+      "label": "ExecutionLogSink",
+      "sublabel": "Sanitize 32 Ko • 1 INSERT",
+      "tag": "Prêt SYS-OBS",
+      "pos": [540, 460],
+      "size": [185, 68]
+    },
+    {
+      "id": "connector_pool",
+      "type": "cloud",
+      "label": "ConnectorClient",
+      "sublabel": "Pool HTTP keep-alive",
+      "tag": "X-Internal-Token",
+      "pos": [835, 190],
+      "size": [165, 74]
+    },
+    {
+      "id": "postgres",
+      "type": "database",
+      "label": "PostgreSQL 16",
+      "sublabel": "areas • hooks • logs",
+      "brand": "postgresql",
+      "pos": [835, 460],
+      "size": [165, 68]
+    },
+    {
+      "id": "svc_discord",
+      "type": "backend",
+      "label": "SVC Discord",
+      "sublabel": "FastAPI :8000 (1A / 1R)",
+      "brand": "discord",
+      "pos": [1085, 105],
+      "size": [155, 68]
+    },
+    {
+      "id": "svc_github",
+      "type": "backend",
+      "label": "SVC GitHub",
+      "sublabel": "FastAPI :8000 (2A / 2R)",
+      "brand": "github",
+      "pos": [1085, 275],
+      "size": [155, 68]
+    }
+  ],
+  "boundaries": [
+    {
+      "kind": "region",
+      "label": "Domaine Engine (async • stateless • 0 eval)",
+      "wraps": ["preflight", "runner"]
+    },
+    {
+      "kind": "security-group",
+      "label": "Logs & Persistance (TauCeti_network)",
+      "wraps": ["log_sink", "postgres"]
+    },
+    {
+      "kind": "security-group",
+      "label": "Epsilon_network",
+      "wraps": ["svc_discord", "svc_github"]
+    }
+  ],
+  "connections": [
+    {
+      "id": "clients-to-routes",
+      "from": "clients",
+      "to": "routes",
+      "label": "REST / JSON",
+      "variant": "emphasis",
+      "fromSide": "right",
+      "toSide": "left"
+    },
+    {
+      "id": "auth-to-routes",
+      "from": "auth_creds",
+      "to": "routes",
+      "label": "user_id & creds",
+      "variant": "security",
+      "fromSide": "top",
+      "toSide": "bottom"
+    },
+    {
+      "id": "routes-to-preflight",
+      "from": "routes",
+      "to": "preflight",
+      "label": "validate / toggle",
+      "variant": "security",
+      "fromSide": "right",
+      "toSide": "left"
+    },
+    {
+      "id": "routes-to-runner",
+      "from": "routes",
+      "to": "runner",
+      "label": "execute / dry-run",
+      "variant": "emphasis",
+      "fromSide": "right",
+      "toSide": "left"
+    },
+    {
+      "id": "preflight-to-pool",
+      "from": "preflight",
+      "to": "connector_pool",
+      "label": "/health • /verify",
+      "variant": "security",
+      "fromSide": "right",
+      "toSide": "left"
+    },
+    {
+      "id": "runner-to-pool",
+      "from": "runner",
+      "to": "connector_pool",
+      "label": "/execute (retry)",
+      "variant": "emphasis",
+      "fromSide": "right",
+      "toSide": "left"
+    },
+    {
+      "id": "runner-to-logsink",
+      "from": "runner",
+      "to": "log_sink",
+      "label": "RunResult",
+      "variant": "dashed",
+      "fromSide": "bottom",
+      "toSide": "top",
+      "labelDy": 56
+    },
+    {
+      "id": "logsink-to-pg",
+      "from": "log_sink",
+      "to": "postgres",
+      "label": "1 INSERT",
+      "fromSide": "right",
+      "toSide": "left"
+    },
+    {
+      "id": "pool-to-discord",
+      "from": "connector_pool",
+      "to": "svc_discord",
+      "label": "HTTP + token",
+      "fromSide": "right",
+      "toSide": "left"
+    },
+    {
+      "id": "pool-to-github",
+      "from": "connector_pool",
+      "to": "svc_github",
+      "label": "HTTP + token",
+      "fromSide": "right",
+      "toSide": "left"
+    }
+  ],
+  "cards": [
+    {
+      "dot": "rose",
+      "title": "Preflight 6 couches",
+      "items": [
+        "Vérifie DAG, formats, SSTI, /health et tokens utilisateur live",
+        "Erreurs 422 typées (code, node_id, field, action_hint) ; schedule sans token"
+      ]
+    },
+    {
+      "dot": "emerald",
+      "title": "WorkflowRunner résilient",
+      "items": [
+        "Multi-nœuds {{ node.key }}, IF/ELSE, types natifs et Dry-Run sans effet de bord",
+        "Double timeout, retry borné, 429 long différé (resume_from_step) sans sleep"
+      ]
+    },
+    {
+      "dot": "violet",
+      "title": "Logs & Persistance",
+      "items": [
+        "Anti-IDOR (area_id + user_id), upsert services et sync hooks automatique",
+        "1 seul INSERT atomique sanitisé (0 secret) + pagination curseur (/logs)"
+      ]
+    }
+  ]
+}
