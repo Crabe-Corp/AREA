@@ -1,0 +1,22 @@
+# ==============================================================================
+# CODEOWNERS — Attribution automatique des reviewers par domaine (AREA Tek3)
+# ==============================================================================
+
+# Infra, CI/CD, Docker & Reverse Proxy
+/.github/               @jobirck
+/docker-compose.yml     @jobirck
+/reverse-proxy/         @jobirck
+/.env.example           @jobirck
+**/Dockerfile           @jobirck
+
+# Back-end (API FastAPI, BDD, Auth, Moteur, Connecteurs)
+/backend/               @LucasLhomme @jobirck
+
+# Front-end Web (React + Vite)
+/web/                   @jawedlahrouri
+
+# Client Mobile Android (Flutter)
+/mobile/                @graigware
+
+# Documentation projet
+/doc/                   @LucasLhomme @jobirck @jawedlahrouri @graigware
