@@ -35,6 +35,29 @@ jobs:
         working-directory: ./backend
         run: pytest -v
 
+  test-service-discord:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v5
+
+      - name: Setup Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: "pip"
+          cache-dependency-path: services/discord/requirements.txt
+
+      - name: Install dependencies & test tools
+        working-directory: ./services/discord
+        run: |
+          pip install -r requirements.txt
+          pip install pytest pytest-asyncio
+
+      - name: Run Pytest suite (Discord microservice)
+        working-directory: ./services/discord
+        run: pytest -v
+
   test-web:
     runs-on: ubuntu-latest
     steps:
