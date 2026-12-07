@@ -29,8 +29,8 @@ jobs:
       - name: Validate docker-compose.yml syntax
         run: docker compose config --quiet
 
-      - name: Build API and Discord connector images
-        run: docker compose build api svc_discord
+      - name: Build API, Discord and GitHub connector images
+        run: docker compose build api svc_discord svc_github
 
       - name: Build Web image (if ./web/package.json exists)
         run: |
@@ -42,12 +42,13 @@ jobs:
 
       - name: Start stack & smoke test API
         run: |
-          docker compose up -d --wait postgres redis svc_discord api
+          docker compose up -d --wait postgres redis svc_discord svc_github api
           ABOUT_JSON=$(curl -sf http://localhost:8080/about.json)
-          echo "$ABOUT_JSON" | head -c 400
+          echo "$ABOUT_JSON" | head -c 600
           echo ""
           echo "$ABOUT_JSON" | grep -q '"discord"'
-          echo "Stack démarrée et /about.json expose bien le service discord."
+          echo "$ABOUT_JSON" | grep -q '"github"'
+          echo "Stack démarrée et /about.json expose bien discord et github."
 
       - name: Show logs on failure
         if: failure()
