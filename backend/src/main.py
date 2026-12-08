@@ -59,9 +59,7 @@ def create_app(*, enable_scheduler: bool | None = None) -> FastAPI:
 
     application = FastAPI(
         title="AREA Application Server API",
-        description=(
-            "OpenAPI v3 contract for the AREA automation platform (Epitech Tek3 — MVP)."
-        ),
+        description=("OpenAPI v3 contract for the AREA automation platform (Epitech Tek3 — MVP)."),
         version="0.2.0",
         openapi_tags=OPENAPI_TAGS,
         lifespan=lifespan,

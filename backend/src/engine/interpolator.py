@@ -1,12 +1,8 @@
 import re
 from typing import Any
 
-PLACEHOLDER_RE = re.compile(
-    r"\{\{\s*([a-zA-Z][a-zA-Z0-9_]*(?:\.[a-zA-Z][a-zA-Z0-9_]*)*)\s*\}\}"
-)
-PURE_PLACEHOLDER_RE = re.compile(
-    r"^\{\{\s*([a-zA-Z][a-zA-Z0-9_]*(?:\.[a-zA-Z][a-zA-Z0-9_]*)*)\s*\}\}\Z"
-)
+PLACEHOLDER_RE = re.compile(r"\{\{\s*([a-zA-Z][a-zA-Z0-9_]*(?:\.[a-zA-Z][a-zA-Z0-9_]*)*)\s*\}\}")
+PURE_PLACEHOLDER_RE = re.compile(r"^\{\{\s*([a-zA-Z][a-zA-Z0-9_]*(?:\.[a-zA-Z][a-zA-Z0-9_]*)*)\s*\}\}\Z")
 
 
 def resolve_path(path: str, context: dict[str, Any]) -> Any:

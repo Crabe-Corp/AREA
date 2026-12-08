@@ -152,9 +152,7 @@ class SendMessageReactionConfig(BaseModel):
             or (self.embed_description and self.embed_description.strip())
         )
         if not has_content and not has_embed:
-            raise ValueError(
-                "At least one of 'content', 'embed_title', or 'embed_description' must be non-empty."
-            )
+            raise ValueError("At least one of 'content', 'embed_title', or 'embed_description' must be non-empty.")
         return self
 
 

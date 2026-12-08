@@ -90,7 +90,12 @@ def _build_hooks_test_client(
         trigger=TriggerSpec(
             service=service_name,
             action=action_name,
-            config=trigger_config or ({"owner": "Crabe-Corp", "repo": "AREA"} if service_name == "github" else {"channel_id": "123456789012345678"}),
+            config=trigger_config
+            or (
+                {"owner": "Crabe-Corp", "repo": "AREA"}
+                if service_name == "github"
+                else {"channel_id": "123456789012345678"}
+            ),
         ),
         reactions=[
             ReactionSpec(
@@ -263,11 +268,13 @@ def test_resolve_hook_params_defaults_and_overrides() -> None:
     ) == ("webhook", 120)
 
     # Schedule interval derives poll_interval_sec from config
-    assert _resolve_hook_params(
-        TriggerSpec(service="schedule", action="interval", config={"interval_sec": 45})
-    ) == ("poll", 45)
+    assert _resolve_hook_params(TriggerSpec(service="schedule", action="interval", config={"interval_sec": 45})) == (
+        "poll",
+        45,
+    )
 
     # Schedule cron polls every 30s to never miss a minute boundary
-    assert _resolve_hook_params(
-        TriggerSpec(service="schedule", action="cron", config={"cron": "0 8 * * *"})
-    ) == ("poll", 30)
+    assert _resolve_hook_params(TriggerSpec(service="schedule", action="cron", config={"cron": "0 8 * * *"})) == (
+        "poll",
+        30,
+    )

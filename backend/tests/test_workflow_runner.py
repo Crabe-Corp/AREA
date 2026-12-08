@@ -487,9 +487,7 @@ def test_runner_on_error_stop_vs_continue() -> None:
     # on_error == "stop"
     gw_stop = FakeConnectorGateway(fail_first)
     res_stop = asyncio.run(
-        WorkflowRunner(gw_stop, _default_creds()).execute(
-            area_id=uuid4(), user_id=uuid4(), workflow=make_wf("stop")
-        )
+        WorkflowRunner(gw_stop, _default_creds()).execute(area_id=uuid4(), user_id=uuid4(), workflow=make_wf("stop"))
     )
     assert res_stop.status == "failed"
     assert res_stop.error_code == "UPSTREAM_NOT_FOUND"

@@ -42,22 +42,14 @@ class Area(Base):
     )
     name: Mapped[str] = mapped_column(Text, nullable=False)
     description: Mapped[str | None] = mapped_column(Text, nullable=True)
-    enabled: Mapped[bool] = mapped_column(
-        Boolean, nullable=False, server_default=text("true")
-    )
+    enabled: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default=text("true"))
     trigger: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False)
     condition: Mapped[dict[str, Any] | None] = mapped_column(JSONB, nullable=True)
     reactions: Mapped[list[dict[str, Any]]] = mapped_column(JSONB, nullable=False)
-    created_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), nullable=False, server_default=text("now()")
-    )
-    updated_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), nullable=False, server_default=text("now()")
-    )
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=text("now()"))
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=text("now()"))
 
-    hooks: Mapped[list["Hook"]] = relationship(
-        back_populates="area", cascade="all, delete-orphan"
-    )
+    hooks: Mapped[list["Hook"]] = relationship(back_populates="area", cascade="all, delete-orphan")
 
 
 class Hook(Base):
@@ -87,35 +79,21 @@ class Hook(Base):
         nullable=False,
     )
     trigger_type: Mapped[str] = mapped_column(Text, nullable=False)
-    poll_interval_sec: Mapped[int] = mapped_column(
-        Integer, nullable=False, server_default=text("60")
-    )
+    poll_interval_sec: Mapped[int] = mapped_column(Integer, nullable=False, server_default=text("60"))
     last_cursor: Mapped[str | None] = mapped_column(Text, nullable=True)
     last_event_hash: Mapped[str | None] = mapped_column(Text, nullable=True)
     webhook_secret_hash: Mapped[str | None] = mapped_column(Text, nullable=True)
     webhook_secret_encrypted: Mapped[str | None] = mapped_column(Text, nullable=True)
     webhook_secret_nonce: Mapped[str | None] = mapped_column(Text, nullable=True)
-    enabled: Mapped[bool] = mapped_column(
-        Boolean, nullable=False, server_default=text("true")
-    )
-    last_polled_at: Mapped[datetime | None] = mapped_column(
-        DateTime(timezone=True), nullable=True
-    )
-    next_poll_at: Mapped[datetime | None] = mapped_column(
-        DateTime(timezone=True), nullable=True
-    )
-    consecutive_errors: Mapped[int] = mapped_column(
-        Integer, nullable=False, server_default=text("0")
-    )
+    enabled: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default=text("true"))
+    last_polled_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    next_poll_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    consecutive_errors: Mapped[int] = mapped_column(Integer, nullable=False, server_default=text("0"))
     last_error_code: Mapped[str | None] = mapped_column(Text, nullable=True)
-    created_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), nullable=False, server_default=text("now()")
-    )
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=text("now()"))
 
     area: Mapped["Area"] = relationship(back_populates="hooks")
-    events: Mapped[list["HookEvent"]] = relationship(
-        back_populates="hook", cascade="all, delete-orphan"
-    )
+    events: Mapped[list["HookEvent"]] = relationship(back_populates="hook", cascade="all, delete-orphan")
 
 
 class HookEvent(Base):
@@ -145,8 +123,6 @@ class HookEvent(Base):
         ForeignKey("execution_logs.id", ondelete="SET NULL"),
         nullable=True,
     )
-    received_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), nullable=False, server_default=text("now()")
-    )
+    received_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=text("now()"))
 
     hook: Mapped["Hook"] = relationship(back_populates="events")

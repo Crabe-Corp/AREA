@@ -15,10 +15,7 @@ FALLBACK_SERVICE_MANIFESTS: dict[str, ServiceItem] = {
         actions=[
             ActionItem(
                 name="new_message",
-                description=(
-                    "Triggered when a new message is posted in a Discord channel "
-                    "(optional prefix/keyword)"
-                ),
+                description=("Triggered when a new message is posted in a Discord channel (optional prefix/keyword)"),
             )
         ],
         reactions=[
@@ -172,9 +169,7 @@ class ConnectorClient:
         except ValueError:
             pass
         retry_after = (
-            _parse_retry_after(response.headers.get("Retry-After"))
-            if response.status_code in (429, 503)
-            else None
+            _parse_retry_after(response.headers.get("Retry-After")) if response.status_code in (429, 503) else None
         )
         raise ConnectorClientError(response.status_code, detail, retry_after=retry_after)
 
