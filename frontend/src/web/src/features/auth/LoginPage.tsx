@@ -1,8 +1,7 @@
 import { useRef, useState, type FormEvent } from 'react';
 import { AppFooter } from '../../components/ui/AppFooter';
 import { OrbitBrandMark, ThemeIcon } from '../../components/ui/Icons';
-import { DEFAULT_USER } from '../../data/seedData';
-import { loginUser, setStoredToken, setStoredUser } from '../../lib/api/client';
+import { loginOidcUser, loginUser } from '../../lib/api/client';
 import type { AppRoute, ThemeMode, UserProfileResponse } from '../../types/api';
 
 interface LoginPageProps {
@@ -20,7 +19,7 @@ export function LoginPage({
   onAuthenticated,
   onNavigate,
 }: LoginPageProps) {
-  const [email, setEmail] = useState(currentUser?.email ?? 'alex@solar.epitech.eu');
+  const [email, setEmail] = useState(currentUser?.email ?? 'test@test.fr');
   const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -49,22 +48,29 @@ export function LoginPage({
     }
   }
 
-  function handleOidc(provider: 'github' | 'google') {
-    const ssoUser: UserProfileResponse = {
-      ...DEFAULT_USER,
-      name: provider === 'github' ? 'Alex (GitHub)' : 'Alex (Google)',
-    };
-    setStoredToken(`oidc-${provider}-token`);
-    setStoredUser(ssoUser);
-    onAuthenticated(ssoUser, `Connecté via ${provider}`);
-    onNavigate('accueil');
+  async function handleOidc(provider: 'github' | 'google') {
+    setBusy(true);
+    try {
+      const ssoUser = await loginOidcUser(provider);
+      onAuthenticated(ssoUser, `Connecté via ${provider}`);
+      onNavigate('accueil');
+    } finally {
+      setBusy(false);
+    }
   }
 
-  function handleQuickDemo() {
-    setStoredToken('demo-jwt-area');
-    setStoredUser(DEFAULT_USER);
-    onAuthenticated(DEFAULT_USER, 'Session démo Alex active');
-    onNavigate('accueil');
+  async function handleQuickDemo() {
+    setBusy(true);
+    try {
+      const result = await loginUser({
+        email: 'test@test.fr',
+        password: 'test123',
+      });
+      onAuthenticated(result.user, 'Session démo Alex connectée au backend');
+      onNavigate('accueil');
+    } finally {
+      setBusy(false);
+    }
   }
 
   return (

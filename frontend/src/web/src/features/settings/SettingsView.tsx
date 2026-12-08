@@ -5,6 +5,7 @@ import {
   deleteAccountRequest,
   fetchDiscoveryCatalog,
   getApiBaseUrl,
+  resetBackendSeedRequest,
   setApiBaseUrl,
   setStoredUser,
 } from '../../lib/api/client';
@@ -111,6 +112,17 @@ export function SettingsView({
         ? 'Serveur injoignable : bascule automatique en mode démonstration local.'
         : `Serveur joint (/about.json) · ${probe.services.length} services disponibles.`,
     );
+  }
+
+  async function handleResetBackendSeed() {
+    setErrorMsg(null);
+    const res = await resetBackendSeedRequest();
+    if (!res) {
+      setErrorMsg('Impossible de joindre le backend pour réinitialiser les données de test.');
+      return;
+    }
+    await onRefreshServer();
+    setFeedback('Données de test du backend réinitialisées depuis le seeder BDD.');
   }
 
   function handleExportPortableTemplates() {
@@ -426,7 +438,7 @@ export function SettingsView({
                 API Backend & Modèles JSON
               </h2>
             </div>
-            <StatusBadge status={syncMode === 'live' ? 'success' : 'running'} />
+            <StatusBadge status={syncMode !== 'offline' ? 'success' : 'running'} />
           </div>
 
           <form onSubmit={handleSaveApiUrl}>
@@ -444,9 +456,18 @@ export function SettingsView({
               {serverProbeMsg && <p className="form-hint">{serverProbeMsg}</p>}
             </div>
 
-            <button type="submit" className="secondary-btn">
-              Tester la connexion /about.json
-            </button>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
+              <button type="submit" className="secondary-btn">
+                Tester la connexion /about.json
+              </button>
+              <button
+                type="button"
+                className="ghost-btn"
+                onClick={handleResetBackendSeed}
+              >
+                Réinitialiser le seed BDD
+              </button>
+            </div>
           </form>
 
           <div className="divider-label">Portabilité des workflows sans secrets</div>

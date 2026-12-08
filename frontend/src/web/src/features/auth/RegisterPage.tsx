@@ -1,8 +1,7 @@
 import { useRef, useState, type FormEvent } from 'react';
 import { AppFooter } from '../../components/ui/AppFooter';
 import { OrbitBrandMark, ThemeIcon } from '../../components/ui/Icons';
-import { DEFAULT_USER } from '../../data/seedData';
-import { registerUser, setStoredToken, setStoredUser } from '../../lib/api/client';
+import { loginOidcUser, registerUser } from '../../lib/api/client';
 import type { AppRoute, ThemeMode, UserProfileResponse } from '../../types/api';
 
 interface RegisterPageProps {
@@ -66,16 +65,15 @@ export function RegisterPage({
     }
   }
 
-  function handleOidc(provider: 'github' | 'google') {
-    const ssoUser: UserProfileResponse = {
-      ...DEFAULT_USER,
-      id: crypto.randomUUID(),
-      name: provider === 'github' ? 'Membre GitHub' : 'Membre Google',
-    };
-    setStoredToken(`oidc-${provider}-token`);
-    setStoredUser(ssoUser);
-    onAuthenticated(ssoUser, `Inscrit via ${provider}`);
-    onNavigate('accueil');
+  async function handleOidc(provider: 'github' | 'google') {
+    setBusy(true);
+    try {
+      const ssoUser = await loginOidcUser(provider);
+      onAuthenticated(ssoUser, `Inscrit via ${provider}`);
+      onNavigate('accueil');
+    } finally {
+      setBusy(false);
+    }
   }
 
   return (

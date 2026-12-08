@@ -35,7 +35,7 @@ export function HelpView({
               État du serveur d&apos;application Solar
             </h2>
           </div>
-          <StatusBadge status={syncMode === 'live' ? 'success' : 'running'} />
+          <StatusBadge status={syncMode !== 'offline' ? 'success' : 'running'} />
         </div>
 
         <div className="token-row" style={{ marginBottom: 16 }}>
