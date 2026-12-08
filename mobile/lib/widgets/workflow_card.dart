@@ -55,9 +55,9 @@ class WorkflowCard extends StatelessWidget {
         child: Container(
           padding: const EdgeInsets.fromLTRB(16, 10, 8, 12),
           decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(SolarTheme.cardRadius),
+            borderRadius: BorderRadius.circular(14),
             border: Border.all(
-              color: cs.outline.withValues(alpha: isDark ? 0.6 : 0.55),
+              color: cs.outline.withValues(alpha: isDark ? 0.36 : 0.24),
             ),
           ),
           child: Column(
@@ -145,7 +145,7 @@ class WorkflowCard extends StatelessWidget {
                         fontSize: 11,
                         fontWeight: FontWeight.w600,
                         color: workflow.enabled
-                            ? cs.primary
+                            ? solar.accent
                             : solar.secondaryText,
                       ),
                     ),

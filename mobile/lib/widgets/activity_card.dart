@@ -53,9 +53,9 @@ class ActivityCard extends StatelessWidget {
           child: Container(
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
             decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(SolarTheme.cardRadius),
+              borderRadius: BorderRadius.circular(14),
               border: Border.all(
-                color: cs.outline.withValues(alpha: isDark ? 0.5 : 0.45),
+                color: cs.outline.withValues(alpha: isDark ? 0.35 : 0.22),
               ),
             ),
             child: Row(

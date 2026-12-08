@@ -19,6 +19,7 @@ class SolarFloatingNavBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final cs = context.cs;
+    final solar = context.solar;
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
     final tabs = [
@@ -73,14 +74,15 @@ class SolarFloatingNavBar extends StatelessWidget {
                           height: 28,
                           decoration: BoxDecoration(
                             color: selected
-                                ? cs.primaryContainer
+                                ? solar.accentContainer
                                 : Colors.transparent,
                             borderRadius: BorderRadius.circular(10),
                           ),
                           child: Icon(
                             selected ? iconOn : iconOff,
                             size: 20,
-                            color: selected ? cs.primary : cs.onSurfaceVariant,
+                            color:
+                                selected ? solar.accent : cs.onSurfaceVariant,
                           ),
                         ),
                         const SizedBox(height: 3),
@@ -93,7 +95,8 @@ class SolarFloatingNavBar extends StatelessWidget {
                             height: 1.2,
                             fontWeight:
                                 selected ? FontWeight.w700 : FontWeight.w500,
-                            color: selected ? cs.primary : cs.onSurfaceVariant,
+                            color:
+                                selected ? solar.accent : cs.onSurfaceVariant,
                           ),
                         ),
                       ],
