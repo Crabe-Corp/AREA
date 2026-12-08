@@ -135,12 +135,12 @@ class _LoginScreenState extends State<LoginScreen> {
                   padding:
                       const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
                   decoration: BoxDecoration(
-                    color: cs.primaryContainer,
-                    borderRadius: BorderRadius.circular(10),
+                    color: solar.accentContainer,
+                    borderRadius: BorderRadius.circular(12),
                   ),
                   child: Row(
                     children: [
-                      Icon(Icons.dns_outlined, size: 16, color: cs.primary),
+                      Icon(Icons.dns_outlined, size: 16, color: solar.accent),
                       const SizedBox(width: 8),
                       Expanded(
                         child: Text(
@@ -159,7 +159,7 @@ class _LoginScreenState extends State<LoginScreen> {
                         style: TextStyle(
                           fontSize: 12,
                           fontWeight: FontWeight.w700,
-                          color: cs.primary,
+                          color: solar.accent,
                         ),
                       ),
                     ],
@@ -317,41 +317,40 @@ class _LoginScreenState extends State<LoginScreen> {
               ),
               const SizedBox(height: 14),
               OutlinedButton.icon(
+                style: OutlinedButton.styleFrom(
+                  side: BorderSide(color: cs.outline.withValues(alpha: 0.25)),
+                ),
                 onPressed: () => _handleOidc('github'),
-                icon: const Icon(Icons.code_rounded, size: 18),
+                icon: Icon(Icons.code_rounded, size: 18, color: solar.accent),
                 label: Text(s.continueGithub),
               ),
               const SizedBox(height: 10),
               OutlinedButton.icon(
+                style: OutlinedButton.styleFrom(
+                  side: BorderSide(color: cs.outline.withValues(alpha: 0.25)),
+                ),
                 onPressed: () => _handleOidc('google'),
-                icon: const Icon(Icons.public_rounded, size: 18),
+                icon: Icon(Icons.public_rounded, size: 18, color: solar.accent),
                 label: Text(s.continueGoogle),
               ),
-              const SizedBox(height: 14),
-              Container(
-                padding: const EdgeInsets.all(10),
-                decoration: BoxDecoration(
-                  color: cs.surface,
-                  borderRadius: BorderRadius.circular(10),
-                  border: Border.all(color: cs.outline.withValues(alpha: 0.35)),
-                ),
-                child: Row(
-                  children: [
-                    Icon(Icons.verified_user_outlined,
-                        size: 16, color: cs.primary),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: Text(
-                        s.pkceNote,
-                        style: TextStyle(
-                          fontSize: 11,
-                          height: 1.35,
-                          color: solar.secondaryText,
-                        ),
+              const SizedBox(height: 12),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Icon(Icons.verified_user_outlined,
+                      size: 14, color: solar.secondaryText),
+                  const SizedBox(width: 6),
+                  Flexible(
+                    child: Text(
+                      s.pkceNote,
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        fontSize: 11,
+                        color: solar.secondaryText,
                       ),
                     ),
-                  ],
-                ),
+                  ),
+                ],
               ),
               const SizedBox(height: 16),
               Center(

@@ -124,43 +124,22 @@ class _RegisterScreenState extends State<RegisterScreen> {
                   ),
                 ),
               ),
-              const SizedBox(height: 12),
-              Container(
-                width: double.infinity,
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(
-                  color: cs.surface,
-                  borderRadius: BorderRadius.circular(10),
-                  border: Border.all(color: cs.outline.withValues(alpha: 0.35)),
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      hasLength
-                          ? (s.isFr
-                              ? '✓ Minimum 8 caractères · ✓ Mot de passe conforme'
-                              : '✓ Minimum 8 characters · ✓ Password policy met')
-                          : (s.isFr
-                              ? '• Minimum 8 caractères requis'
-                              : '• Minimum 8 characters required'),
-                      style: TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w500,
-                        color: hasLength ? solar.success : solar.progress,
-                      ),
-                    ),
-                    const SizedBox(height: 3),
-                    Text(
-                      s.isFr
-                          ? '✓ Haché côté serveur · jamais journalisé en clair'
-                          : '✓ Hashed server-side · never logged in plaintext',
-                      style: TextStyle(fontSize: 11, color: solar.secondaryText),
-                    ),
-                  ],
+              const SizedBox(height: 10),
+              Text(
+                hasLength
+                    ? (s.isFr
+                        ? '✓ Minimum 8 caractères · haché côté serveur'
+                        : '✓ Minimum 8 characters · hashed server-side')
+                    : (s.isFr
+                        ? '• Minimum 8 caractères requis'
+                        : '• Minimum 8 characters required'),
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w500,
+                  color: hasLength ? solar.success : solar.progress,
                 ),
               ),
-              const SizedBox(height: 16),
+              const SizedBox(height: 18),
               Text(
                 s.langTitle,
                 style: TextStyle(
@@ -176,7 +155,13 @@ class _RegisterScreenState extends State<RegisterScreen> {
                       label: const Center(child: Text('Français (FR)')),
                       selected: state.locale == 'fr',
                       showCheckmark: false,
-                      selectedColor: cs.primaryContainer,
+                      selectedColor: solar.accentContainer,
+                      backgroundColor: cs.surface,
+                      side: BorderSide(
+                        color: state.locale == 'fr'
+                            ? solar.accent
+                            : cs.outline.withValues(alpha: 0.25),
+                      ),
                       onSelected: (_) => state.setLocale('fr'),
                     ),
                   ),
@@ -186,7 +171,13 @@ class _RegisterScreenState extends State<RegisterScreen> {
                       label: const Center(child: Text('English (EN)')),
                       selected: state.locale == 'en',
                       showCheckmark: false,
-                      selectedColor: cs.primaryContainer,
+                      selectedColor: solar.accentContainer,
+                      backgroundColor: cs.surface,
+                      side: BorderSide(
+                        color: state.locale == 'en'
+                            ? solar.accent
+                            : cs.outline.withValues(alpha: 0.25),
+                      ),
                       onSelected: (_) => state.setLocale('en'),
                     ),
                   ),
