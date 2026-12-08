@@ -145,6 +145,7 @@ export default function App() {
   const [syncMode, setSyncMode] = useState<BackendSyncMode>('offline');
   const [serverTime, setServerTime] = useState<number | null>(null);
   const [clientHost, setClientHost] = useState<string | null>(null);
+  const [healthChecks, setHealthChecks] = useState<Record<string, string> | null>(null);
   const [workflows, setWorkflows] = useState<WorkflowResponse[]>(INITIAL_WORKFLOWS);
   const [services, setServices] = useState<ServiceConnectionStatus[]>(INITIAL_SERVICES);
   const [logs, setLogs] = useState<ExecutionLogResponse[]>(INITIAL_LOGS);
@@ -176,6 +177,7 @@ export default function App() {
     setSyncMode(disc.syncMode);
     setServerTime(disc.serverTime);
     setClientHost(disc.clientHost);
+    setHealthChecks(disc.healthChecks);
     setWorkflows(wfData.items);
     setServices(srvData);
     setLogs(liveLogs);
@@ -707,6 +709,7 @@ export default function App() {
                   syncMode={syncMode}
                   serverTime={serverTime}
                   clientHost={clientHost}
+                  healthChecks={healthChecks}
                   onRefresh={refreshServerData}
                   onOpenBuilder={() => navigate('builder')}
                   onNavigate={navigate}

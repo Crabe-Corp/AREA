@@ -7,6 +7,7 @@ interface HelpViewProps {
   syncMode: BackendSyncMode;
   serverTime: number | null;
   clientHost: string | null;
+  healthChecks?: Record<string, string> | null;
   onRefresh: () => Promise<void>;
   onOpenBuilder: () => void;
   onNavigate: (route: AppRoute) => void;
@@ -17,6 +18,7 @@ export function HelpView({
   syncMode,
   serverTime,
   clientHost,
+  healthChecks,
   onRefresh,
   onOpenBuilder,
   onNavigate,
@@ -43,6 +45,9 @@ export function HelpView({
           <span className="meta-chip">Hôte client : {clientHost ?? '127.0.0.1'}</span>
           <span className="meta-chip">Horloge serveur : {formattedServerTime}</span>
           <span className="meta-chip">{catalog.length} services répertoriés</span>
+          <span className="meta-chip">
+            Scheduler hooks : {healthChecks?.hooks_scheduler ?? (syncMode === 'offline' ? 'local' : 'disabled')}
+          </span>
         </div>
 
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12 }}>

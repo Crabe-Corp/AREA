@@ -3,6 +3,7 @@ import {
   mockDbDeleteUser,
   mockDbDeleteWorkflow,
   mockDbExecuteWorkflow,
+  mockDbGetHook,
   mockDbGetWorkflow,
   mockDbListServices,
   mockDbListUserLogs,
@@ -10,11 +11,14 @@ import {
   mockDbListWorkflows,
   mockDbLogin,
   mockDbOidcLogin,
+  mockDbPollHookNow,
   mockDbPreflightWorkflow,
   mockDbRegister,
+  mockDbRotateHookSecret,
   mockDbSetServiceConnection,
   mockDbSimulateRun,
   mockDbToggleWorkflow,
+  mockDbUpdateHook,
   mockDbUpdateWorkflow,
   resetMockDatabase,
 } from '../../data/mockDatabase';
@@ -27,6 +31,9 @@ import type {
   AboutResponse,
   BackendSyncMode,
   ExecutionLogResponse,
+  HookPollNowResponse,
+  HookResponse,
+  HookUpdateRequest,
   LoginRequest,
   OAuthAuthorizeResponse,
   PreflightReport,
@@ -35,6 +42,7 @@ import type {
   ServiceItem,
   TokenResponse,
   UserProfileResponse,
+  WebhookSecretRotateResponse,
   WorkflowCreateRequest,
   WorkflowResponse,
   WorkflowRunResponse,
@@ -196,11 +204,12 @@ export async function fetchDiscoveryCatalog(): Promise<{
   syncMode: BackendSyncMode;
   serverTime: number | null;
   clientHost: string | null;
+  healthChecks: Record<string, string> | null;
 }> {
   try {
-    const [about] = await Promise.all([
+    const [about, health] = await Promise.all([
       requestJson<AboutResponse>('/about.json'),
-      requestJson<{ status: string }>('/health'),
+      requestJson<{ status: string; checks?: Record<string, string> }>('/health'),
     ]);
 
     let dbReachable = false;
@@ -216,6 +225,7 @@ export async function fetchDiscoveryCatalog(): Promise<{
       syncMode: dbReachable ? 'live-db' : 'live-seed',
       serverTime: about.server.current_time,
       clientHost: about.client.host,
+      healthChecks: health.checks ?? null,
     };
   } catch {
     return {
@@ -223,6 +233,7 @@ export async function fetchDiscoveryCatalog(): Promise<{
       syncMode: 'offline',
       serverTime: null,
       clientHost: null,
+      healthChecks: null,
     };
   }
 }
@@ -507,6 +518,66 @@ export async function deleteWorkflowRequest(workflowId: string): Promise<void> {
     if (shouldFallbackToMockDb(err)) {
       mockDbDeleteWorkflow(activeUserId(), workflowId);
       return;
+    }
+    throw err;
+  }
+}
+
+export async function getWorkflowHookRequest(workflowId: string): Promise<HookResponse> {
+  try {
+    return await requestJson<HookResponse>(`/api/v1/workflows/${workflowId}/hook`);
+  } catch (err) {
+    if (shouldFallbackToMockDb(err)) {
+      return mockDbGetHook(activeUserId(), workflowId);
+    }
+    throw err;
+  }
+}
+
+export async function updateWorkflowHookRequest(
+  workflowId: string,
+  payload: HookUpdateRequest,
+): Promise<HookResponse> {
+  try {
+    return await requestJson<HookResponse>(`/api/v1/workflows/${workflowId}/hook`, {
+      method: 'PATCH',
+      body: JSON.stringify(payload),
+    });
+  } catch (err) {
+    if (shouldFallbackToMockDb(err)) {
+      return mockDbUpdateHook(activeUserId(), workflowId, payload);
+    }
+    throw err;
+  }
+}
+
+export async function rotateWebhookSecretRequest(
+  workflowId: string,
+): Promise<WebhookSecretRotateResponse> {
+  try {
+    return await requestJson<WebhookSecretRotateResponse>(
+      `/api/v1/workflows/${workflowId}/hook/rotate-secret`,
+      { method: 'POST' },
+    );
+  } catch (err) {
+    if (shouldFallbackToMockDb(err)) {
+      return mockDbRotateHookSecret(activeUserId(), workflowId);
+    }
+    throw err;
+  }
+}
+
+export async function pollWorkflowHookNowRequest(
+  workflowId: string,
+): Promise<HookPollNowResponse> {
+  try {
+    return await requestJson<HookPollNowResponse>(
+      `/api/v1/workflows/${workflowId}/hook/poll-now`,
+      { method: 'POST' },
+    );
+  } catch (err) {
+    if (shouldFallbackToMockDb(err)) {
+      return mockDbPollHookNow(activeUserId(), workflowId);
     }
     throw err;
   }

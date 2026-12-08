@@ -7,6 +7,10 @@ import type {
   ConditionSpec,
   ExecutionLogResponse,
   ExecutionStatus,
+  HookPollNowResponse,
+  HookResponse,
+  HookTriggerType,
+  HookUpdateRequest,
   LoginRequest,
   PreflightReport,
   ReactionSpec,
@@ -15,6 +19,7 @@ import type {
   StepResultItem,
   TriggerSpec,
   UserProfileResponse,
+  WebhookSecretRotateResponse,
   WorkflowCreateRequest,
   WorkflowResponse,
   WorkflowRunResponse,
@@ -89,6 +94,8 @@ interface DbHookRow {
   trigger_type: 'poll' | 'webhook';
   poll_interval_sec: number;
   enabled: boolean;
+  has_webhook_secret?: boolean;
+  last_cursor?: string | null;
   last_polled_at: string | null;
   created_at: string;
 }
@@ -360,6 +367,7 @@ function buildInitialSchema(): MockPostgresSchema {
       trigger_type: 'webhook',
       poll_interval_sec: 60,
       enabled: true,
+      has_webhook_secret: true,
       last_polled_at: iso(-12),
       created_at: areas[0].created_at,
     },
@@ -370,16 +378,29 @@ function buildInitialSchema(): MockPostgresSchema {
       trigger_type: 'poll',
       poll_interval_sec: 60,
       enabled: true,
+      has_webhook_secret: false,
       last_polled_at: iso(-45),
       created_at: areas[1].created_at,
+    },
+    {
+      id: '40000000-0000-4000-8000-000000000004',
+      area_id: areas[2].id,
+      service_id: 'schedule-internal',
+      trigger_type: 'poll',
+      poll_interval_sec: 60,
+      enabled: true,
+      has_webhook_secret: false,
+      last_polled_at: iso(-180),
+      created_at: areas[2].created_at,
     },
     {
       id: '40000000-0000-4000-8000-000000000003',
       area_id: areas[3].id,
       service_id: services[4].id,
-      trigger_type: 'webhook',
-      poll_interval_sec: 60,
+      trigger_type: 'poll',
+      poll_interval_sec: 120,
       enabled: false,
+      has_webhook_secret: false,
       last_polled_at: null,
       created_at: areas[3].created_at,
     },
@@ -760,18 +781,19 @@ export function mockDbCreateWorkflow(
   db.areas.unshift(row);
 
   const trigService = db.services.find((s) => s.name === payload.trigger.service);
-  if (trigService) {
-    db.hooks.push({
-      id: crypto.randomUUID(),
-      area_id: row.id,
-      service_id: trigService.id,
-      trigger_type: payload.trigger.service === 'github' ? 'webhook' : 'poll',
-      poll_interval_sec: 60,
-      enabled: row.enabled,
-      last_polled_at: null,
-      created_at: now,
-    });
-  }
+  db.hooks.push({
+    id: crypto.randomUUID(),
+    area_id: row.id,
+    service_id: trigService?.id ?? 'schedule-internal',
+    trigger_type:
+      payload.trigger.trigger_type ??
+      (payload.trigger.service === 'github' ? 'webhook' : 'poll'),
+    poll_interval_sec: payload.trigger.poll_interval_sec ?? 60,
+    enabled: row.enabled,
+    has_webhook_secret: false,
+    last_polled_at: null,
+    created_at: now,
+  });
 
   saveDb(db);
   return rowToWorkflow(row);
@@ -1025,4 +1047,172 @@ export function mockDbListUserLogs(userId: string): ExecutionLogResponse[] {
       duration_ms: row.duration_ms,
       executed_at: row.executed_at,
     }));
+}
+
+function supportedHookTypesFor(service: string): HookTriggerType[] {
+  return service === 'github' ? ['poll', 'webhook'] : ['poll'];
+}
+
+function ensureMockHookRow(db: MockPostgresSchema, area: DbAreaRow): DbHookRow {
+  let hook = db.hooks.find((h) => h.area_id === area.id);
+  if (!hook) {
+    const svc = db.services.find((s) => s.name === area.trigger.service);
+    hook = {
+      id: crypto.randomUUID(),
+      area_id: area.id,
+      service_id: svc?.id ?? 'schedule-internal',
+      trigger_type: area.trigger.service === 'github' ? 'webhook' : 'poll',
+      poll_interval_sec: 60,
+      enabled: area.enabled,
+      has_webhook_secret: false,
+      last_polled_at: null,
+      created_at: area.created_at,
+    };
+    db.hooks.push(hook);
+    saveDb(db);
+  }
+  return hook;
+}
+
+function rowToHookResponse(hook: DbHookRow, area: DbAreaRow): HookResponse {
+  const supported = supportedHookTypesFor(area.trigger.service);
+  const webhookUrl = supported.includes('webhook')
+    ? `/api/v1/webhooks/github/${hook.id}`
+    : null;
+  const nextPoll =
+    hook.trigger_type === 'poll' && hook.enabled
+      ? new Date(Date.now() + hook.poll_interval_sec * 1000).toISOString()
+      : null;
+
+  return {
+    id: hook.id,
+    area_id: area.id,
+    service: area.trigger.service,
+    action: area.trigger.action,
+    trigger_type: hook.trigger_type,
+    supported_trigger_types: supported,
+    poll_interval_sec: hook.poll_interval_sec,
+    enabled: hook.enabled,
+    last_cursor: hook.last_cursor ?? null,
+    last_polled_at: hook.last_polled_at,
+    next_poll_at: nextPoll,
+    consecutive_errors: 0,
+    last_error_code: null,
+    has_webhook_secret: Boolean(hook.has_webhook_secret),
+    webhook_url: webhookUrl,
+    created_at: hook.created_at,
+  };
+}
+
+export function mockDbGetHook(userId: string, workflowId: string): HookResponse {
+  const db = loadDb();
+  const area = db.areas.find((a) => a.id === workflowId && a.user_id === userId);
+  if (!area) {
+    throw new Error('Hook de routine introuvable.');
+  }
+  const hook = ensureMockHookRow(db, area);
+  return rowToHookResponse(hook, area);
+}
+
+export function mockDbUpdateHook(
+  userId: string,
+  workflowId: string,
+  payload: HookUpdateRequest,
+): HookResponse {
+  const db = loadDb();
+  const area = db.areas.find((a) => a.id === workflowId && a.user_id === userId);
+  if (!area) {
+    throw new Error('Hook de routine introuvable.');
+  }
+  const hook = ensureMockHookRow(db, area);
+  const supported = supportedHookTypesFor(area.trigger.service);
+
+  if (payload.trigger_type) {
+    if (!supported.includes(payload.trigger_type)) {
+      throw new Error(
+        `Le mode « ${payload.trigger_type} » n'est pas pris en charge par ${area.trigger.service}.`,
+      );
+    }
+    hook.trigger_type = payload.trigger_type;
+  }
+  if (payload.poll_interval_sec !== undefined && payload.poll_interval_sec !== null) {
+    hook.poll_interval_sec = Math.min(86_400, Math.max(10, payload.poll_interval_sec));
+  }
+  if (payload.enabled !== undefined && payload.enabled !== null) {
+    hook.enabled = payload.enabled;
+  }
+  saveDb(db);
+  return rowToHookResponse(hook, area);
+}
+
+export function mockDbRotateHookSecret(
+  userId: string,
+  workflowId: string,
+): WebhookSecretRotateResponse {
+  const db = loadDb();
+  const area = db.areas.find((a) => a.id === workflowId && a.user_id === userId);
+  if (!area) {
+    throw new Error('Hook de routine introuvable.');
+  }
+  const supported = supportedHookTypesFor(area.trigger.service);
+  if (!supported.includes('webhook')) {
+    throw new Error(`Les webhooks entrants ne sont pas supportés pour ${area.trigger.service}.`);
+  }
+  const hook = ensureMockHookRow(db, area);
+  hook.trigger_type = 'webhook';
+  hook.has_webhook_secret = true;
+  saveDb(db);
+
+  const randomHex = Array.from(crypto.getRandomValues(new Uint8Array(16)))
+    .map((b) => b.toString(16).padStart(2, '0'))
+    .join('');
+
+  return {
+    hook_id: hook.id,
+    area_id: area.id,
+    webhook_url: `/api/v1/webhooks/github/${hook.id}`,
+    webhook_secret: `whsec_solar_${randomHex}`,
+    rotated_at: new Date().toISOString(),
+  };
+}
+
+export function mockDbPollHookNow(
+  userId: string,
+  workflowId: string,
+): HookPollNowResponse {
+  const db = loadDb();
+  const area = db.areas.find((a) => a.id === workflowId && a.user_id === userId);
+  if (!area) {
+    throw new Error('Hook de routine introuvable.');
+  }
+  const hook = ensureMockHookRow(db, area);
+  const now = new Date().toISOString();
+
+  if (!hook.enabled || !area.enabled) {
+    return {
+      hook_id: hook.id,
+      status: 'skipped_inactive',
+      events_fetched: 0,
+      events_dispatched: 0,
+      events_deduplicated: 0,
+      execution_log_ids: [],
+    };
+  }
+
+  hook.last_polled_at = now;
+  hook.last_cursor = `cur_${Date.now().toString(36)}`;
+  saveDb(db);
+
+  const run = runMockWorkflow(userId, workflowId, false);
+  return {
+    hook_id: hook.id,
+    status: run.status === 'failed' ? 'error' : 'ok',
+    events_fetched: 1,
+    events_dispatched: run.status === 'failed' ? 0 : 1,
+    events_deduplicated: 0,
+    next_cursor: hook.last_cursor,
+    execution_log_ids: run.log_id ? [run.log_id] : [],
+    error_code: run.status === 'failed' ? 'CREDENTIAL_MISSING' : null,
+    next_poll_at: new Date(Date.now() + hook.poll_interval_sec * 1000).toISOString(),
+  };
 }

@@ -130,6 +130,55 @@ export interface TriggerSpec {
   service: string;
   action: string;
   config: Record<string, unknown>;
+  trigger_type?: HookTriggerType | null;
+  poll_interval_sec?: number | null;
+}
+
+export type HookTriggerType = 'poll' | 'webhook';
+
+export interface HookResponse {
+  id: string;
+  area_id: string;
+  service: string;
+  action: string;
+  trigger_type: HookTriggerType;
+  supported_trigger_types: HookTriggerType[];
+  poll_interval_sec: number;
+  enabled: boolean;
+  last_cursor?: string | null;
+  last_polled_at: string | null;
+  next_poll_at?: string | null;
+  consecutive_errors: number;
+  last_error_code?: string | null;
+  has_webhook_secret: boolean;
+  webhook_url: string | null;
+  created_at: string;
+}
+
+export interface HookUpdateRequest {
+  trigger_type?: HookTriggerType | null;
+  poll_interval_sec?: number | null;
+  enabled?: boolean | null;
+}
+
+export interface WebhookSecretRotateResponse {
+  hook_id: string;
+  area_id: string;
+  webhook_url: string;
+  webhook_secret: string;
+  rotated_at: string;
+}
+
+export interface HookPollNowResponse {
+  hook_id: string;
+  status: 'ok' | 'skipped_locked' | 'skipped_inactive' | 'error';
+  events_fetched: number;
+  events_dispatched: number;
+  events_deduplicated: number;
+  next_cursor?: string | null;
+  execution_log_ids: number[];
+  error_code?: string | null;
+  next_poll_at?: string | null;
 }
 
 export interface ConditionSpec {
