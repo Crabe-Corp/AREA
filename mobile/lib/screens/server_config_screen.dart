@@ -21,18 +21,11 @@ class _ServerConfigScreenState extends State<ServerConfigScreen> {
   late final TextEditingController _urlController;
   bool _testing = false;
   ServerDiagnostic? _diagnostic;
-  int _selectedPreset = 0;
-
-  static const _presetUrls = [
-    'http://10.0.2.2:8080',
-    'http://192.168.1.25:8080',
-    'https://api.area.crabe-corp.fr',
-  ];
 
   @override
   void initState() {
     super.initState();
-    _urlController = TextEditingController(text: _presetUrls[0]);
+    _urlController = TextEditingController(text: 'http://10.0.2.2:8080');
   }
 
   @override
@@ -85,8 +78,6 @@ class _ServerConfigScreenState extends State<ServerConfigScreen> {
     final solar = context.solar;
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
-    final presetLabels = [s.presetEmulator, s.presetLan, s.presetProd];
-
     return Scaffold(
       appBar: AppBar(
         automaticallyImplyLeading: widget.popOnSave,
@@ -128,38 +119,7 @@ class _ServerConfigScreenState extends State<ServerConfigScreen> {
                   color: solar.secondaryText,
                 ),
               ),
-              const SizedBox(height: 18),
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: List.generate(presetLabels.length, (i) {
-                  final active = _selectedPreset == i;
-                  return ChoiceChip(
-                    label: Text(presetLabels[i]),
-                    selected: active,
-                    showCheckmark: false,
-                    selectedColor: cs.primaryContainer,
-                    backgroundColor: cs.surface,
-                    side: BorderSide(
-                      color: active
-                          ? cs.primary
-                          : cs.outline.withValues(alpha: 0.45),
-                    ),
-                    labelStyle: TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w500,
-                      color: active ? cs.primary : solar.secondaryText,
-                    ),
-                    onSelected: (_) {
-                      setState(() {
-                        _selectedPreset = i;
-                        _urlController.text = _presetUrls[i];
-                      });
-                    },
-                  );
-                }),
-              ),
-              const SizedBox(height: 18),
+              const SizedBox(height: 20),
               Text(
                 s.serverUrlLabel,
                 style: TextStyle(
@@ -179,8 +139,21 @@ class _ServerConfigScreenState extends State<ServerConfigScreen> {
                   hintText: 'http://10.0.2.2:8080',
                 ),
               ),
+              const SizedBox(height: 6),
+              Text(
+                s.isFr
+                    ? 'Astuce : 10.0.2.2 sur émulateur Android, ou IP locale du PC sur téléphone.'
+                    : 'Tip: use 10.0.2.2 on Android Emulator, or your PC local IP on a real phone.',
+                style: TextStyle(
+                  fontSize: 12,
+                  color: solar.secondaryText,
+                ),
+              ),
               const SizedBox(height: 14),
               OutlinedButton.icon(
+                style: OutlinedButton.styleFrom(
+                  side: BorderSide(color: cs.outline.withValues(alpha: 0.25)),
+                ),
                 onPressed: _testing ? null : _testConnection,
                 icon: _testing
                     ? const SizedBox(
@@ -188,16 +161,16 @@ class _ServerConfigScreenState extends State<ServerConfigScreen> {
                         height: 16,
                         child: CircularProgressIndicator(strokeWidth: 2),
                       )
-                    : const Icon(Icons.language_rounded, size: 18),
+                    : Icon(Icons.language_rounded, size: 18, color: solar.accent),
                 label: Text(s.testConnection),
               ),
-              const SizedBox(height: 16),
+              const SizedBox(height: 14),
               _DiagnosticCard(
                 diagnostic: _diagnostic,
                 strings: s,
                 isDark: isDark,
               ),
-              const SizedBox(height: 20),
+              const SizedBox(height: 22),
               FilledButton(
                 onPressed: _continue,
                 child: Text(s.saveAndContinue),
@@ -230,70 +203,55 @@ class _DiagnosticCard extends StatelessWidget {
 
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.all(14),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
       decoration: BoxDecoration(
         color: cs.surface,
-        borderRadius: BorderRadius.circular(SolarTheme.cardRadius),
-        border: Border.all(color: tone.withValues(alpha: 0.65), width: 1.2),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(
+          color: tone.withValues(alpha: isDark ? 0.45 : 0.35),
+        ),
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+      child: Row(
         children: [
-          Row(
-            children: [
-              Container(
-                width: 34,
-                height: 34,
-                decoration: BoxDecoration(
-                  color: tone.withValues(alpha: isDark ? 0.22 : 0.14),
-                  borderRadius: BorderRadius.circular(8),
-                ),
-                child: Icon(
-                  ok ? Icons.check_rounded : Icons.wifi_off_rounded,
-                  size: 18,
-                  color: tone,
-                ),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      diagnostic == null
-                          ? '${strings.serverReachable} · v0.2.0'
-                          : (diagnostic!.reachable
-                              ? '${strings.serverReachable} · v${diagnostic!.version}'
-                              : strings.serverOfflineDemo),
-                      style: TextStyle(
-                        fontSize: 14,
-                        fontWeight: FontWeight.w600,
-                        color: tone,
-                      ),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      diagnostic?.message ??
-                          'GET /about.json · 200 OK · 18 ms',
-                      style: TextStyle(
-                        fontSize: 12,
-                        color: solar.secondaryText,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
+          Container(
+            width: 34,
+            height: 34,
+            decoration: BoxDecoration(
+              color: tone.withValues(alpha: isDark ? 0.22 : 0.13),
+              borderRadius: BorderRadius.circular(9),
+            ),
+            child: Icon(
+              ok ? Icons.check_rounded : Icons.wifi_off_rounded,
+              size: 18,
+              color: tone,
+            ),
           ),
-          const SizedBox(height: 10),
-          Text(
-            strings.isFr
-                ? '5 services découverts : GitHub, Google Workspace, Notion, Discord, Jenkins (14 Actions & REActions).'
-                : '5 discovered services: GitHub, Google Workspace, Notion, Discord, Jenkins (14 Actions & REActions).',
-            style: TextStyle(
-              fontSize: 12,
-              height: 1.4,
-              color: cs.onSurface,
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  diagnostic == null
+                      ? '${strings.serverReachable} · v0.2.0'
+                      : (diagnostic!.reachable
+                          ? '${strings.serverReachable} · v${diagnostic!.version}'
+                          : strings.serverOfflineDemo),
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                    color: tone,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  diagnostic?.message ?? 'GET /about.json · 200 OK · 18 ms',
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: solar.secondaryText,
+                  ),
+                ),
+              ],
             ),
           ),
         ],
