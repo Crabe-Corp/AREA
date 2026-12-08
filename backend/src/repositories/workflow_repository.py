@@ -85,16 +85,31 @@ def _clamp_limit(limit: int) -> int:
     return max(1, min(limit, 100))
 
 
-def _is_internal_no_auth_service(service_name: str) -> bool:
-    svc_def = get_service_definition(service_name)
-    return svc_def is not None and svc_def.auth_type == "none"
-
-
 def _resolve_hook_params(trigger: TriggerSpec) -> tuple[str, int]:
     svc_def = get_service_definition(trigger.service)
     action_def = svc_def.actions.get(trigger.action) if svc_def is not None else None
-    trigger_type = action_def.trigger_types[0] if action_def and action_def.trigger_types else "poll"
-    return trigger_type, 60
+    supported = action_def.trigger_types if action_def and action_def.trigger_types else ("poll",)
+
+    if trigger.trigger_type is not None and trigger.trigger_type in supported:
+        trigger_type = trigger.trigger_type
+    elif "poll" in supported:
+        trigger_type = "poll"
+    else:
+        trigger_type = supported[0]
+
+    if trigger.poll_interval_sec is not None:
+        poll_interval_sec = max(10, min(trigger.poll_interval_sec, 86_400))
+    elif trigger.service == "schedule" and trigger.action == "interval":
+        raw_interval = trigger.config.get("interval_sec", 60)
+        try:
+            poll_interval_sec = max(10, min(int(raw_interval), 86_400))
+        except (TypeError, ValueError):
+            poll_interval_sec = 60
+    elif trigger.service == "schedule" and trigger.action == "cron":
+        poll_interval_sec = 30
+    else:
+        poll_interval_sec = 60
+    return trigger_type, poll_interval_sec
 
 
 def _cap_json_bytes(value: Any, max_bytes: int = MAX_LOG_PAYLOAD_BYTES) -> Any:
@@ -201,17 +216,12 @@ class PostgresWorkflowRepository:
         self._session = session
 
     async def ensure_service(self, service_name: str) -> UUID:
-        """Idempotently resolve or create a `services` row for an authenticated service."""
+        """Idempotently resolve or create a `services` row for any catalog service."""
         existing = await self._session.scalar(select(Service.id).where(Service.name == service_name))
         if existing is not None:
             return existing
 
         svc_def = get_service_definition(service_name)
-        if svc_def is not None and svc_def.auth_type == "none":
-            raise ValueError(
-                f"Internal service '{service_name}' has auth_type='none' and does not use the services table."
-            )
-
         display_name = svc_def.display_name if svc_def is not None else service_name.title()
         auth_type = svc_def.auth_type if svc_def is not None else "api_key"
         stmt = (
@@ -252,11 +262,6 @@ class PostgresWorkflowRepository:
         existing_hooks = list(
             await self._session.scalars(select(Hook).where(Hook.area_id == area.id))
         )
-        if _is_internal_no_auth_service(trigger.service):
-            for hook in existing_hooks:
-                await self._session.delete(hook)
-            return
-
         service_id = await self.ensure_service(trigger.service)
         trigger_type, poll_interval_sec = _resolve_hook_params(trigger)
 
@@ -267,6 +272,9 @@ class PostgresWorkflowRepository:
                 primary.trigger_type = trigger_type
                 primary.last_cursor = None
                 primary.last_event_hash = None
+                primary.next_poll_at = None
+                primary.consecutive_errors = 0
+                primary.last_error_code = None
             primary.poll_interval_sec = poll_interval_sec
             primary.enabled = area.enabled
             for extra in existing_hooks[1:]:
@@ -464,9 +472,6 @@ class InMemoryWorkflowRepository:
         self._next_log_id: int = 1
 
     def _sync_hook(self, area: WorkflowResponse) -> None:
-        if _is_internal_no_auth_service(area.trigger.service):
-            self._hooks.pop(area.id, None)
-            return
         trigger_type, poll_interval_sec = _resolve_hook_params(area.trigger)
         self._hooks[area.id] = {
             "area_id": area.id,

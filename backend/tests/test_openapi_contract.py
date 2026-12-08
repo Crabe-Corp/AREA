@@ -33,6 +33,10 @@ def test_openapi_v3_contract_served() -> None:
         "/api/v1/workflows/{workflow_id}/dry-run",
         "/api/v1/workflows/{workflow_id}/execute",
         "/api/v1/workflows/{workflow_id}/logs",
+        "/api/v1/workflows/{workflow_id}/hook",
+        "/api/v1/workflows/{workflow_id}/hook/rotate-secret",
+        "/api/v1/workflows/{workflow_id}/hook/poll-now",
+        "/api/v1/webhooks/github/{hook_id}",
     ]
     for path in expected_paths:
         assert path in paths, f"Missing OpenAPI path: {path}"
