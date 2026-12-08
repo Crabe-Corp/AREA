@@ -1,0 +1,1074 @@
+import '@xyflow/react/dist/style.css';
+import { useCallback, useMemo, useState, type FormEvent } from 'react';
+import {
+  Background,
+  BackgroundVariant,
+  Controls,
+  MarkerType,
+  ReactFlow,
+  ReactFlowProvider,
+  addEdge,
+  useEdgesState,
+  useNodesState,
+  type Connection,
+  type Edge,
+} from '@xyflow/react';
+import { PlusIcon, ServiceGlyph } from '../../components/ui/Icons';
+import {
+  buildReactionConfig,
+  buildTriggerConfig,
+  extractReactionFields,
+  extractTriggerTarget,
+  formatServiceLabel,
+  resolveServiceIcon,
+} from '../../data/seedData';
+import { LanguageSwitchButton, useI18n } from '../../i18n';
+import { preflightDraftRequest } from '../../lib/api/client';
+import type {
+  AppRoute,
+  ConditionOperator,
+  ReactionSpec,
+  ServiceItem,
+  ThemeMode,
+  WorkflowCreateRequest,
+  WorkflowResponse,
+  WorkflowUpdateRequest,
+} from '../../types/api';
+import {
+  STUDIO_NODE_TYPES,
+  type ConditionNodeData,
+  type NodeRunState,
+  type ReactionNodeData,
+  type StudioNode,
+  type TriggerNodeData,
+} from './FlowNodes';
+
+interface WorkflowStudioViewProps {
+  catalog: ServiceItem[];
+  theme: ThemeMode;
+  editingWorkflow?: WorkflowResponse | null;
+  onCreate: (payload: WorkflowCreateRequest) => Promise<void>;
+  onUpdate?: (workflowId: string, payload: WorkflowUpdateRequest) => Promise<void>;
+  onCancelEdit?: () => void;
+  onNavigate: (route: AppRoute) => void;
+}
+
+const OPERATOR_KEYS: ConditionOperator[] = [
+  'eq',
+  'neq',
+  'contains',
+  'not_contains',
+  'gt',
+  'lt',
+  'exists',
+  'is_empty',
+];
+
+function makeEdge(source: string, target: string, sourceHandle?: string | null): Edge {
+  const suffix = sourceHandle ? `-${sourceHandle}` : '';
+  return {
+    id: `e-${source}${suffix}-${target}`,
+    source,
+    target,
+    sourceHandle: sourceHandle ?? undefined,
+    targetHandle: 'in',
+    type: 'smoothstep',
+    markerEnd: { type: MarkerType.ArrowClosed },
+  };
+}
+
+const INITIAL_NODES: StudioNode[] = [
+  {
+    id: 'trigger-root',
+    type: 'trigger',
+    position: { x: 80, y: 180 },
+    deletable: false,
+    data: {
+      kind: 'trigger',
+      service: 'github',
+      action: 'pull_request_opened',
+      target: 'Crabe-Corp/AREA',
+      runState: 'idle',
+    },
+  },
+  {
+    id: 'react-1',
+    type: 'reaction',
+    position: { x: 390, y: 180 },
+    data: {
+      kind: 'reaction',
+      service: 'discord',
+      reaction: 'send_message',
+      target: '987654321098765432',
+      template: '{{ trigger.title }} ({{ trigger.url }})',
+      runState: 'idle',
+    },
+  },
+];
+
+const INITIAL_EDGES: Edge[] = [makeEdge('trigger-root', 'react-1', 'out')];
+
+function hydrateWorkflowGraph(workflow?: WorkflowResponse | null): {
+  nodes: StudioNode[];
+  edges: Edge[];
+} {
+  if (!workflow) {
+    return { nodes: INITIAL_NODES, edges: INITIAL_EDGES };
+  }
+
+  const nodes: StudioNode[] = [
+    {
+      id: 'trigger-root',
+      type: 'trigger',
+      position: { x: 80, y: 180 },
+      deletable: false,
+      data: {
+        kind: 'trigger',
+        service: workflow.trigger.service,
+        action: workflow.trigger.action,
+        target: extractTriggerTarget(workflow.trigger),
+        runState: 'idle',
+      },
+    },
+  ];
+  const edges: Edge[] = [];
+
+  const toReactionNode = (
+    spec: ReactionSpec,
+    id: string,
+    x: number,
+    y: number,
+  ): StudioNode => {
+    const { target, template } = extractReactionFields(spec);
+    return {
+      id,
+      type: 'reaction',
+      position: { x, y },
+      data: {
+        kind: 'reaction',
+        service: spec.service,
+        reaction: spec.reaction,
+        target,
+        template,
+        runState: 'idle',
+      },
+    };
+  };
+
+  if (!workflow.condition) {
+    let prevId = 'trigger-root';
+    workflow.reactions.forEach((spec, idx) => {
+      const nodeId = spec.id ?? `react-${idx + 1}`;
+      nodes.push(toReactionNode(spec, nodeId, 380 + idx * 290, 180));
+      edges.push(makeEdge(prevId, nodeId, 'out'));
+      prevId = nodeId;
+    });
+    return { nodes, edges };
+  }
+
+  const thenList = workflow.condition.then_reactions ?? [];
+  const elseList = workflow.condition.else_reactions ?? [];
+  const hasBranches = thenList.length > 0 || elseList.length > 0;
+  const preReactions = hasBranches ? workflow.reactions : [];
+  const effectiveThen = hasBranches ? thenList : workflow.reactions;
+
+  let prevId = 'trigger-root';
+  let cursorX = 370;
+  preReactions.forEach((spec, idx) => {
+    const nodeId = spec.id ?? `react-pre-${idx + 1}`;
+    nodes.push(toReactionNode(spec, nodeId, cursorX, 180));
+    edges.push(makeEdge(prevId, nodeId, 'out'));
+    prevId = nodeId;
+    cursorX += 290;
+  });
+
+  const condId = 'cond-1';
+  nodes.push({
+    id: condId,
+    type: 'condition',
+    position: { x: cursorX, y: 180 },
+    data: {
+      kind: 'condition',
+      field: workflow.condition.field,
+      operator: workflow.condition.operator,
+      value:
+        workflow.condition.value !== null && workflow.condition.value !== undefined
+          ? String(workflow.condition.value)
+          : '',
+      runState: 'idle',
+    },
+  });
+  edges.push(makeEdge(prevId, condId, 'out'));
+
+  let prevThenId = condId;
+  let prevThenHandle = 'true';
+  effectiveThen.forEach((spec, idx) => {
+    const nodeId = spec.id ?? `react-then-${idx + 1}`;
+    nodes.push(
+      toReactionNode(spec, nodeId, cursorX + 290 + idx * 290, elseList.length ? 115 : 180),
+    );
+    edges.push(makeEdge(prevThenId, nodeId, prevThenHandle));
+    prevThenId = nodeId;
+    prevThenHandle = 'out';
+  });
+
+  let prevElseId = condId;
+  let prevElseHandle = 'false';
+  elseList.forEach((spec, idx) => {
+    const nodeId = spec.id ?? `react-else-${idx + 1}`;
+    nodes.push(toReactionNode(spec, nodeId, cursorX + 290 + idx * 290, 265));
+    edges.push(makeEdge(prevElseId, nodeId, prevElseHandle));
+    prevElseId = nodeId;
+    prevElseHandle = 'out';
+  });
+
+  return { nodes, edges };
+}
+
+function collectBranchReactions(
+  startId: string,
+  handleFilter: (handle?: string | null) => boolean,
+  nodes: StudioNode[],
+  edges: Edge[],
+  visited: Set<string>,
+): (StudioNode & { data: ReactionNodeData })[] {
+  const collected: (StudioNode & { data: ReactionNodeData })[] = [];
+  const queue: string[] = [];
+
+  for (const edge of edges) {
+    if (edge.source === startId && handleFilter(edge.sourceHandle) && !visited.has(edge.target)) {
+      visited.add(edge.target);
+      queue.push(edge.target);
+    }
+  }
+
+  while (queue.length > 0) {
+    const currentId = queue.shift()!;
+    const current = nodes.find((n) => n.id === currentId);
+    if (!current) continue;
+    if (current.data.kind === 'reaction') {
+      collected.push(current as StudioNode & { data: ReactionNodeData });
+    }
+    for (const edge of edges) {
+      if (edge.source === currentId && !visited.has(edge.target)) {
+        visited.add(edge.target);
+        queue.push(edge.target);
+      }
+    }
+  }
+
+  return collected;
+}
+
+function compileGraph(nodes: StudioNode[], edges: Edge[], missingTriggerMsg: string) {
+  const triggerNode = nodes.find(
+    (n): n is StudioNode & { data: TriggerNodeData } => n.data.kind === 'trigger',
+  );
+  if (!triggerNode) {
+    throw new Error(missingTriggerMsg);
+  }
+
+  let conditionNode: (StudioNode & { data: ConditionNodeData }) | null = null;
+  const preReactions: (StudioNode & { data: ReactionNodeData })[] = [];
+  const visited = new Set<string>([triggerNode.id]);
+  const queue: string[] = [triggerNode.id];
+
+  while (queue.length > 0) {
+    const currentId = queue.shift()!;
+    const outgoing = edges.filter((e) => e.source === currentId);
+
+    for (const edge of outgoing) {
+      if (visited.has(edge.target)) continue;
+      visited.add(edge.target);
+      const next = nodes.find((n) => n.id === edge.target);
+      if (!next) continue;
+
+      if (next.data.kind === 'condition' && !conditionNode) {
+        conditionNode = next as StudioNode & { data: ConditionNodeData };
+      } else if (next.data.kind === 'reaction') {
+        preReactions.push(next as StudioNode & { data: ReactionNodeData });
+        queue.push(next.id);
+      }
+    }
+  }
+
+  const thenReactions = conditionNode
+    ? collectBranchReactions(
+        conditionNode.id,
+        (h) => !h || h === 'true',
+        nodes,
+        edges,
+        visited,
+      )
+    : [];
+  const elseReactions = conditionNode
+    ? collectBranchReactions(
+        conditionNode.id,
+        (h) => h === 'false',
+        nodes,
+        edges,
+        visited,
+      )
+    : [];
+
+  return {
+    triggerNode,
+    conditionNode,
+    preReactions,
+    thenReactions,
+    elseReactions,
+    allReactions: [...preReactions, ...thenReactions, ...elseReactions],
+  };
+}
+
+function StudioInner({
+  catalog,
+  theme,
+  editingWorkflow,
+  onCreate,
+  onUpdate,
+  onCancelEdit,
+}: WorkflowStudioViewProps) {
+  const { dict, locale, fmt } = useI18n();
+  const initialGraph = useMemo(() => hydrateWorkflowGraph(editingWorkflow), [editingWorkflow]);
+  const [nodes, setNodes, onNodesChange] = useNodesState<StudioNode>(initialGraph.nodes);
+  const [edges, setEdges, onEdgesChange] = useEdgesState<Edge>(initialGraph.edges);
+
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [pickerSource, setPickerSource] = useState<{ id: string; handle?: string } | null>(null);
+  const [showPicker, setShowPicker] = useState(false);
+
+  const [name, setName] = useState(editingWorkflow?.name ?? dict.studio.defaultRoutineName);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [testing, setTesting] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+
+  const triggerServices = useMemo(
+    () => catalog.filter((s) => s.actions.length > 0),
+    [catalog],
+  );
+  const reactionServices = useMemo(
+    () => catalog.filter((s) => s.reactions.length > 0),
+    [catalog],
+  );
+
+  const triggerNode = useMemo(
+    () =>
+      nodes.find(
+        (n): n is StudioNode & { data: TriggerNodeData } => n.data.kind === 'trigger',
+      ),
+    [nodes],
+  );
+
+  const availableFields = useMemo(() => {
+    if (!triggerNode) return ['title', 'author', 'url'];
+    const srv = triggerServices.find((s) => s.name === triggerNode.data.service);
+    const act = srv?.actions.find((a) => a.name === triggerNode.data.action);
+    return act?.outputFields ?? ['title', 'author', 'url'];
+  }, [triggerNode, triggerServices]);
+
+  const selectedNode = useMemo(
+    () => (selectedId ? nodes.find((n) => n.id === selectedId) ?? null : null),
+    [nodes, selectedId],
+  );
+
+  const resolveSource = useCallback((): { id: string; handle: string } => {
+    if (pickerSource) {
+      return { id: pickerSource.id, handle: pickerSource.handle ?? 'out' };
+    }
+    const leaf = [...nodes].reverse().find((n) => !edges.some((e) => e.source === n.id));
+    const base = leaf ?? triggerNode ?? nodes[0];
+    return {
+      id: base.id,
+      handle: base.data.kind === 'condition' ? 'true' : 'out',
+    };
+  }, [edges, nodes, pickerSource, triggerNode]);
+
+  function addReaction(serviceName: string) {
+    const srv = reactionServices.find((s) => s.name === serviceName) ?? reactionServices[0];
+    if (!srv || srv.reactions.length === 0) return;
+
+    const first = srv.reactions[0];
+    const defaults = Object.values(first.defaultConfig ?? {});
+    const src = resolveSource();
+    const srcNode = nodes.find((n) => n.id === src.id);
+    const newId = `react-${Date.now().toString(36)}`;
+
+    const yOffset = src.handle === 'false' ? 85 : srcNode?.data.kind === 'condition' ? -60 : 0;
+    const newNode: StudioNode = {
+      id: newId,
+      type: 'reaction',
+      position: {
+        x: (srcNode?.position.x ?? 100) + 290,
+        y: (srcNode?.position.y ?? 180) + yOffset,
+      },
+      data: {
+        kind: 'reaction',
+        service: srv.name,
+        reaction: first.name,
+        target: defaults[0] ?? '987654321098765432',
+        template: defaults[1] ?? defaults[0] ?? '{{ trigger.title }}',
+        runState: 'idle',
+      },
+    };
+
+    setNodes((prev) => [...prev, newNode]);
+    setEdges((prev) => [...prev, makeEdge(src.id, newId, src.handle)]);
+    setShowPicker(false);
+    setPickerSource(null);
+    setSelectedId(newId);
+    setErrorMsg(null);
+  }
+
+  function addCondition() {
+    const existing = nodes.find((n) => n.data.kind === 'condition');
+    if (existing) {
+      setShowPicker(false);
+      setSelectedId(existing.id);
+      return;
+    }
+
+    const src = resolveSource();
+    const srcNode = nodes.find((n) => n.id === src.id);
+    const newId = `cond-${Date.now().toString(36)}`;
+
+    const condNode: StudioNode = {
+      id: newId,
+      type: 'condition',
+      position: {
+        x: (srcNode?.position.x ?? 80) + 290,
+        y: srcNode?.position.y ?? 180,
+      },
+      data: {
+        kind: 'condition',
+        field: `trigger.${availableFields[0] ?? 'title'}`,
+        operator: 'contains',
+        value: 'feat',
+        runState: 'idle',
+      },
+    };
+
+    const existingOut = edges.find((e) => e.source === src.id);
+    setNodes((prev) => [...prev, condNode]);
+    if (existingOut) {
+      setEdges((prev) => [
+        ...prev.filter((e) => e.id !== existingOut.id),
+        makeEdge(src.id, newId, src.handle),
+        makeEdge(newId, existingOut.target, 'true'),
+      ]);
+    } else {
+      setEdges((prev) => [...prev, makeEdge(src.id, newId, src.handle)]);
+    }
+
+    setShowPicker(false);
+    setPickerSource(null);
+    setSelectedId(newId);
+  }
+
+  const handleQuickAppend = useCallback((sourceId: string, sourceHandle?: string) => {
+    setPickerSource({ id: sourceId, handle: sourceHandle });
+    setShowPicker(true);
+  }, []);
+
+  const nodesWithCallbacks = useMemo(
+    () =>
+      nodes.map((node) => ({
+        ...node,
+        data: { ...node.data, onQuickAppend: handleQuickAppend },
+      })) as StudioNode[],
+    [handleQuickAppend, nodes],
+  );
+
+  const onConnect = useCallback(
+    (connection: Connection) => {
+      if (!connection.source || !connection.target || connection.source === connection.target) {
+        return;
+      }
+      setEdges((eds) =>
+        addEdge(
+          {
+            ...connection,
+            type: 'smoothstep',
+            markerEnd: { type: MarkerType.ArrowClosed },
+          },
+          eds,
+        ),
+      );
+    },
+    [setEdges],
+  );
+
+  function updateNodeData(
+    nodeId: string,
+    patch: Partial<TriggerNodeData> | Partial<ConditionNodeData> | Partial<ReactionNodeData>,
+  ) {
+    setNodes((prev) =>
+      prev.map((n) =>
+        n.id === nodeId ? ({ ...n, data: { ...n.data, ...patch } } as StudioNode) : n,
+      ),
+    );
+  }
+
+  function removeNode(nodeId: string) {
+    const target = nodes.find((n) => n.id === nodeId);
+    if (!target || target.data.kind === 'trigger') return;
+
+    const incoming = edges.find((e) => e.target === nodeId);
+    const outgoing = edges.filter((e) => e.source === nodeId);
+
+    setNodes((prev) => prev.filter((n) => n.id !== nodeId));
+    setEdges((prev) => [
+      ...prev.filter((e) => e.source !== nodeId && e.target !== nodeId),
+      ...(incoming
+        ? outgoing.map((out) => makeEdge(incoming.source, out.target, incoming.sourceHandle))
+        : []),
+    ]);
+    setSelectedId(null);
+  }
+
+  function toReactionSpec(r: StudioNode & { data: ReactionNodeData }): ReactionSpec {
+    return {
+      service: r.data.service,
+      reaction: r.data.reaction,
+      config: buildReactionConfig(
+        r.data.service,
+        r.data.reaction,
+        r.data.target,
+        r.data.template,
+      ),
+    };
+  }
+
+  function buildDraftPayload(): WorkflowCreateRequest {
+    const {
+      triggerNode: root,
+      conditionNode,
+      preReactions,
+      thenReactions,
+      elseReactions,
+      allReactions,
+    } = compileGraph(nodes, edges, dict.studio.errors.missingTrigger);
+
+    if (allReactions.length === 0) {
+      throw new Error(dict.studio.errors.missingReaction);
+    }
+
+    const builtPre = preReactions.map(toReactionSpec);
+    const builtThen = thenReactions.map(toReactionSpec);
+    const builtElse = elseReactions.map(toReactionSpec);
+    const builtAll = allReactions.map(toReactionSpec);
+
+    return {
+      name: name.trim() || dict.studio.defaultRoutineName,
+      description: `${formatServiceLabel(root.data.service, locale)} → ${builtAll
+        .map((r) => formatServiceLabel(r.service, locale))
+        .join(' → ')}`,
+      enabled: editingWorkflow ? editingWorkflow.enabled : true,
+      trigger: {
+        service: root.data.service,
+        action: root.data.action,
+        config: buildTriggerConfig(root.data.service, root.data.action, root.data.target),
+      },
+      condition: conditionNode
+        ? {
+            field: conditionNode.data.field.trim(),
+            operator: conditionNode.data.operator,
+            value:
+              conditionNode.data.operator === 'exists' ||
+              conditionNode.data.operator === 'is_empty'
+                ? null
+                : conditionNode.data.value.trim(),
+            then_reactions: builtThen,
+            else_reactions: builtElse,
+          }
+        : null,
+      reactions: conditionNode ? builtPre : builtAll,
+    };
+  }
+
+  async function handleDryRun() {
+    setErrorMsg(null);
+    try {
+      const { triggerNode: root, conditionNode, allReactions } = compileGraph(
+        nodes,
+        edges,
+        dict.studio.errors.missingTrigger,
+      );
+      const draft = buildDraftPayload();
+
+      try {
+        const report = await preflightDraftRequest(draft);
+        if (!report.ok && report.blocking_errors[0]) {
+          throw new Error(report.blocking_errors[0].message);
+        }
+      } catch (preflightErr) {
+        if (!(preflightErr instanceof TypeError)) {
+          throw preflightErr;
+        }
+      }
+
+      const ids = [
+        root.id,
+        ...(conditionNode ? [conditionNode.id] : []),
+        ...allReactions.map((r) => r.id),
+      ];
+
+      setTesting(true);
+      setEdges((eds) => eds.map((e) => ({ ...e, animated: true })));
+
+      ids.forEach((id, idx) => {
+        window.setTimeout(() => {
+          setNodes((prev) =>
+            prev.map((n) =>
+              n.id === id
+                ? ({ ...n, data: { ...n.data, runState: 'running' as NodeRunState } } as StudioNode)
+                : n,
+            ),
+          );
+        }, idx * 250);
+        window.setTimeout(() => {
+          setNodes((prev) =>
+            prev.map((n) =>
+              n.id === id
+                ? ({ ...n, data: { ...n.data, runState: 'success' as NodeRunState } } as StudioNode)
+                : n,
+            ),
+          );
+        }, idx * 250 + 210);
+      });
+
+      window.setTimeout(() => {
+        setEdges((eds) => eds.map((e) => ({ ...e, animated: false })));
+        setTesting(false);
+      }, ids.length * 250 + 260);
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : dict.studio.errors.incompleteFlow);
+    }
+  }
+
+  async function handleSave(e: FormEvent) {
+    e.preventDefault();
+    setErrorMsg(null);
+
+    try {
+      const draft = buildDraftPayload();
+      setSubmitting(true);
+      if (editingWorkflow && onUpdate) {
+        await onUpdate(editingWorkflow.id, {
+          name: draft.name,
+          description: draft.description,
+          enabled: editingWorkflow.enabled,
+          trigger: draft.trigger,
+          condition: draft.condition,
+          clear_condition: draft.condition === null,
+          reactions: draft.reactions,
+        });
+      } else {
+        await onCreate(draft);
+      }
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : dict.studio.errors.saveFailed);
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  return (
+    <section className="studio-page" aria-label={dict.studio.pageAria}>
+      <form className="studio-bar" onSubmit={handleSave}>
+        <input
+          aria-label={dict.studio.nameAria}
+          className="studio-title-input"
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+          placeholder={dict.studio.namePlaceholder}
+        />
+
+        <div className="studio-actions">
+          <LanguageSwitchButton />
+
+          {editingWorkflow && onCancelEdit && (
+            <button type="button" className="ghost-btn" onClick={onCancelEdit}>
+              {dict.common.new}
+            </button>
+          )}
+
+          <button
+            type="button"
+            className="ghost-btn"
+            aria-expanded={showPicker}
+            onClick={() => {
+              setPickerSource(null);
+              setShowPicker((v) => !v);
+            }}
+          >
+            <PlusIcon />
+            <span>{dict.studio.nodeBtn}</span>
+          </button>
+
+          <button
+            type="button"
+            className="ghost-btn"
+            onClick={() => void handleDryRun()}
+            disabled={testing}
+          >
+            {testing ? dict.studio.testingBtn : dict.studio.testBtn}
+          </button>
+
+          <button type="submit" className="primary-btn" disabled={submitting}>
+            {submitting
+              ? dict.studio.savingBtn
+              : editingWorkflow
+                ? dict.studio.updateBtn
+                : dict.studio.saveBtn}
+          </button>
+        </div>
+      </form>
+
+      {errorMsg && (
+        <div role="alert" className="error-summary" style={{ marginBottom: 0 }}>
+          {errorMsg}
+        </div>
+      )}
+
+      <div className="studio-canvas-shell">
+        {showPicker && (
+          <div className="studio-picker-popover" role="menu" aria-label={dict.studio.pickerAria}>
+            <button type="button" className="palette-item" onClick={addCondition}>
+              <strong style={{ width: 24, color: 'var(--color-running)' }}>
+                {dict.studio.ifBadge}
+              </strong>
+              <span>{dict.studio.conditionItem}</span>
+            </button>
+
+            {reactionServices.map((srv) => (
+              <button
+                key={srv.name}
+                type="button"
+                className="palette-item"
+                onClick={() => addReaction(srv.name)}
+              >
+                <ServiceGlyph name={resolveServiceIcon(srv.name)} />
+                <span>{srv.displayName ?? formatServiceLabel(srv.name, locale)}</span>
+              </button>
+            ))}
+          </div>
+        )}
+
+        <ReactFlow
+          className={theme}
+          nodes={nodesWithCallbacks}
+          edges={edges}
+          nodeTypes={STUDIO_NODE_TYPES}
+          onNodesChange={onNodesChange}
+          onEdgesChange={onEdgesChange}
+          onConnect={onConnect}
+          onNodeClick={(_e, node) => {
+            setSelectedId(node.id);
+            setShowPicker(false);
+          }}
+          onPaneClick={() => {
+            setSelectedId(null);
+            setShowPicker(false);
+          }}
+          fitView
+          fitViewOptions={{ padding: 0.35, maxZoom: 1.05 }}
+          deleteKeyCode={['Backspace', 'Delete']}
+        >
+          <Background
+            variant={BackgroundVariant.Dots}
+            gap={22}
+            size={1.2}
+            color="var(--color-outline-soft)"
+          />
+          <Controls showInteractive={false} />
+        </ReactFlow>
+
+        {selectedNode && (
+          <aside className="studio-drawer" aria-label={dict.studio.drawerAria}>
+            <div className="studio-drawer-header">
+              <h2 className="routine-title">
+                {selectedNode.data.kind === 'trigger'
+                  ? dict.studio.nodeTitles.trigger
+                  : selectedNode.data.kind === 'condition'
+                    ? dict.studio.nodeTitles.condition
+                    : dict.studio.nodeTitles.reaction}
+              </h2>
+              <button
+                type="button"
+                className="ghost-btn"
+                style={{ minHeight: 30, padding: '4px 10px' }}
+                onClick={() => setSelectedId(null)}
+              >
+                {dict.common.close}
+              </button>
+            </div>
+
+            {selectedNode.data.kind === 'trigger' && (
+              <>
+                <div className="form-group" style={{ marginBottom: 0 }}>
+                  <label className="form-label" htmlFor="dr-trig-srv">
+                    {dict.studio.fields.service}
+                  </label>
+                  <select
+                    id="dr-trig-srv"
+                    className="form-select"
+                    value={selectedNode.data.service}
+                    onChange={(e) => {
+                      const srv = triggerServices.find((s) => s.name === e.target.value);
+                      updateNodeData(selectedNode.id, {
+                        service: e.target.value,
+                        action: srv?.actions[0]?.name ?? '',
+                      });
+                    }}
+                  >
+                    {triggerServices.map((s) => (
+                      <option key={s.name} value={s.name}>
+                        {s.displayName ?? formatServiceLabel(s.name, locale)}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div className="form-group" style={{ marginBottom: 0 }}>
+                  <label className="form-label" htmlFor="dr-trig-act">
+                    {dict.studio.fields.event}
+                  </label>
+                  <select
+                    id="dr-trig-act"
+                    className="form-select"
+                    value={selectedNode.data.action}
+                    onChange={(e) =>
+                      updateNodeData(selectedNode.id, { action: e.target.value })
+                    }
+                  >
+                    {triggerServices
+                      .find((s) => s.name === selectedNode.data.service)
+                      ?.actions.map((act) => (
+                        <option key={act.name} value={act.name}>
+                          {act.description}
+                        </option>
+                      ))}
+                  </select>
+                </div>
+
+                <div className="form-group" style={{ marginBottom: 0 }}>
+                  <label className="form-label" htmlFor="dr-trig-target">
+                    {dict.studio.fields.sourceFilter}
+                  </label>
+                  <input
+                    id="dr-trig-target"
+                    className="form-input"
+                    value={selectedNode.data.target}
+                    onChange={(e) =>
+                      updateNodeData(selectedNode.id, { target: e.target.value })
+                    }
+                  />
+                </div>
+              </>
+            )}
+
+            {selectedNode.data.kind === 'condition' && (
+              <>
+                <div className="form-group" style={{ marginBottom: 0 }}>
+                  <label className="form-label" htmlFor="dr-cond-field">
+                    {dict.studio.fields.field}
+                  </label>
+                  <select
+                    id="dr-cond-field"
+                    className="form-select"
+                    value={selectedNode.data.field}
+                    onChange={(e) =>
+                      updateNodeData(selectedNode.id, { field: e.target.value })
+                    }
+                  >
+                    {availableFields.map((f) => (
+                      <option key={f} value={`trigger.${f}`}>
+                        {fmt(dict.studio.triggerFieldPrefix, { field: f })}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div className="form-group" style={{ marginBottom: 0 }}>
+                  <label className="form-label" htmlFor="dr-cond-op">
+                    {dict.studio.fields.operator}
+                  </label>
+                  <select
+                    id="dr-cond-op"
+                    className="form-select"
+                    value={selectedNode.data.operator}
+                    onChange={(e) =>
+                      updateNodeData(selectedNode.id, {
+                        operator: e.target.value as ConditionOperator,
+                      })
+                    }
+                  >
+                    {OPERATOR_KEYS.map((op) => (
+                      <option key={op} value={op}>
+                        {dict.studio.operators[op]}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                {selectedNode.data.operator !== 'exists' &&
+                  selectedNode.data.operator !== 'is_empty' && (
+                    <div className="form-group" style={{ marginBottom: 0 }}>
+                      <label className="form-label" htmlFor="dr-cond-val">
+                        {dict.studio.fields.value}
+                      </label>
+                      <input
+                        id="dr-cond-val"
+                        className="form-input"
+                        value={selectedNode.data.value}
+                        onChange={(e) =>
+                          updateNodeData(selectedNode.id, { value: e.target.value })
+                        }
+                      />
+                    </div>
+                  )}
+
+                <div className="token-row">
+                  <button
+                    type="button"
+                    className="token-chip"
+                    onClick={() => handleQuickAppend(selectedNode.id, 'true')}
+                  >
+                    {dict.studio.branchThenBtn}
+                  </button>
+                  <button
+                    type="button"
+                    className="token-chip"
+                    onClick={() => handleQuickAppend(selectedNode.id, 'false')}
+                  >
+                    {dict.studio.branchElseBtn}
+                  </button>
+                </div>
+
+                <button
+                  type="button"
+                  className="danger-btn"
+                  onClick={() => removeNode(selectedNode.id)}
+                >
+                  {dict.common.delete}
+                </button>
+              </>
+            )}
+
+            {selectedNode.data.kind === 'reaction' && (
+              <>
+                <div className="form-group" style={{ marginBottom: 0 }}>
+                  <label className="form-label" htmlFor="dr-react-srv">
+                    {dict.studio.fields.service}
+                  </label>
+                  <select
+                    id="dr-react-srv"
+                    className="form-select"
+                    value={selectedNode.data.service}
+                    onChange={(e) => {
+                      const srv = reactionServices.find((s) => s.name === e.target.value);
+                      updateNodeData(selectedNode.id, {
+                        service: e.target.value,
+                        reaction: srv?.reactions[0]?.name ?? '',
+                      });
+                    }}
+                  >
+                    {reactionServices.map((s) => (
+                      <option key={s.name} value={s.name}>
+                        {s.displayName ?? formatServiceLabel(s.name, locale)}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div className="form-group" style={{ marginBottom: 0 }}>
+                  <label className="form-label" htmlFor="dr-react-act">
+                    {dict.studio.fields.action}
+                  </label>
+                  <select
+                    id="dr-react-act"
+                    className="form-select"
+                    value={selectedNode.data.reaction}
+                    onChange={(e) =>
+                      updateNodeData(selectedNode.id, { reaction: e.target.value })
+                    }
+                  >
+                    {reactionServices
+                      .find((s) => s.name === selectedNode.data.service)
+                      ?.reactions.map((r) => (
+                        <option key={r.name} value={r.name}>
+                          {r.description}
+                        </option>
+                      ))}
+                  </select>
+                </div>
+
+                <div className="form-group" style={{ marginBottom: 0 }}>
+                  <label className="form-label" htmlFor="dr-react-target">
+                    {dict.studio.fields.destination}
+                  </label>
+                  <input
+                    id="dr-react-target"
+                    className="form-input"
+                    value={selectedNode.data.target}
+                    onChange={(e) =>
+                      updateNodeData(selectedNode.id, { target: e.target.value })
+                    }
+                  />
+                </div>
+
+                <div className="form-group" style={{ marginBottom: 0 }}>
+                  <label className="form-label" htmlFor="dr-react-tpl">
+                    {dict.studio.fields.messageData}
+                  </label>
+                  <textarea
+                    id="dr-react-tpl"
+                    className="form-textarea"
+                    value={selectedNode.data.template}
+                    onChange={(e) =>
+                      updateNodeData(selectedNode.id, { template: e.target.value })
+                    }
+                  />
+                  <div className="token-row">
+                    {availableFields.map((field) => (
+                      <button
+                        key={field}
+                        type="button"
+                        className="token-chip"
+                        onClick={() =>
+                          updateNodeData(selectedNode.id, {
+                            template:
+                              `${selectedNode.data.template} {{ trigger.${field} }}`.trim(),
+                          })
+                        }
+                      >
+                        {fmt(dict.studio.tokenChipPrefix, { field })}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <button
+                  type="button"
+                  className="danger-btn"
+                  onClick={() => removeNode(selectedNode.id)}
+                >
+                  {dict.common.delete}
+                </button>
+              </>
+            )}
+          </aside>
+        )}
+      </div>
+    </section>
+  );
+}
+
+export function WorkflowStudioView(props: WorkflowStudioViewProps) {
+  return (
+    <ReactFlowProvider>
+      <StudioInner key={props.editingWorkflow?.id ?? 'new'} {...props} />
+    </ReactFlowProvider>
+  );
+}

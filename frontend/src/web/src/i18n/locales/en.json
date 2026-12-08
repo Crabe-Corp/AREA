@@ -1,0 +1,741 @@
+{
+  "common": {
+    "brand": "Solar",
+    "brandArea": "Solar · AREA",
+    "langCode": "EN",
+    "switchToLang": "FR",
+    "switchLangAria": "Switch interface language to French (FR)",
+    "close": "Close",
+    "cancel": "Cancel",
+    "confirm": "Confirm",
+    "delete": "Delete",
+    "edit": "Edit",
+    "save": "Save",
+    "new": "New",
+    "or": "or",
+    "emptyDash": "—"
+  },
+  "routes": {
+    "titles": {
+      "accueil": "Home · Solar",
+      "builder": "Workflow Studio · Solar",
+      "routines": "My Routines · Solar",
+      "explorer": "Explore · Solar",
+      "services": "OAuth2 Services · Solar",
+      "settings": "Settings & GDPR · Solar",
+      "accessibilite": "WCAG 2.1 AA Accessibility · Solar",
+      "cgu": "Terms of Service · Solar",
+      "confidentialite": "Privacy & GDPR · Solar",
+      "aide": "Help & Status · Solar",
+      "login": "Sign In · Solar",
+      "register": "Create Account · Solar"
+    },
+    "headers": {
+      "routines": {
+        "title": "Routines",
+        "subtitle": "Enable, inspect, or test your automations."
+      },
+      "explorer": {
+        "title": "Explore",
+        "subtitle": "Ready-to-use templates activated in one click."
+      },
+      "services": {
+        "title": "Services",
+        "subtitle": "Applications connected to your account."
+      },
+      "settings": {
+        "title": "Settings",
+        "subtitle": "Profile, display, server connection, and GDPR data."
+      },
+      "accessibilite": {
+        "title": "Accessibility",
+        "subtitle": "Visual preferences and WCAG 2.1 AA compliance."
+      },
+      "cgu": {
+        "title": "Terms & Legal Notice",
+        "subtitle": "Contractual framework and legal information."
+      },
+      "confidentialite": {
+        "title": "Privacy & GDPR",
+        "subtitle": "Data processing register and user rights."
+      },
+      "aide": {
+        "title": "Help & Status",
+        "subtitle": "Server diagnostics and available variables."
+      }
+    }
+  },
+  "nav": {
+    "skipToContent": "Skip to main content",
+    "sidebarAria": "Main navigation",
+    "menuAria": "Menu",
+    "items": {
+      "accueil": "Home",
+      "builder": "Studio",
+      "routines": "Routines",
+      "explorer": "Explore",
+      "services": "Services"
+    },
+    "accountSettingsAria": "Account settings",
+    "settingsMeta": "Settings",
+    "logoutAria": "Sign out",
+    "loginBtn": "Sign in",
+    "greeting": "Hello {name}",
+    "guestName": "Guest",
+    "tagline": "Fewer tasks, more time.",
+    "enableDarkThemeAria": "Switch to dark theme",
+    "enableLightThemeAria": "Switch to light theme",
+    "notificationsCountAria": "Notifications ({count})",
+    "recentActivity": "Recent activity",
+    "defaultEvent": "Event"
+  },
+  "footer": {
+    "footerAria": "Footer",
+    "linksAria": "Useful links",
+    "links": {
+      "accessibilite": "Accessibility",
+      "cgu": "Terms",
+      "confidentialite": "Privacy",
+      "aide": "Help"
+    }
+  },
+  "status": {
+    "success": "Succeeded",
+    "failed": "Failed",
+    "running": "Running",
+    "pending": "Pending",
+    "skipped": "Skipped (condition)",
+    "deferred": "Deferred"
+  },
+  "home": {
+    "quickCreateAria": "Quick creation",
+    "ctaTitle": "What if it ran on its own?",
+    "ctaSubtitle": "Connect a trigger and reactions on the visual canvas.",
+    "newRoutineBtn": "New routine",
+    "activeRoutinesAria": "Active routines",
+    "myRoutinesTitle": "My routines",
+    "activeCountSingle": "{count} active",
+    "activeCountPlural": "{count} active",
+    "toggleWorkflowAria": "Enable {name}",
+    "recentActivityAria": "Recent activity",
+    "meanwhileTitle": "Meanwhile...",
+    "defaultExecution": "Execution"
+  },
+  "auth": {
+    "themeDarkShortAria": "Dark theme",
+    "themeLightShortAria": "Light theme",
+    "providers": {
+      "github": "GitHub",
+      "google": "Google"
+    },
+    "login": {
+      "heading": "Sign in",
+      "subtitle": "Access your Solar automations.",
+      "emailLabel": "Email",
+      "passwordLabel": "Password",
+      "passwordPlaceholder": "Password",
+      "submitBtn": "Sign in",
+      "submittingBtn": "Signing in...",
+      "createAccountBtn": "Create an account",
+      "demoAccessBtn": "Demo access",
+      "validationError": "Enter a valid email address and your password.",
+      "fallbackError": "Unable to sign in.",
+      "sessionOpenedNote": "Session started for {name}",
+      "oidcConnectedNote": "Signed in with {provider}",
+      "demoConnectedNote": "Alex demo session connected"
+    },
+    "register": {
+      "heading": "Create an account",
+      "subtitle": "Start your Solar workspace in seconds.",
+      "firstNameLabel": "First name",
+      "emailLabel": "Email",
+      "passwordLabel": "Password",
+      "passwordPlaceholder": "8 characters min.",
+      "acceptPrefix": "I accept the ",
+      "termsLink": "Terms",
+      "andText": " and the ",
+      "privacyLink": "GDPR Policy",
+      "dotSuffix": ".",
+      "submitBtn": "Sign up",
+      "submittingBtn": "Creating...",
+      "alreadyAccount": "Already have an account? ",
+      "signInBtn": "Sign in",
+      "nameEmailError": "Enter your first name and a valid email address.",
+      "passwordError": "Password must be at least 8 characters long.",
+      "termsError": "Accept the Terms to continue.",
+      "fallbackError": "Unable to create account.",
+      "accountCreatedNote": "Account created for {name}",
+      "oidcRegisteredNote": "Registered with {provider}"
+    }
+  },
+  "studio": {
+    "defaultRoutineName": "New routine",
+    "pageAria": "Workflow creation studio",
+    "nameAria": "Routine name",
+    "namePlaceholder": "Routine name...",
+    "nodeBtn": "Node",
+    "testBtn": "Test",
+    "testingBtn": "Testing...",
+    "saveBtn": "Save",
+    "updateBtn": "Update",
+    "savingBtn": "Saving...",
+    "pickerAria": "Add a node",
+    "ifBadge": "IF",
+    "conditionItem": "Logical condition",
+    "drawerAria": "Node configuration",
+    "nodeTitles": {
+      "trigger": "Trigger",
+      "condition": "IF Condition",
+      "reaction": "Reaction"
+    },
+    "fields": {
+      "service": "Service",
+      "event": "Event",
+      "sourceFilter": "Source / filter",
+      "field": "Field",
+      "operator": "Operator",
+      "value": "Value",
+      "action": "Action",
+      "destination": "Destination",
+      "messageData": "Message / Payload"
+    },
+    "branchThenBtn": "+ THEN branch",
+    "branchElseBtn": "+ ELSE branch",
+    "tokenChipPrefix": "+ {field}",
+    "triggerFieldPrefix": "trigger.{field}",
+    "operators": {
+      "eq": "equals",
+      "neq": "not equal to",
+      "contains": "contains",
+      "not_contains": "does not contain",
+      "gt": "greater than",
+      "lt": "less than",
+      "exists": "exists",
+      "is_empty": "is empty"
+    },
+    "flowNodes": {
+      "addNextAria": "Add next node",
+      "conditionTitle": "Condition",
+      "addTrueAria": "Add on TRUE branch",
+      "chainReactionAria": "Chain a reaction",
+      "plusSymbol": "+"
+    },
+    "errors": {
+      "missingTrigger": "Add a trigger to the workflow.",
+      "missingReaction": "Connect at least one reaction to the trigger or an IF/ELSE branch.",
+      "incompleteFlow": "Incomplete workflow.",
+      "saveFailed": "Unable to save the routine."
+    }
+  },
+  "routines": {
+    "sectionAria": "All routines",
+    "filterAria": "Filter by state",
+    "filters": {
+      "all": "All ({count})",
+      "active": "Active ({count})",
+      "paused": "Paused ({count})"
+    },
+    "newRoutineBtn": "New routine",
+    "ifChip": "IF",
+    "activityBtn": "Activity",
+    "deleteAria": "Delete {name}",
+    "toggleAria": "Enable {name}",
+    "detailsAria": "Details for {name}",
+    "detailTabAria": "Detail section",
+    "tabs": {
+      "logs": "Logs",
+      "hook": "Hook ({mode})"
+    },
+    "actions": {
+      "execute": "Execute",
+      "executing": "Executing...",
+      "dryRun": "Dry-run",
+      "simulating": "Simulating...",
+      "preflight": "Diagnostics"
+    },
+    "preflightOk": "Preflight checks passed (structure, strict parameters, and interpolations).",
+    "emptyLogs": "No executions recorded for this routine yet.",
+    "durationPrefix": "{ms} ms · ",
+    "stepFallback": "step {index}",
+    "stepStatusFallback": "ok",
+    "loadOlder": "Load older executions",
+    "loading": "Loading...",
+    "hook": {
+      "unavailable": "Hook unavailable.",
+      "updatedNotice": "Trigger configuration updated.",
+      "updateFailed": "Failed to update hook.",
+      "pollSkippedInactive": "Poll skipped: enable the routine before running a cycle.",
+      "pollSummary": "Cycle completed ({status}) · {fetched} fetched, {dispatched} dispatched, {dedup} deduplicated.",
+      "pollFailed": "Manual poll failed.",
+      "secretRotatedNotice": "New HMAC-SHA256 secret generated (shown once).",
+      "secretRotateFailed": "Unable to generate webhook secret.",
+      "copiedNotice": "{label} copied to clipboard.",
+      "modeChip": "Mode: {mode}",
+      "intervalChip": "Interval: {sec}s",
+      "lastPollChip": "Last poll: {time}",
+      "errorsChip": "Errors: {count}",
+      "modeLabel": "Mode",
+      "webhookMode": "HMAC Webhook",
+      "pollingMode": "Periodic polling",
+      "intervalLabel": "Interval (s)",
+      "applyBtn": "Apply",
+      "pollNowBtn": "Poll now",
+      "pollingNowBtn": "Polling...",
+      "copyWebhookUrlBtn": "Copy Webhook URL",
+      "webhookUrlLabel": "Webhook URL",
+      "rotateSecretBtn": "Rotate HMAC secret",
+      "generateSecretBtn": "Generate HMAC secret",
+      "copySecretBtn": "Copy {preview}…",
+      "secretLabel": "HMAC Secret"
+    }
+  },
+  "explorer": {
+    "sectionAria": "Solar template catalog",
+    "categoriesAria": "Categories",
+    "categories": {
+      "all": "All",
+      "tech": "Tech & DevOps",
+      "productivity": "Productivity",
+      "communication": "Communication"
+    },
+    "useTemplateBtn": "Use this template",
+    "templates": {
+      "tpl-cron-discord": {
+        "name": "Daily team stand-up reminder (Cron)",
+        "description": "Posts an automated reminder to Discord every weekday morning."
+      },
+      "tpl-pr-deploy": {
+        "name": "Jenkins preview deploy on GitHub PR",
+        "description": "Triggers a Jenkins pipeline whenever a Pull Request is opened."
+      },
+      "tpl-mail-calendar": {
+        "name": "Calendar meeting from Gmail",
+        "description": "Schedules a Calendar event whenever an email mentions \"Meeting\"."
+      },
+      "tpl-discord-issue": {
+        "name": "Discord bug report to GitHub Issue",
+        "description": "Turns a Discord message tagged [BUG] into a GitHub issue."
+      }
+    }
+  },
+  "services": {
+    "sectionAria": "Connected services",
+    "connectedBadge": "Connected",
+    "availableChip": "Available",
+    "fallbackDesc": "{name} integration",
+    "disconnectBtn": "Disconnect",
+    "connectBtn": "Connect",
+    "catalog": {
+      "github": {
+        "displayName": "GitHub",
+        "description": "Automated Pull Request webhooks, issues, and comments.",
+        "actions": {
+          "pull_request_opened": "When a Pull Request is opened on a repository",
+          "issue_created": "When a new issue is created"
+        },
+        "reactions": {
+          "create_issue": "Create a GitHub issue",
+          "comment_pr_or_issue": "Post a comment on the PR or issue"
+        }
+      },
+      "discord": {
+        "displayName": "Discord",
+        "description": "Real-time team notifications and channel message listeners.",
+        "actions": {
+          "new_message": "When a message is posted in a channel"
+        },
+        "reactions": {
+          "send_message": "Send a message to a Discord channel"
+        }
+      },
+      "schedule": {
+        "displayName": "Cron Scheduler",
+        "description": "Built-in recurring trigger (5-field Cron or fixed interval).",
+        "actions": {
+          "cron": "Periodic Cron schedule (no token required)",
+          "interval": "Trigger every N seconds"
+        },
+        "reactions": {}
+      },
+      "google": {
+        "displayName": "Google Workspace",
+        "description": "Gmail invoice detection, email sending, and Google Calendar events.",
+        "actions": {
+          "new_email": "When a new email arrives in Gmail"
+        },
+        "reactions": {
+          "send_email": "Send an email via Gmail",
+          "create_event": "Create a Google Calendar event"
+        }
+      },
+      "notion": {
+        "displayName": "Notion",
+        "description": "Structured archiving of invoices, tickets, and project notes.",
+        "actions": {
+          "new_database_item": "When an entry is added to a Notion database"
+        },
+        "reactions": {
+          "create_database_item": "Create an item in a Notion database"
+        }
+      },
+      "jenkins": {
+        "displayName": "Jenkins",
+        "description": "CI/CD build monitoring and remote pipeline triggers.",
+        "actions": {
+          "build_finished": "When a Jenkins job completes",
+          "deployment_started": "When a deployment starts"
+        },
+        "reactions": {
+          "trigger_job": "Trigger a Jenkins pipeline"
+        }
+      }
+    }
+  },
+  "settings": {
+    "profile": {
+      "tag": "Account & Session · MVP-07",
+      "title": "User profile",
+      "guestChip": "Guest mode",
+      "displayNameLabel": "Display name",
+      "emailLabel": "Email address",
+      "localeLabel": "Workspace language (i18n · FIN-04)",
+      "localeFr": "Français (fr)",
+      "localeEn": "English (en)",
+      "saveBtn": "Save profile",
+      "logoutBtn": "Sign out",
+      "guestHint": "No authenticated session active. Sign in to sync your routines with the Solar server.",
+      "goToLoginBtn": "Go to sign in",
+      "createAccountBtn": "Create an account",
+      "validationError": "Enter a name (2 characters min.) and a valid email address.",
+      "savedFeedback": "Profile changes saved.",
+      "updatedNote": "Profile updated ({name})",
+      "loggedOutNote": "Session signed out"
+    },
+    "appearance": {
+      "tag": "AREA Design System · WCAG 2.1 AA",
+      "title": "Appearance & Accessibility",
+      "darkThemeTitle": "Instrumental dark theme",
+      "darkThemeHint": "Switch between Light Background (#F4F7FC) and Dark Background (#101824).",
+      "darkThemeAria": "Enable dark theme",
+      "reducedMotionTitle": "Disable orbital transitions",
+      "reducedMotionHint": "Turns off 8 px parallax and page slide animations (≤ 180 ms).",
+      "reducedMotionAria": "Disable transitions and motion",
+      "highContrastTitle": "Reinforced borders (2 px)",
+      "highContrastHint": "Increases border thickness on cards, fields, and buttons.",
+      "highContrastAria": "Enable reinforced borders",
+      "fontScaleLabel": "Typographic scale",
+      "fontScale100": "100% — Standard Roboto size",
+      "fontScale115": "115% — Enlarged reading",
+      "fontScale130": "130% — Maximum visual comfort",
+      "a11yStatementLink": "Read the full WCAG 2.1 AA accessibility statement →"
+    },
+    "server": {
+      "tag": "Server & Portability · ENG-TEMPLATES",
+      "title": "Backend API & JSON Templates",
+      "apiUrlLabel": "Solar application server URL (empty = local :8080 proxy)",
+      "apiUrlPlaceholder": "e.g. http://localhost:8080",
+      "testConnectionBtn": "Test /about.json connection",
+      "resetSeedBtn": "Reset DB seed",
+      "probeOffline": "Server unreachable: automatically using local demo database.",
+      "probeOnline": "Server connected (/about.json) · {count} services available.",
+      "resetError": "Unable to reset test data.",
+      "resetFeedback": "Test data reset from database seeder.",
+      "portabilityDivider": "Secret-free workflow portability",
+      "exportBtn": "Export routines (.json)",
+      "importBtn": "Import .json file",
+      "exportedFeedback": "{count} routine(s) exported without any secret tokens.",
+      "importInvalidArray": "Invalid JSON file: missing or empty \"workflows\" array.",
+      "importNoValidRoutine": "No valid Solar routine detected in this file.",
+      "importedFeedback": "{count} routine(s) imported successfully.",
+      "importFailed": "JSON import failed."
+    },
+    "gdpr": {
+      "tag": "Privacy & Compliance · SEC-GDPR",
+      "title": "Personal Data & Right to Erasure",
+      "legalBasis": "GDPR Art. 20 — Right to data portability",
+      "description": "Under Articles 17 and 20 of the GDPR, you can download a complete copy of your data (profile, connector statuses without secret tokens, workflows, and logs) or permanently delete your account.",
+      "exportArchiveBtn": "Export my GDPR data (JSON)",
+      "privacyPolicyBtn": "Privacy policy",
+      "deleteAccountBtn": "Delete my account (DELETE /me)",
+      "confirmPromptPrefix": "Type ",
+      "confirmWord": "DELETE",
+      "confirmPromptSuffix": " to confirm irreversible erasure:",
+      "confirmError": "Type the exact word DELETE to confirm account closure.",
+      "archiveFeedback": "Personal GDPR archive generated and downloaded as JSON.",
+      "accountDeletedNote": "Account deleted under GDPR right to erasure"
+    }
+  },
+  "help": {
+    "statusTag": "Service discovery · /about.json contract",
+    "statusTitle": "Solar application server status",
+    "modeChip": "Mode: {mode}",
+    "hostChip": "Client host: {host}",
+    "defaultHost": "127.0.0.1",
+    "clockChip": "Server clock: {time}",
+    "autonomousClock": "Autonomous local mode",
+    "servicesCountChip": "{count} services listed",
+    "schedulerChip": "Hooks scheduler: {status}",
+    "schedulerLocal": "local",
+    "schedulerDisabled": "disabled",
+    "refreshBtn": "Refresh /about.json",
+    "configureUrlBtn": "Configure API server URL",
+    "guideAria": "3-step getting started guide",
+    "steps": {
+      "oneTag": "Step 01",
+      "oneTitle": "Connect your services",
+      "oneText": "Authorize GitHub, Google Workspace, Discord, Notion, or Jenkins via OAuth2 PKCE or dedicated token in the Services tab.",
+      "oneBtn": "Open Services",
+      "twoTag": "Step 02",
+      "twoTitle": "Filter with an IF Condition",
+      "twoText": "Pick a trigger event and optionally add a typed condition (eq, contains, exists) on incoming payload fields.",
+      "twoBtn": "Browse templates",
+      "threeTag": "Step 03",
+      "threeTitle": "Chain interpolated REActions",
+      "threeText": "Combine sequential reactions injecting safe placeholders such as {{ trigger.title }} or {{ trigger.url }}.",
+      "threeBtn": "Open Studio"
+    },
+    "catalogTag": "Dynamic registry",
+    "catalogTitle": "Available Actions, Variables & REActions Catalog",
+    "table": {
+      "service": "Service",
+      "actions": "Triggers (Actions)",
+      "variables": "Interpolated variables",
+      "reactions": "Available reactions",
+      "dynamicPayload": "Dynamic payload"
+    }
+  },
+  "accessibility": {
+    "controlsTag": "Instant customization · WCAG 2.1 AA",
+    "controlsTitle": "Adapt the display to your comfort",
+    "controlsIntro": "These preferences apply immediately across every page (including Sign In and Sign Up) and are saved locally in your browser.",
+    "fontScaleGroupAria": "Text scale",
+    "fontScales": {
+      "100": "100% size",
+      "115": "115% size",
+      "130": "130% size"
+    },
+    "switchToDarkBtn": "Switch to Dark mode (#101824)",
+    "switchToLightBtn": "Switch to Light mode (#F4F7FC)",
+    "reducedMotionTitle": "Reduced motion (zero parallax or transitions)",
+    "reducedMotionHint": "Automatically complements the system prefers-reduced-motion setting.",
+    "reducedMotionAria": "Enable reduced motion mode",
+    "highContrastTitle": "High-visibility borders (2 px)",
+    "highContrastHint": "Increases border thickness across cards, forms, and controls.",
+    "highContrastAria": "Enable high-visibility borders",
+    "statementTag": "Compliance statement · FIN-05",
+    "statementTitle": "Accessibility Commitment — AREA Charter (WCAG 2.1 AA)",
+    "statementIntro": "The Solar team designs the Web client and Android mobile app under the AREA design system to ensure equitable access for screen reader users, keyboard-only navigation, typographic zoom up to 200%, and color-vision deficiencies.",
+    "sec1Title": "1. Color independence and color blindness (Criterion 1.4.1)",
+    "sec1Bullet1": "The AREA palette deliberately avoids standard red/green pairs in favor of distinct hues and luminance levels: petrol blue (#205C78) for success, plum (#773D82) for errors, and ochre (#795200) for running states.",
+    "sec1Bullet2": "No status relies on color alone: every badge pairs a dedicated vector icon (✓, !, ◷) with an explicit text label.",
+    "sec2Title": "2. Measured contrast ratios (Criteria 1.4.3 & 1.4.11)",
+    "table": {
+      "role": "Semantic role",
+      "light": "Light Theme",
+      "dark": "Dark Theme",
+      "ratio": "L / D Contrast",
+      "compliance": "Compliance"
+    },
+    "contrasts": [
+      {
+        "role": "Primary",
+        "light": "#234B89",
+        "dark": "#A8C8FF",
+        "ratio": "8.02:1 / 8.87:1",
+        "criterion": "AAA (1.4.6)"
+      },
+      {
+        "role": "Main text / On surface",
+        "light": "#172338",
+        "dark": "#EDF3FC",
+        "ratio": "14.66:1 / 13.51:1",
+        "criterion": "AAA (1.4.6)"
+      },
+      {
+        "role": "Secondary text",
+        "light": "#4C5B70",
+        "dark": "#B8C7D9",
+        "ratio": "6.44:1 / 8.81:1",
+        "criterion": "AA+ (1.4.3)"
+      },
+      {
+        "role": "Instrumental success (no standard green)",
+        "light": "#205C78",
+        "dark": "#83CAE3",
+        "ratio": "6.83:1 / 8.27:1",
+        "criterion": "AA+ (1.4.1 & 1.4.3)"
+      },
+      {
+        "role": "Error & alert (no standard red)",
+        "light": "#773D82",
+        "dark": "#E0ADEB",
+        "ratio": "7.05:1 / 8.14:1",
+        "criterion": "AAA (1.4.1 & 1.4.6)"
+      },
+      {
+        "role": "Running / In progress",
+        "light": "#795200",
+        "dark": "#F2CE84",
+        "ratio": "6.48:1 / 10.00:1",
+        "criterion": "AA+ (1.4.3)"
+      },
+      {
+        "role": "Instrumental outline",
+        "light": "#6D7B8E",
+        "dark": "#8798B0",
+        "ratio": "4.01:1 / 5.13:1",
+        "criterion": "AA Non-text ≥ 3:1 (1.4.11)"
+      }
+    ],
+    "sec3Title": "3. Keyboard navigation, touch targets & ARIA semantics (Criteria 2.1.1, 2.4.7, 2.5.5, 4.1.2)",
+    "sec3Bullets": [
+      "Skip link: available at the top of every page (\"Skip to main content\") and revealed on the first Tab press.",
+      "Visible focus ring: crisp 2 px outline across all interactive controls, including configuration drawers.",
+      "Sized targets: buttons, inputs, and tabs maintain accessible hit areas; role=\"switch\" toggles provide a generous interactive zone.",
+      "Keyboard dismissal: pressing Escape closes the notification center.",
+      "Accessible forms: every input has an explicit label, password-manager-friendly autoComplete attributes, and a focused error summary (role=\"alert\") on invalid submission."
+    ],
+    "sec4Title": "4. Audited scope & Reporting",
+    "sec4Text": "Covered screens: Sign In (/login), Sign Up (/register), Home (/), Routines (/routines), Solar Studio (/builder), Explore (/explorer), OAuth2 Services (/services), and GDPR Settings (/settings). Report any accessibility barrier to: accessibility@solar.epitech.eu."
+  },
+  "legal": {
+    "tabsAria": "Legal and GDPR documents",
+    "cguTab": "Terms of Service & Legal Notice",
+    "privacyTab": "Privacy Policy & GDPR",
+    "cgu": {
+      "tag": "Contractual framework · Last updated: December 2026",
+      "title": "Terms of Service & Legal Notice",
+      "sec1Title": "1. Purpose of the Solar platform",
+      "sec1Text": "The Solar platform (Epitech AREA — Action · REAction project) provides an automation engine enabling authenticated users to connect events from third-party services (triggers) to one or more automated actions (reactions) across Web and Android mobile clients.",
+      "sec2Title": "2. Account creation and access security",
+      "sec2Bullets": [
+        "Creating and running workflows requires a verified local account (minimum 8-character password) or federated OIDC sign-in (GitHub, Google).",
+        "Users remain responsible for keeping their session confidential and managing OAuth2 permissions granted to external connectors. Any connector can be revoked at any time from the Services tab."
+      ],
+      "sec3Title": "3. Fair automation usage & network security (SEC-SSRF)",
+      "sec3Bullets": [
+        "Configuring routines designed to flood third-party APIs, bypass rate limits, trigger infinite execution loops, or target private/internal network addresses (loopback, cloud metadata) is strictly prohibited.",
+        "The Solar engine enforces purely declarative interpolation ({{ trigger.key }}) without arbitrary code evaluation and automatically blocks non-compliant outbound requests."
+      ],
+      "sec4Title": "4. Intellectual property & Open-source licenses",
+      "sec4Text": "The AREA graphical interface, React/TypeScript source code, and FastAPI engine are developed within the Epitech Tek3 curriculum. The Roboto typeface is distributed under the Apache 2.0 open license. Third-party trademarks (GitHub, Google Workspace, Discord, Notion, Jenkins) belong to their respective owners.",
+      "sec5Title": "5. Legal notice",
+      "sec5Bullets": [
+        "Publisher: Solar project team (Crabe-Corp) — Epitech Technology 3rd-year curriculum.",
+        "Hosting: Containerized Docker Compose / Nginx infrastructure (local deployment or demo cluster).",
+        "Technical contact: contact@solar.epitech.eu"
+      ]
+    },
+    "privacy": {
+      "tag": "Data protection · SEC-GDPR & SEC-CRYPTO compliance",
+      "title": "Privacy Policy & GDPR Register",
+      "intro": "Solar applies data minimization by design (Privacy by Design): only information strictly required for authentication and executing user-configured routines is retained. No personal data is ever sold, rented, or used for advertising.",
+      "sec1Title": "1. Processed data inventory",
+      "table": {
+        "category": "Category",
+        "fields": "Covered data",
+        "purpose": "Purpose",
+        "retention": "Retention"
+      },
+      "inventory": [
+        {
+          "category": "Identity & Account",
+          "fields": "Name, email address, password hash, locale (fr/en)",
+          "purpose": "JWT / OIDC authentication and i18n personalization",
+          "retention": "Until account deletion (DELETE /me)"
+        },
+        {
+          "category": "Delegated OAuth2 tokens",
+          "fields": "AES-256-GCM encrypted access & refresh tokens, granted scopes",
+          "purpose": "Autonomous execution of authorized Actions and REActions",
+          "retention": "Immediate revocation when disconnecting the service"
+        },
+        {
+          "category": "Workflow definitions",
+          "fields": "JSONB structure (Trigger, IF/ELSE Condition, REActions)",
+          "purpose": "Declarative orchestration of Solar automations",
+          "retention": "Until routine or account deletion"
+        },
+        {
+          "category": "Execution logs",
+          "fields": "Status, duration (ms), timestamp, secret-free diagnostic message",
+          "purpose": "Instrumental monitoring (\"Meanwhile...\") and auditing",
+          "retention": "30-day rolling retention"
+        }
+      ],
+      "sec2Title": "2. Token encryption and secret-free logs",
+      "sec2Bullets": [
+        "Delegated OAuth2 tokens and API keys are encrypted at rest in PostgreSQL using authenticated AES-256-GCM encryption.",
+        "Portable template exports (ENG-TEMPLATES) and execution logs systematically scrub raw tokens and Authorization headers."
+      ],
+      "sec3Title": "3. Exercise your GDPR rights immediately",
+      "sec3Text": "You have self-service access, rectification, portability (Art. 20), and full erasure rights (Art. 17 — DELETE /api/v1/auth/me):",
+      "openGdprToolsBtn": "Open my GDPR tools & JSON export"
+    }
+  },
+  "api": {
+    "justNow": "Just now",
+    "minutesAgo": "{min}m ago",
+    "hoursAgo": "{hours}h ago",
+    "defaultWorkflowName": "Solar Workflow",
+    "failedOnArea": "Failed on \"{name}\"",
+    "stepsCountSingle": "{name} ({count} step)",
+    "stepsCountPlural": "{name} ({count} steps)",
+    "preflightFailed": "Workflow preflight validation failed.",
+    "endpointUnavailable": "Endpoint unavailable or pending (HTTP {status})",
+    "invalidWorkflow422": "Invalid workflow payload (HTTP 422).",
+    "httpError": "HTTP Error {status}",
+    "disconnectedHint": "Disconnected",
+    "connectedOAuthHint": "Connected (oauth_tokens)",
+    "oauthStartedHint": "OAuth2 authorization started",
+    "oauthValidatedNote": "{provider} SSO session validated",
+    "oauthSyncedNote": "OAuth2 connector \"{service}\" synced",
+    "toggleDenied": "Activation denied for \"{name}\"",
+    "dryRunRunning": "Backend dry-run for \"{name}\"...",
+    "realRunRunning": "Executing \"{name}\"...",
+    "runSucceededSummary": "{name} executed ({steps} step(s), {ms} ms)",
+    "runErrorOn": "Error on \"{name}\"",
+    "workflowSaved": "Routine \"{name}\" saved",
+    "workflowSavedPaused": "Routine \"{name}\" saved to DB (paused: external microservice offline)",
+    "workflowUpdated": "Routine \"{name}\" updated",
+    "workflowUpdatedPaused": "Routine \"{name}\" updated (paused: external microservice offline)",
+    "workflowsImported": "{count} routine(s) imported",
+    "defaultNotification": "Solar Notification",
+    "accountNotFound": "No account found for this email address (demo: test@test.fr).",
+    "wrongPassword": "Incorrect password (demo password: test123).",
+    "emailTaken": "An account already exists with this email address.",
+    "unknownService": "Unknown service \"{service}\" in services table.",
+    "routineNotFound": "Routine not found.",
+    "connectServiceFirst": "Connect \"{service}\" in the Services tab before enabling this routine.",
+    "missingToken": "Missing token for connector \"{service}\".",
+    "notConnectedDetail": "Not connected: {services}",
+    "validTokensDetail": "Valid tokens",
+    "hookNotFound": "Routine hook not found.",
+    "unsupportedHookMode": "Mode \"{mode}\" is not supported by {service}.",
+    "webhooksUnsupported": "Incoming webhooks are not supported for {service}."
+  },
+  "seed": {
+    "workflows": {
+      "wf101": {
+        "name": "GitHub Pull Requests Watch → Discord",
+        "description": "Notifies the #releases channel whenever a PR targets the main branch."
+      },
+      "wf102": {
+        "name": "Gmail Invoices Archived to Notion",
+        "description": "Adds every invoice received by email into the Notion Accounting database."
+      },
+      "wf103": {
+        "name": "Daily Stand-up Reminder Cron → Discord",
+        "description": "Posts a daily stand-up reminder Monday through Friday at 09:00."
+      },
+      "wf104": {
+        "name": "Failed Jenkins Build Alert → GitHub Issue",
+        "description": "Opens a GitHub issue whenever a main CI build fails."
+      }
+    },
+    "logs": {
+      "prShared": "PR #18 shared in Discord",
+      "invoiceArchived": "December Invoice #OVH-8841 archived"
+    }
+  }
+}
