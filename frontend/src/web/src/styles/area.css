@@ -1495,23 +1495,6 @@ html[data-motion='reduced'] .orbit-backdrop {
   }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  *,
-  *::before,
-  *::after {
-    animation-duration: 0.01ms !important;
-    animation-iteration-count: 1 !important;
-    transition-duration: 0.01ms !important;
-    scroll-behavior: auto !important;
-  }
-
-  .orbit-backdrop,
-  .orbit-backdrop.is-detail,
-  .orbit-backdrop.is-activity {
-    transform: none !important;
-  }
-}
-
 .sun-bg-canvas {
   position: fixed;
   inset: 0;
@@ -1524,27 +1507,243 @@ html[data-motion='reduced'] .orbit-backdrop {
 }
 
 .sun-bg-canvas.is-dark {
-  background: radial-gradient(circle at 66% 38%, #101824 0%, #050811 100%);
-  opacity: 0.92;
+  background: radial-gradient(circle at 22% 52%, #0e0d10 0%, #030305 58%, #000000 100%);
+  opacity: 0.98;
 }
 
 .sun-bg-canvas.is-light {
-  opacity: 0.34;
+  opacity: 0.32;
 }
 
-.app-shell.is-home-sun[data-theme='dark'] .cta-banner,
+/* ==========================================================================
+   Mode Soleil 3D — Design raffiné (primaire noir + accents solaires dynamiques)
+   ========================================================================== */
+
+.app-shell.is-home-sun {
+  --ease-sun-out: cubic-bezier(0.23, 1, 0.32, 1);
+  font-optical-sizing: auto;
+}
+
+.app-shell.is-home-sun ::selection {
+  background-color: var(--sun-accent-soft);
+  color: var(--color-on-surface);
+}
+
+.app-shell.is-home-sun :focus-visible {
+  outline: 2px solid var(--sun-accent);
+  outline-offset: 2px;
+}
+
+.app-shell.is-home-sun .display-title {
+  line-height: 1.2;
+  letter-spacing: -0.025em;
+  text-wrap: balance;
+}
+
+.app-shell.is-home-sun .cta-title {
+  letter-spacing: -0.015em;
+  text-wrap: balance;
+}
+
+.app-shell.is-home-sun .notif-item-time,
+.app-shell.is-home-sun .user-meta,
+.app-shell.is-home-sun .sun-reset-link,
+.app-shell.is-home-sun .sun-slider-value {
+  letter-spacing: 0.012em;
+}
+
+.app-shell.is-home-sun .notif-item-time,
+.app-shell.is-home-sun .status-badge,
+.app-shell.is-home-sun .notif-count {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Surfaces opaques avec profondeur, micro-filet supérieur et transitions douces */
+[data-theme='dark'] .app-shell.is-home-sun .sidebar {
+  background-color: #0a0a0d;
+  border-right: 1px solid rgba(255, 255, 255, 0.08);
+  box-shadow: 12px 0 32px -12px rgba(0, 0, 0, 0.72);
+  transition: background-color 220ms ease, border-color 220ms ease;
+}
+
 [data-theme='dark'] .app-shell.is-home-sun .cta-banner,
 [data-theme='dark'] .app-shell.is-home-sun .routine-card,
 [data-theme='dark'] .app-shell.is-home-sun .outlined-card {
-  background-color: rgba(27, 39, 56, 0.78);
-  backdrop-filter: blur(12px);
+  background-color: #0e0e12;
+  border: 1px solid var(--color-outline-soft);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.06),
+    0 16px 36px -14px rgba(0, 0, 0, 0.72),
+    0 4px 12px -2px rgba(0, 0, 0, 0.42);
+  transition: border-color 220ms ease, background-color 220ms ease;
+}
+
+[data-theme='dark'] .app-shell.is-home-sun .cta-banner {
+  background-color: #111116;
+  border-color: var(--sun-accent-border);
+  padding: 24px 28px;
+}
+
+[data-theme='light'] .app-shell.is-home-sun .sidebar {
+  background-color: #ffffff;
+  border-right: 1px solid var(--color-outline-soft);
+  box-shadow: 8px 0 24px -12px rgba(10, 10, 14, 0.12);
+  transition: background-color 220ms ease, border-color 220ms ease;
 }
 
 [data-theme='light'] .app-shell.is-home-sun .cta-banner,
 [data-theme='light'] .app-shell.is-home-sun .routine-card,
 [data-theme='light'] .app-shell.is-home-sun .outlined-card {
-  background-color: rgba(255, 255, 255, 0.84);
-  backdrop-filter: blur(10px);
+  background-color: #ffffff;
+  border: 1px solid var(--color-outline-soft);
+  box-shadow:
+    0 12px 28px -12px rgba(10, 10, 14, 0.14),
+    0 2px 8px -2px rgba(10, 10, 14, 0.06);
+  transition: border-color 220ms ease, background-color 220ms ease;
+}
+
+[data-theme='light'] .app-shell.is-home-sun .cta-banner {
+  border-color: var(--sun-accent-border);
+  padding: 24px 28px;
+}
+
+/* Footer transparent conservé + vibrancy pour garantir la lisibilité sur la couronne solaire */
+.app-shell.is-home-sun .app-footer {
+  background-color: transparent;
+  border-top-color: rgba(255, 255, 255, 0.12);
+}
+
+[data-theme='dark'] .app-shell.is-home-sun .app-footer,
+[data-theme='dark'] .app-shell.is-home-sun .app-footer a {
+  text-shadow: 0 1px 8px rgba(0, 0, 0, 0.78);
+}
+
+[data-theme='light'] .app-shell.is-home-sun .app-footer {
+  border-top-color: rgba(10, 10, 14, 0.12);
+}
+
+/* Accents solaires lisibles sur les éléments d'état & repères */
+.app-shell.is-home-sun .brand-mark,
+.app-shell.is-home-sun .chain-arrow {
+  color: var(--sun-accent);
+  transition: color 220ms ease;
+}
+
+.app-shell.is-home-sun .nav-item {
+  transition:
+    background-color 180ms var(--ease-sun-out),
+    color 180ms var(--ease-sun-out),
+    border-color 180ms var(--ease-sun-out),
+    transform 100ms ease-out;
+  border: 1px solid transparent;
+}
+
+.app-shell.is-home-sun .nav-item:active {
+  transform: scale(0.98);
+}
+
+.app-shell.is-home-sun .nav-item.is-active {
+  background-color: var(--sun-accent-soft);
+  color: var(--sun-accent);
+  border-color: var(--sun-accent-border);
+}
+
+.app-shell.is-home-sun .status-badge.is-primary {
+  background-color: var(--sun-accent-soft);
+  color: var(--sun-accent);
+  border: 1px solid var(--sun-accent-border);
+  transition: background-color 220ms ease, color 220ms ease, border-color 220ms ease;
+}
+
+.app-shell.is-home-sun .icon-badge {
+  background-color: var(--sun-accent-soft);
+  color: var(--sun-accent);
+  border: 1px solid var(--color-outline-soft);
+  transition: background-color 220ms ease, color 220ms ease, border-color 220ms ease;
+}
+
+/* Bouton primaire noir profond + liseré solaire + retour tactile immédiat */
+.app-shell.is-home-sun .primary-btn {
+  background-color: var(--color-primary);
+  color: var(--color-on-primary);
+  border: 1px solid var(--sun-accent-border);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.12),
+    0 6px 18px -6px rgba(0, 0, 0, 0.65);
+  transition:
+    background-color 160ms var(--ease-sun-out),
+    border-color 180ms var(--ease-sun-out),
+    transform 100ms ease-out,
+    box-shadow 180ms var(--ease-sun-out);
+}
+
+.app-shell.is-home-sun .primary-btn:hover {
+  opacity: 1;
+  background-color: #16161c;
+  border-color: var(--sun-accent);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.18),
+    0 10px 24px -8px rgba(0, 0, 0, 0.78);
+}
+
+.app-shell.is-home-sun .primary-btn:active {
+  transform: scale(0.97);
+}
+
+/* Cartes non cliquables : bordure douce sans soulèvement trompeur */
+.app-shell.is-home-sun .routine-card:hover {
+  border-color: var(--sun-accent-border);
+}
+
+/* Switches : état ON solaire + étirement tactile du pouce à l'appui (façon iOS) */
+.app-shell.is-home-sun .switch-track {
+  border-color: var(--color-outline-soft);
+  background-color: var(--color-bg);
+}
+
+.app-shell.is-home-sun .switch-btn.is-on .switch-track {
+  background-color: var(--sun-accent);
+  border-color: var(--sun-accent);
+}
+
+.app-shell.is-home-sun .switch-btn .switch-thumb {
+  transition:
+    transform 180ms var(--ease-sun-out),
+    width 110ms ease-out,
+    background-color 180ms ease;
+}
+
+.app-shell.is-home-sun .switch-btn.is-on .switch-thumb {
+  background-color: var(--sun-accent-text);
+}
+
+.app-shell.is-home-sun .switch-btn:active .switch-thumb {
+  width: 21px;
+}
+
+.app-shell.is-home-sun .switch-btn.is-on:active .switch-thumb {
+  transform: translateX(16px);
+}
+
+/* Boutons d'en-tête & contrôles du soleil */
+.app-shell.is-home-sun .icon-btn,
+.app-shell.is-home-sun .filter-pill {
+  transition:
+    background-color 150ms var(--ease-sun-out),
+    color 150ms var(--ease-sun-out),
+    border-color 150ms var(--ease-sun-out),
+    transform 100ms ease-out;
+}
+
+.app-shell.is-home-sun .icon-btn:hover {
+  background-color: var(--sun-accent-soft);
+  color: var(--sun-accent);
+  border-color: var(--sun-accent-border);
+}
+
+.app-shell.is-home-sun .icon-btn:active,
+.app-shell.is-home-sun .filter-pill:active {
+  transform: scale(0.96);
 }
 
 .sun-controls {
@@ -1552,21 +1751,241 @@ html[data-motion='reduced'] .orbit-backdrop {
   display: inline-flex;
 }
 
+.sun-trigger-btn.is-open {
+  background-color: var(--sun-accent-soft);
+  color: var(--sun-accent);
+  border-color: var(--sun-accent-border);
+}
+
+/* Popover symétrique, ancré à son déclencheur et interruptible en plein vol */
 .sun-controls-panel {
   position: absolute;
   top: 52px;
   right: 0;
   z-index: 30;
-  width: 260px;
+  width: 292px;
   display: flex;
   flex-direction: column;
-  gap: var(--space-2);
-  padding: var(--space-4);
-  border: 1px solid var(--color-outline-soft);
-  border-radius: var(--radius-card);
+  gap: var(--space-3);
+  padding: 16px;
+  border: 1px solid var(--sun-accent-border);
+  border-radius: 14px;
   background: var(--color-surface);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.08),
+    0 20px 44px -12px rgba(0, 0, 0, 0.68),
+    0 6px 16px -4px rgba(0, 0, 0, 0.36);
+  transform-origin: top right;
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transform: translateY(-4px) scale(0.96);
+  transition:
+    opacity 120ms cubic-bezier(0.23, 1, 0.32, 1),
+    transform 120ms cubic-bezier(0.23, 1, 0.32, 1),
+    visibility 0ms linear 120ms,
+    border-color 220ms ease;
+}
+
+.sun-controls-panel[data-state='open'] {
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+  transform: translateY(0) scale(1);
+  transition:
+    opacity 160ms cubic-bezier(0.23, 1, 0.32, 1),
+    transform 160ms cubic-bezier(0.23, 1, 0.32, 1),
+    visibility 0ms linear 0ms,
+    border-color 220ms ease;
+}
+
+.sun-controls-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.sun-controls-title {
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  color: var(--color-on-surface);
+}
+
+.sun-reset-link {
+  border: none;
+  background: transparent;
+  min-height: 32px;
+  padding: 4px 8px;
+  border-radius: 7px;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--color-secondary-text);
+  cursor: pointer;
+  transition:
+    color 140ms ease,
+    background-color 140ms ease,
+    transform 100ms ease-out;
+}
+
+.sun-reset-link:hover {
+  color: var(--sun-accent);
+  background-color: var(--sun-accent-soft);
+}
+
+.sun-reset-link:active {
+  transform: scale(0.96);
+}
+
+.sun-preset-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.sun-preset-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 40px;
+  padding: 6px 10px;
+  border-radius: 9px;
+  border: 1px solid var(--color-outline-soft);
+  background-color: var(--color-bg);
+  color: var(--color-on-surface);
+  font-size: 12.5px;
+  font-weight: 500;
+  cursor: pointer;
+  transition:
+    border-color 150ms cubic-bezier(0.23, 1, 0.32, 1),
+    background-color 150ms cubic-bezier(0.23, 1, 0.32, 1),
+    transform 100ms ease-out;
+}
+
+.sun-preset-btn:hover {
+  border-color: var(--sun-accent-border);
+}
+
+.sun-preset-btn:active {
+  transform: scale(0.97);
+}
+
+.sun-preset-btn.is-active {
+  background-color: var(--sun-accent-soft);
+  border-color: var(--sun-accent);
+  color: var(--sun-accent);
+  font-weight: 600;
+}
+
+.sun-preset-swatch {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.22);
+}
+
+.sun-slider-group {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.sun-slider-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.sun-slider-row .form-label {
+  margin: 0;
+  font-size: 12.5px;
+}
+
+.sun-slider-value {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--sun-accent);
+  font-variant-numeric: tabular-nums;
 }
 
 .sun-controls-panel input[type='range'] {
-  accent-color: var(--color-primary);
+  width: 100%;
+  accent-color: var(--sun-accent);
+  cursor: pointer;
+}
+
+@media (pointer: coarse) {
+  .sun-preset-btn {
+    min-height: 44px;
+  }
+  .sun-reset-link {
+    min-height: 40px;
+  }
+}
+
+/* Contraste renforcé (préférence OS + toggle interne de l'app) */
+[data-contrast='reinforced'] .app-shell.is-home-sun .cta-banner,
+[data-contrast='reinforced'] .app-shell.is-home-sun .routine-card,
+[data-contrast='reinforced'] .app-shell.is-home-sun .outlined-card,
+[data-contrast='reinforced'] .app-shell.is-home-sun .sun-controls-panel {
+  border-width: 1.5px;
+  border-color: var(--sun-accent);
+}
+
+@media (prefers-contrast: more) {
+  .app-shell.is-home-sun .cta-banner,
+  .app-shell.is-home-sun .routine-card,
+  .app-shell.is-home-sun .outlined-card,
+  .app-shell.is-home-sun .sun-controls-panel {
+    border-width: 1.5px;
+    border-color: var(--sun-accent);
+  }
+}
+
+/* Réduction des animations (préférence OS + toggle interne de l'app) : cross-fade doux sans translation */
+[data-motion='reduced'] .sun-controls-panel {
+  transform: none;
+  transition: opacity 150ms ease, visibility 0ms linear 150ms;
+}
+
+[data-motion='reduced'] .sun-controls-panel[data-state='open'] {
+  transform: none;
+  transition: opacity 150ms ease, visibility 0ms linear 0ms;
+}
+
+[data-motion='reduced'] .app-shell.is-home-sun .primary-btn:active,
+[data-motion='reduced'] .app-shell.is-home-sun .icon-btn:active,
+[data-motion='reduced'] .app-shell.is-home-sun .filter-pill:active,
+[data-motion='reduced'] .app-shell.is-home-sun .nav-item:active,
+[data-motion='reduced'] .app-shell.is-home-sun .sun-preset-btn:active,
+[data-motion='reduced'] .app-shell.is-home-sun .sun-reset-link:active {
+  transform: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+
+  .orbit-backdrop,
+  .orbit-backdrop.is-detail,
+  .orbit-backdrop.is-activity,
+  .sun-controls-panel,
+  .sun-controls-panel[data-state='open'],
+  .app-shell.is-home-sun .primary-btn:active,
+  .app-shell.is-home-sun .icon-btn:active,
+  .app-shell.is-home-sun .filter-pill:active,
+  .app-shell.is-home-sun .nav-item:active,
+  .app-shell.is-home-sun .sun-preset-btn:active,
+  .app-shell.is-home-sun .sun-reset-link:active {
+    transform: none !important;
+  }
 }

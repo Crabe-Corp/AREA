@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react';
 import * as THREE from 'three';
 import type { ThemeMode } from '../../types/api';
-import { SUN_PRESETS, type SunConfig } from './sunPresets';
+import { resolveSunPalette, type SunConfig } from './sunPresets';
 
 const SIMPLEX_NOISE_3D = /* glsl */ `
 vec4 permute(vec4 x){return mod(((x*34.0)+1.0)*x, 289.0);}
@@ -332,17 +332,17 @@ export function SunBackground({ theme, reducedMotion, config }: SunBackgroundPro
 
   useEffect(() => {
     if (!targetsRef.current) return;
-    const presetSpec = SUN_PRESETS[config.preset] ?? SUN_PRESETS.classic;
+    const { colors, eclipse } = resolveSunPalette(config);
     const t = targetsRef.current;
-    t.dark.set(presetSpec.colors.dark);
-    t.mid.set(presetSpec.colors.mid);
-    t.bright.set(presetSpec.colors.bright);
-    t.hot.set(presetSpec.colors.hot);
-    t.corona.set(presetSpec.colors.corona);
-    t.ember.set(presetSpec.colors.ember);
-    t.eclipse = presetSpec.eclipse;
+    t.dark.set(colors.dark);
+    t.mid.set(colors.mid);
+    t.bright.set(colors.bright);
+    t.hot.set(colors.hot);
+    t.corona.set(colors.corona);
+    t.ember.set(colors.ember);
+    t.eclipse = eclipse;
     t.starOpacity = theme === 'dark' ? 1.0 : 0.08;
-  }, [config.preset, theme]);
+  }, [config.preset, config.customColor, config.customColors, theme]);
 
   useEffect(() => {
     const container = containerRef.current;
@@ -357,7 +357,7 @@ export function SunBackground({ theme, reducedMotion, config }: SunBackgroundPro
       const height = container.clientHeight || window.innerHeight;
 
       const camera = new THREE.PerspectiveCamera(45, width / height, 0.1, 200);
-      camera.position.set(0, 0, 8.6);
+      camera.position.set(0, 0, 7.8);
 
       renderer = new THREE.WebGLRenderer({
         antialias: true,
@@ -370,19 +370,19 @@ export function SunBackground({ theme, reducedMotion, config }: SunBackgroundPro
       renderer.setClearColor(0x000000, 0);
       container.appendChild(renderer.domElement);
 
-      const initialPreset = SUN_PRESETS[config.preset] ?? SUN_PRESETS.classic;
+      const initialPalette = resolveSunPalette(config);
       const sunGroup = new THREE.Group();
-      sunGroup.scale.setScalar(1.88);
+      sunGroup.scale.setScalar(2.12);
       scene.add(sunGroup);
 
       const sunGeo = new THREE.SphereGeometry(2.15, 96, 96);
       const sunUniforms = {
         uTime: { value: 0 },
-        uColorDark: { value: new THREE.Color(initialPreset.colors.dark) },
-        uColorMid: { value: new THREE.Color(initialPreset.colors.mid) },
-        uColorBright: { value: new THREE.Color(initialPreset.colors.bright) },
-        uColorHot: { value: new THREE.Color(initialPreset.colors.hot) },
-        uEclipse: { value: initialPreset.eclipse },
+        uColorDark: { value: new THREE.Color(initialPalette.colors.dark) },
+        uColorMid: { value: new THREE.Color(initialPalette.colors.mid) },
+        uColorBright: { value: new THREE.Color(initialPalette.colors.bright) },
+        uColorHot: { value: new THREE.Color(initialPalette.colors.hot) },
+        uEclipse: { value: initialPalette.eclipse },
         uGlowIntensity: { value: config.glowIntensity },
       };
       const sunMat = new THREE.ShaderMaterial({
@@ -396,8 +396,8 @@ export function SunBackground({ theme, reducedMotion, config }: SunBackgroundPro
       const atmoGeo = new THREE.SphereGeometry(2.55, 64, 64);
       const atmoUniforms = {
         uTime: { value: 0 },
-        uCoronaColor: { value: new THREE.Color(initialPreset.colors.corona) },
-        uHotColor: { value: new THREE.Color(initialPreset.colors.hot) },
+        uCoronaColor: { value: new THREE.Color(initialPalette.colors.corona) },
+        uHotColor: { value: new THREE.Color(initialPalette.colors.hot) },
         uGlowIntensity: { value: config.glowIntensity },
       };
       const atmoMat = new THREE.ShaderMaterial({
@@ -415,8 +415,8 @@ export function SunBackground({ theme, reducedMotion, config }: SunBackgroundPro
       const coronaGeo = new THREE.PlaneGeometry(11.8, 11.8);
       const coronaUniforms = {
         uTime: { value: 0 },
-        uCoronaColor: { value: new THREE.Color(initialPreset.colors.corona) },
-        uHotColor: { value: new THREE.Color(initialPreset.colors.hot) },
+        uCoronaColor: { value: new THREE.Color(initialPalette.colors.corona) },
+        uHotColor: { value: new THREE.Color(initialPalette.colors.hot) },
         uGlowIntensity: { value: config.glowIntensity },
       };
       const coronaMat = new THREE.ShaderMaterial({
@@ -510,7 +510,7 @@ export function SunBackground({ theme, reducedMotion, config }: SunBackgroundPro
       const emberUniforms = {
         uTime: { value: 0 },
         uPixelRatio: { value: pixelRatio },
-        uEmberColor: { value: new THREE.Color(initialPreset.colors.ember) },
+        uEmberColor: { value: new THREE.Color(initialPalette.colors.ember) },
         uGlowIntensity: { value: config.glowIntensity },
       };
       const emberMat = new THREE.ShaderMaterial({
@@ -525,35 +525,22 @@ export function SunBackground({ theme, reducedMotion, config }: SunBackgroundPro
       sunGroup.add(emberPoints);
 
       targetsRef.current = {
-        dark: new THREE.Color(initialPreset.colors.dark),
-        mid: new THREE.Color(initialPreset.colors.mid),
-        bright: new THREE.Color(initialPreset.colors.bright),
-        hot: new THREE.Color(initialPreset.colors.hot),
-        corona: new THREE.Color(initialPreset.colors.corona),
-        ember: new THREE.Color(initialPreset.colors.ember),
-        eclipse: initialPreset.eclipse,
+        dark: new THREE.Color(initialPalette.colors.dark),
+        mid: new THREE.Color(initialPalette.colors.mid),
+        bright: new THREE.Color(initialPalette.colors.bright),
+        hot: new THREE.Color(initialPalette.colors.hot),
+        corona: new THREE.Color(initialPalette.colors.corona),
+        ember: new THREE.Color(initialPalette.colors.ember),
+        eclipse: initialPalette.eclipse,
         starOpacity: theme === 'dark' ? 1.0 : 0.08,
       };
-
-      const pointer = { x: 0, y: 0, targetX: 0, targetY: 0 };
-
-      const handlePointerMove = (e: PointerEvent | TouchEvent) => {
-        if (stateRef.current.reducedMotion) return;
-        const clientX = 'touches' in e ? e.touches[0]?.clientX ?? 0 : e.clientX;
-        const clientY = 'touches' in e ? e.touches[0]?.clientY ?? 0 : e.clientY;
-        pointer.targetX = (clientX / window.innerWidth - 0.5) * 2;
-        pointer.targetY = -(clientY / window.innerHeight - 0.5) * 2;
-      };
-
-      window.addEventListener('pointermove', handlePointerMove, { passive: true });
-      window.addEventListener('touchmove', handlePointerMove, { passive: true });
 
       const handleResize = () => {
         if (!container || !renderer) return;
         const w = container.clientWidth || window.innerWidth;
         const h = container.clientHeight || window.innerHeight;
         camera.aspect = w / h;
-        camera.position.z = w < 640 ? 10.4 : 8.6;
+        camera.position.z = w < 640 ? 9.6 : 7.8;
         camera.updateProjectionMatrix();
 
         // Cale l'astre massif sur le bord gauche pour qu'il soit partiellement rogné hors écran
@@ -583,28 +570,29 @@ export function SunBackground({ theme, reducedMotion, config }: SunBackgroundPro
           elapsedSunTime += delta * (0.4 + liveConfig.rotationSpeed * 0.6);
         }
 
-        const lerpFactor = Math.min(delta * 4.0, 1.0);
+        // Amortissement exponentiel indépendant du framerate (60Hz / 120Hz / 144Hz identiques)
+        const colorLerp = 1 - Math.exp(-4.5 * delta);
         const targets = targetsRef.current;
         if (targets) {
-          sunUniforms.uColorDark.value.lerp(targets.dark, lerpFactor);
-          sunUniforms.uColorMid.value.lerp(targets.mid, lerpFactor);
-          sunUniforms.uColorBright.value.lerp(targets.bright, lerpFactor);
-          sunUniforms.uColorHot.value.lerp(targets.hot, lerpFactor);
+          sunUniforms.uColorDark.value.lerp(targets.dark, colorLerp);
+          sunUniforms.uColorMid.value.lerp(targets.mid, colorLerp);
+          sunUniforms.uColorBright.value.lerp(targets.bright, colorLerp);
+          sunUniforms.uColorHot.value.lerp(targets.hot, colorLerp);
           sunUniforms.uEclipse.value = THREE.MathUtils.lerp(
             sunUniforms.uEclipse.value,
             targets.eclipse,
-            lerpFactor,
+            colorLerp,
           );
 
-          atmoUniforms.uCoronaColor.value.lerp(targets.corona, lerpFactor);
-          atmoUniforms.uHotColor.value.lerp(targets.hot, lerpFactor);
-          coronaUniforms.uCoronaColor.value.lerp(targets.corona, lerpFactor);
-          coronaUniforms.uHotColor.value.lerp(targets.hot, lerpFactor);
-          emberUniforms.uEmberColor.value.lerp(targets.ember, lerpFactor);
+          atmoUniforms.uCoronaColor.value.lerp(targets.corona, colorLerp);
+          atmoUniforms.uHotColor.value.lerp(targets.hot, colorLerp);
+          coronaUniforms.uCoronaColor.value.lerp(targets.corona, colorLerp);
+          coronaUniforms.uHotColor.value.lerp(targets.hot, colorLerp);
+          emberUniforms.uEmberColor.value.lerp(targets.ember, colorLerp);
           starUniforms.uStarOpacity.value = THREE.MathUtils.lerp(
             starUniforms.uStarOpacity.value,
             targets.starOpacity,
-            lerpFactor,
+            colorLerp,
           );
         }
 
@@ -624,13 +612,8 @@ export function SunBackground({ theme, reducedMotion, config }: SunBackgroundPro
           emberPoints.rotation.y -= delta * 0.06 * liveConfig.rotationSpeed;
           starPoints.rotation.y += delta * 0.012;
           starPoints.rotation.x += delta * 0.004;
-
-          pointer.x += (pointer.targetX - pointer.x) * 0.045;
-          pointer.y += (pointer.targetY - pointer.y) * 0.045;
         }
 
-        camera.position.x = isReduced ? 0 : pointer.x * 0.72;
-        camera.position.y = isReduced ? 0 : pointer.y * 0.45;
         camera.lookAt(0, 0, 0);
 
         coronaMesh.quaternion.copy(camera.quaternion);
@@ -641,8 +624,6 @@ export function SunBackground({ theme, reducedMotion, config }: SunBackgroundPro
 
       return () => {
         cancelAnimationFrame(animationFrameId);
-        window.removeEventListener('pointermove', handlePointerMove);
-        window.removeEventListener('touchmove', handlePointerMove);
         window.removeEventListener('resize', handleResize);
 
         sunGeo.dispose();
