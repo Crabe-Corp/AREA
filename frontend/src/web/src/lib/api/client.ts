@@ -52,7 +52,9 @@ import type {
 const ENV_API_BASE = (import.meta.env.VITE_API_BASE_URL as string | undefined) ?? '';
 const API_BASE_STORAGE_KEY = 'solar_api_base_url';
 const TOKEN_STORAGE_KEY = 'solar_access_token';
+const REFRESH_TOKEN_STORAGE_KEY = 'solar_refresh_token';
 const USER_STORAGE_KEY = 'solar_user_profile';
+const OAUTH_PENDING_KEY = 'solar_oauth_pending';
 
 export function getApiBaseUrl(): string {
   return window.localStorage.getItem(API_BASE_STORAGE_KEY) ?? ENV_API_BASE;
@@ -76,6 +78,19 @@ export function setStoredToken(token: string | null): void {
     window.localStorage.setItem(TOKEN_STORAGE_KEY, token);
   } else {
     window.localStorage.removeItem(TOKEN_STORAGE_KEY);
+    window.localStorage.removeItem(REFRESH_TOKEN_STORAGE_KEY);
+  }
+}
+
+export function getStoredRefreshToken(): string | null {
+  return window.localStorage.getItem(REFRESH_TOKEN_STORAGE_KEY);
+}
+
+export function setStoredRefreshToken(refreshToken: string | null): void {
+  if (refreshToken) {
+    window.localStorage.setItem(REFRESH_TOKEN_STORAGE_KEY, refreshToken);
+  } else {
+    window.localStorage.removeItem(REFRESH_TOKEN_STORAGE_KEY);
   }
 }
 
@@ -128,7 +143,33 @@ function shouldFallbackToMockDb(err: unknown): boolean {
   return err instanceof BackendUnavailableError || err instanceof TypeError;
 }
 
-async function requestJson<T>(path: string, init?: RequestInit): Promise<T> {
+async function tryRefreshAccessToken(): Promise<boolean> {
+  const refreshToken = getStoredRefreshToken();
+  if (!refreshToken || refreshToken.startsWith('mock-') || refreshToken.length < 16) {
+    return false;
+  }
+  try {
+    const base = getApiBaseUrl();
+    const res = await fetch(`${base}/api/v1/auth/refresh`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ refresh_token: refreshToken }),
+    });
+    if (!res.ok) return false;
+    const tokens = (await res.json()) as TokenResponse;
+    setStoredToken(tokens.access_token);
+    setStoredRefreshToken(tokens.refresh_token);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+async function requestJson<T>(
+  path: string,
+  init?: RequestInit,
+  allowRefresh = true,
+): Promise<T> {
   const token = getStoredToken();
   const currentUser = getStoredUser();
   const headers = new Headers(init?.headers);
@@ -147,6 +188,18 @@ async function requestJson<T>(path: string, init?: RequestInit): Promise<T> {
     ...init,
     headers,
   });
+
+  if (
+    response.status === 401 &&
+    allowRefresh &&
+    !path.startsWith('/api/v1/auth/login') &&
+    !path.startsWith('/api/v1/auth/refresh')
+  ) {
+    const refreshed = await tryRefreshAccessToken();
+    if (refreshed) {
+      return requestJson<T>(path, init, false);
+    }
+  }
 
   if (response.status >= 500) {
     throw new BackendUnavailableError(
@@ -619,13 +672,31 @@ export async function toggleServiceConnection(
     const auth = await requestJson<OAuthAuthorizeResponse>(
       `/api/v1/services/${current.service}/authorize`,
     );
+    window.sessionStorage.setItem(
+      OAUTH_PENDING_KEY,
+      JSON.stringify({ kind: 'service', target: current.service, state: auth.state }),
+    );
     if (auth.authorization_url.startsWith('http')) {
       window.open(auth.authorization_url, '_blank', 'noopener,noreferrer');
     }
-    return { ...current, connected: true, account_hint: 'Connecté' };
+    return { ...current, connected: true, account_hint: 'Autorisation OAuth2 lancée' };
   } catch (err) {
     if (!shouldFallbackToMockDb(err)) throw err;
     return mockDbSetServiceConnection(activeUserId(), current.service, true);
+  }
+}
+
+export async function completeServiceOAuthCallback(
+  service: string,
+  code: string,
+  state: string,
+): Promise<void> {
+  try {
+    const query = new URLSearchParams({ code, state });
+    await requestJson(`/api/v1/services/${service}/callback?${query.toString()}`);
+  } catch (err) {
+    if (!shouldFallbackToMockDb(err)) throw err;
+    mockDbSetServiceConnection(activeUserId(), service, true);
   }
 }
 
@@ -638,6 +709,7 @@ export async function loginUser(
       body: JSON.stringify(payload),
     });
     setStoredToken(tokens.access_token);
+    setStoredRefreshToken(tokens.refresh_token);
     const profile = await requestJson<UserProfileResponse>('/api/v1/auth/me');
     setStoredUser(profile);
     return { user: profile, simulated: false };
@@ -647,6 +719,7 @@ export async function loginUser(
     }
     const profile = mockDbLogin(payload);
     setStoredToken(`mock-jwt-${profile.id}`);
+    setStoredRefreshToken(`mock-refresh-${profile.id}`);
     setStoredUser(profile);
     return { user: profile, simulated: true };
   }
@@ -654,12 +727,16 @@ export async function loginUser(
 
 export async function loginOidcUser(
   provider: 'github' | 'google',
+  code = 'dev',
+  state = 'solar',
 ): Promise<UserProfileResponse> {
   try {
+    const query = new URLSearchParams({ code, state });
     const tokens = await requestJson<TokenResponse>(
-      `/api/v1/auth/oidc/${provider}?code=dev&state=solar`,
+      `/api/v1/auth/oidc/${provider}?${query.toString()}`,
     );
     setStoredToken(tokens.access_token);
+    setStoredRefreshToken(tokens.refresh_token);
     const profile = await requestJson<UserProfileResponse>('/api/v1/auth/me');
     setStoredUser(profile);
     return profile;
@@ -669,9 +746,48 @@ export async function loginOidcUser(
     }
     const profile = mockDbOidcLogin(provider);
     setStoredToken(`mock-oidc-${provider}-${profile.id}`);
+    setStoredRefreshToken(`mock-refresh-${provider}-${profile.id}`);
     setStoredUser(profile);
     return profile;
   }
+}
+
+export async function consumeOAuthCallbackFromUrl(): Promise<{
+  user?: UserProfileResponse;
+  note: string;
+} | null> {
+  const params = new URLSearchParams(window.location.search);
+  const code = params.get('code');
+  const state = params.get('state') ?? 'solar';
+  if (!code) return null;
+
+  let pending: { kind?: string; target?: string } | null = null;
+  try {
+    const raw = window.sessionStorage.getItem(OAUTH_PENDING_KEY);
+    if (raw) pending = JSON.parse(raw) as { kind?: string; target?: string };
+  } catch {
+    pending = null;
+  } finally {
+    window.sessionStorage.removeItem(OAUTH_PENDING_KEY);
+  }
+
+  window.history.replaceState(null, '', window.location.pathname);
+
+  const explicitProvider = params.get('provider');
+  if (
+    explicitProvider === 'github' ||
+    explicitProvider === 'google' ||
+    pending?.kind === 'oidc'
+  ) {
+    const provider =
+      explicitProvider === 'google' || pending?.target === 'google' ? 'google' : 'github';
+    const user = await loginOidcUser(provider, code, state);
+    return { user, note: `Session SSO ${provider} validée` };
+  }
+
+  const service = params.get('service') ?? pending?.target ?? 'github';
+  await completeServiceOAuthCallback(service, code, state);
+  return { note: `Connecteur OAuth2 « ${service} » synchronisé` };
 }
 
 export async function registerUser(

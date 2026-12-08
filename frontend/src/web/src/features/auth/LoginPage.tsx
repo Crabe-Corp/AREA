@@ -29,8 +29,8 @@ export function LoginPage({
     e.preventDefault();
     setError(null);
 
-    if (!email.trim().includes('@') || password.length < 8) {
-      setError('E-mail valide et mot de passe de 8 caractères minimum requis.');
+    if (!email.trim().includes('@') || password.length < 1) {
+      setError('Renseigne une adresse e-mail valide et ton mot de passe.');
       requestAnimationFrame(() => errorRef.current?.focus());
       return;
     }

@@ -17,6 +17,7 @@ import {
 } from './data/seedData';
 import { HomeView } from './features/dashboard/HomeView';
 import {
+  consumeOAuthCallbackFromUrl,
   createWorkflowRequest,
   deleteWorkflowRequest,
   dryRunWorkflowRequest,
@@ -186,6 +187,37 @@ export default function App() {
   useEffect(() => {
     void refreshServerData();
   }, [refreshServerData, user?.id]);
+
+  useEffect(() => {
+    void (async () => {
+      try {
+        const outcome = await consumeOAuthCallbackFromUrl();
+        if (!outcome) return;
+        if (outcome.user) {
+          setUser(outcome.user);
+        }
+        await refreshServerData();
+        setLogs((prev) => [
+          {
+            id: Date.now(),
+            area_id: 'system',
+            area_name: 'Solar',
+            summary: outcome.note,
+            status: 'success',
+            steps_count: 1,
+            trigger_payload: {},
+            step_results: [],
+            error_message: null,
+            duration_ms: 42,
+            executed_at: "À l'instant",
+          },
+          ...prev,
+        ]);
+      } catch {
+        // Callback OAuth2 invalide ou expiré ignoré
+      }
+    })();
+  }, [refreshServerData]);
 
   useEffect(() => {
     function onKeyDown(e: KeyboardEvent) {
