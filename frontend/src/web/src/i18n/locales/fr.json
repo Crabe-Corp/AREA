@@ -129,6 +129,7 @@
       "google": "Google"
     },
     "login": {
+      "emailVerifiedNote": "Email vérifié. Vous pouvez vous connecter.",
       "heading": "Connexion",
       "subtitle": "Accède à tes automatisations Solar.",
       "emailLabel": "E-mail",

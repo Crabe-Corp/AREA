@@ -17,6 +17,7 @@ const PATH_TO_ROUTE: Record<string, AppRoute> = {
   '/confidentialite': 'confidentialite',
   '/aide': 'aide',
   '/login': 'login',
+  '/verify-email': 'login',
   '/register': 'register',
 };
 

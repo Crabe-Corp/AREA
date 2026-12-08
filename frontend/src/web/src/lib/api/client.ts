@@ -825,6 +825,13 @@ export async function consumeOAuthCallbackFromUrl(): Promise<{
   return { note: formatMessage(dict.api.oauthSyncedNote, { service }) };
 }
 
+export async function verifyEmailRequest(token: string): Promise<void> {
+  await requestJson('/api/v1/auth/verify', {
+    method: 'POST',
+    body: JSON.stringify({ token }),
+  });
+}
+
 export async function registerUser(
   payload: RegisterRequest,
 ): Promise<{ user: UserProfileResponse | null; simulated: boolean }> {
