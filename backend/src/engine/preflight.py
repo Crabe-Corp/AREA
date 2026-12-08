@@ -7,7 +7,12 @@ import httpx
 
 from src.clients.connectors import ConnectorClientError
 from src.engine.catalog import SERVICE_DEFINITIONS, ServiceDefinition
-from src.engine.policies import IConnectorGateway, ICredentialProvider, UserCredentialRecord
+from src.engine.policies import (
+    IConnectorGateway,
+    ICredentialProvider,
+    UserCredentialRecord,
+    is_credential_expired,
+)
 from src.engine.validator import normalize_workflow_node_ids, validate_workflow_detailed
 from src.schemas.workflows import (
     PreflightCheck,
@@ -21,12 +26,6 @@ _STATIC_LAYERS: tuple[Literal["structure", "catalog", "interpolation"], ...] = (
     "catalog",
     "interpolation",
 )
-
-
-def _is_expired(expires_at: datetime) -> bool:
-    """Return True if expires_at is at or before the current UTC timestamp."""
-    target = expires_at if expires_at.tzinfo is not None else expires_at.replace(tzinfo=UTC)
-    return target <= datetime.now(UTC)
 
 
 def _collect_used_services(workflow: WorkflowCreateRequest) -> dict[str, str]:
@@ -189,7 +188,7 @@ class WorkflowPreflightService:
                 PreflightCheck(layer="credentials", name=check_name, ok=False, detail="Credentials revoked"),
             )
 
-        if cred.expires_at is not None and _is_expired(cred.expires_at):
+        if cred.expires_at is not None and is_credential_expired(cred.expires_at):
             return (
                 WorkflowIssue(
                     code="CREDENTIAL_EXPIRED",

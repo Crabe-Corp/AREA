@@ -1,5 +1,5 @@
 from dataclasses import dataclass, field
-from datetime import datetime
+from datetime import UTC, datetime
 from typing import Any, Literal, Protocol
 from uuid import UUID
 
@@ -121,6 +121,12 @@ class IExecutionLogSink(Protocol):
     ) -> int:
         """Persist a single atomic execution log entry and return its integer ID."""
         ...
+
+
+def is_credential_expired(expires_at: datetime) -> bool:
+    """Return True if expires_at is at or before the current UTC timestamp."""
+    target = expires_at if expires_at.tzinfo is not None else expires_at.replace(tzinfo=UTC)
+    return target <= datetime.now(UTC)
 
 
 def map_run_status_to_db(status: RunStatus) -> Literal["pending", "run", "ok", "err"]:
