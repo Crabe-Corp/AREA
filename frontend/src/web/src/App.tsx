@@ -19,7 +19,9 @@ import { HomeView } from './features/dashboard/HomeView';
 import {
   createWorkflowRequest,
   deleteWorkflowRequest,
+  dryRunWorkflowRequest,
   fetchDiscoveryCatalog,
+  fetchExecutionLogs,
   fetchServicesStatus,
   fetchWorkflows,
   getStoredUser,
@@ -136,7 +138,7 @@ export default function App() {
   const [user, setUser] = useState<UserProfileResponse | null>(getStoredUser);
 
   const [catalog, setCatalog] = useState<ServiceItem[]>(FALLBACK_SERVICE_CATALOG);
-  const [syncMode, setSyncMode] = useState<BackendSyncMode>('contract-mock');
+  const [syncMode, setSyncMode] = useState<BackendSyncMode>('offline');
   const [serverTime, setServerTime] = useState<number | null>(null);
   const [clientHost, setClientHost] = useState<string | null>(null);
   const [workflows, setWorkflows] = useState<WorkflowResponse[]>(INITIAL_WORKFLOWS);
@@ -164,17 +166,19 @@ export default function App() {
       fetchWorkflows(),
       fetchServicesStatus(),
     ]);
+    const liveLogs = await fetchExecutionLogs(wfData.items, wfData.fromBackend);
     setCatalog(disc.services);
     setSyncMode(disc.syncMode);
     setServerTime(disc.serverTime);
     setClientHost(disc.clientHost);
     setWorkflows(wfData.items);
     setServices(srvData);
+    setLogs(liveLogs);
   }, []);
 
   useEffect(() => {
     void refreshServerData();
-  }, [refreshServerData]);
+  }, [refreshServerData, user?.id]);
 
   useEffect(() => {
     function onKeyDown(e: KeyboardEvent) {
@@ -219,18 +223,26 @@ export default function App() {
   }
 
   async function handleToggleWorkflow(workflow: WorkflowResponse) {
-    const updated = await toggleWorkflowRequest(workflow);
-    setWorkflows((prev) => prev.map((item) => (item.id === workflow.id ? updated : item)));
+    try {
+      const updated = await toggleWorkflowRequest(workflow);
+      setWorkflows((prev) => prev.map((item) => (item.id === workflow.id ? updated : item)));
+    } catch (err) {
+      pushLog(
+        err instanceof Error ? err.message : `Activation refusée pour « ${workflow.name} »`,
+        workflow,
+      );
+      setShowNotifications(true);
+    }
   }
 
-  function handleSimulateWorkflow(workflow: WorkflowResponse) {
+  async function handleSimulateWorkflow(workflow: WorkflowResponse) {
     const logId = Date.now();
     setLogs((prev) => [
       {
         id: logId,
         area_id: workflow.id,
         area_name: workflow.name,
-        summary: `Exécution de « ${workflow.name} »...`,
+        summary: `Dry-run backend de « ${workflow.name} »...`,
         status: 'running',
         steps_count: workflow.reactions.length,
         trigger_payload: { simulated: true },
@@ -242,33 +254,56 @@ export default function App() {
       ...prev,
     ]);
 
-    window.setTimeout(() => {
+    try {
+      const runRes = await dryRunWorkflowRequest(workflow.id);
       setLogs((prev) =>
         prev.map((item) =>
           item.id === logId
             ? {
                 ...item,
-                status: 'success',
-                summary: `${workflow.name} exécutée avec succès`,
-                duration_ms: 112,
+                status: runRes.status,
+                summary:
+                  runRes.status === 'failed'
+                    ? runRes.error_message ?? `Échec sur « ${workflow.name} »`
+                    : `${workflow.name} exécutée (${runRes.steps_count} étape(s), ${runRes.duration_ms} ms)`,
+                error_message: runRes.error_message,
+                duration_ms: runRes.duration_ms,
               }
             : item,
         ),
       );
-    }, 600);
+    } catch (err) {
+      setLogs((prev) =>
+        prev.map((item) =>
+          item.id === logId
+            ? {
+                ...item,
+                status: 'failed',
+                summary: err instanceof Error ? err.message : `Erreur sur « ${workflow.name} »`,
+              }
+            : item,
+        ),
+      );
+    }
   }
 
   async function handleCreateWorkflow(payload: WorkflowCreateRequest) {
-    const created = await createWorkflowRequest(payload);
+    const { workflow: created, pausedFallback } = await createWorkflowRequest(payload);
     setWorkflows((prev) => [created, ...prev]);
-    pushLog(`Routine « ${created.name} » créée`, created);
+    pushLog(
+      pausedFallback
+        ? `Routine « ${created.name} » enregistrée en BDD (en pause : microservice externe hors-ligne)`
+        : `Routine « ${created.name} » enregistrée`,
+      created,
+    );
     navigate('routines');
   }
 
   async function handleImportWorkflows(items: WorkflowCreateRequest[]) {
     const createdItems: WorkflowResponse[] = [];
     for (const item of items) {
-      createdItems.push(await createWorkflowRequest(item));
+      const res = await createWorkflowRequest(item);
+      createdItems.push(res.workflow);
     }
     setWorkflows((prev) => [...createdItems, ...prev]);
     pushLog(`${createdItems.length} routine(s) importée(s)`);

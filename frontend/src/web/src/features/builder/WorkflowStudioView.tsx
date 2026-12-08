@@ -14,7 +14,13 @@ import {
   type Edge,
 } from '@xyflow/react';
 import { PlusIcon, ServiceGlyph } from '../../components/ui/Icons';
-import { formatServiceLabel, resolveServiceIcon } from '../../data/seedData';
+import {
+  buildReactionConfig,
+  buildTriggerConfig,
+  formatServiceLabel,
+  resolveServiceIcon,
+} from '../../data/seedData';
+import { preflightDraftRequest } from '../../lib/api/client';
 import type {
   AppRoute,
   ConditionOperator,
@@ -329,12 +335,64 @@ function StudioInner({ catalog, theme, onCreate }: WorkflowStudioViewProps) {
     setSelectedId(null);
   }
 
-  function handleDryRun() {
+  function buildDraftPayload(): WorkflowCreateRequest {
+    const { triggerNode: root, conditionNode, orderedReactions } = compileGraph(nodes, edges);
+    if (orderedReactions.length === 0) {
+      throw new Error('Relie au moins une réaction au déclencheur.');
+    }
+
+    const builtReactions: ReactionSpec[] = orderedReactions.map((r) => ({
+      service: r.data.service,
+      reaction: r.data.reaction,
+      config: buildReactionConfig(
+        r.data.service,
+        r.data.reaction,
+        r.data.target,
+        r.data.template,
+      ),
+    }));
+
+    return {
+      name: name.trim() || 'Nouvelle routine',
+      description: `${formatServiceLabel(root.data.service)} → ${builtReactions
+        .map((r) => formatServiceLabel(r.service))
+        .join(' → ')}`,
+      enabled: true,
+      trigger: {
+        service: root.data.service,
+        action: root.data.action,
+        config: buildTriggerConfig(root.data.service, root.data.action, root.data.target),
+      },
+      condition: conditionNode
+        ? {
+            field: conditionNode.data.field.trim(),
+            operator: conditionNode.data.operator,
+            value:
+              conditionNode.data.operator === 'exists' ||
+              conditionNode.data.operator === 'is_empty'
+                ? null
+                : conditionNode.data.value.trim(),
+          }
+        : null,
+      reactions: builtReactions,
+    };
+  }
+
+  async function handleDryRun() {
     setErrorMsg(null);
     try {
       const { triggerNode: root, conditionNode, orderedReactions } = compileGraph(nodes, edges);
-      if (orderedReactions.length === 0) {
-        throw new Error('Relie au moins une réaction au déclencheur.');
+      const draft = buildDraftPayload();
+
+      try {
+        const report = await preflightDraftRequest(draft);
+        if (!report.ok && report.blocking_errors[0]) {
+          throw new Error(report.blocking_errors[0].message);
+        }
+      } catch (preflightErr) {
+        if (!(preflightErr instanceof TypeError)) {
+          throw preflightErr;
+        }
       }
 
       const ids = [
@@ -381,42 +439,9 @@ function StudioInner({ catalog, theme, onCreate }: WorkflowStudioViewProps) {
     setErrorMsg(null);
 
     try {
-      const { triggerNode: root, conditionNode, orderedReactions } = compileGraph(nodes, edges);
-      if (orderedReactions.length === 0) {
-        throw new Error('Relie au moins une réaction avant d’enregistrer.');
-      }
-
-      const builtReactions: ReactionSpec[] = orderedReactions.map((r) => ({
-        service: r.data.service,
-        reaction: r.data.reaction,
-        config: {
-          target: r.data.target.trim(),
-          content: r.data.template.trim(),
-        },
-      }));
-
+      const draft = buildDraftPayload();
       setSubmitting(true);
-      await onCreate({
-        name: name.trim() || 'Nouvelle routine',
-        description: `${formatServiceLabel(root.data.service)} → ${builtReactions
-          .map((r) => formatServiceLabel(r.service))
-          .join(' → ')}`,
-        enabled: true,
-        trigger: {
-          service: root.data.service,
-          action: root.data.action,
-          config: { source: root.data.target.trim() },
-        },
-        condition: conditionNode
-          ? {
-              field: conditionNode.data.field.trim(),
-              operator: conditionNode.data.operator,
-              value:
-                conditionNode.data.operator === 'exists' ? null : conditionNode.data.value.trim(),
-            }
-          : null,
-        reactions: builtReactions,
-      });
+      await onCreate(draft);
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : 'Impossible de créer la routine.');
     } finally {
