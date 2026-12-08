@@ -90,6 +90,12 @@ services:
       - SMTP_USER=${SMTP_USER:-}
       - SMTP_PASSWORD=${SMTP_PASSWORD:-}
       - APP_BASE_URL=${APP_BASE_URL:-http://localhost:8081}
+      - SVC_DISCORD_URL=http://svc_discord:8000
+      - SVC_GITHUB_URL=http://svc_github:8000
+      - INTERNAL_SERVICE_SECRET=${INTERNAL_SERVICE_SECRET:?INTERNAL_SERVICE_SECRET doit être défini dans .env}
+      - HOOK_SECRET_ENCRYPTION_KEY=${HOOK_SECRET_ENCRYPTION_KEY:-}
+      - HOOKS_SCHEDULER_ENABLED=${HOOKS_SCHEDULER_ENABLED:-true}
+      - HOOKS_TICK_INTERVAL_SEC=${HOOKS_TICK_INTERVAL_SEC:-5.0}
     depends_on:
       postgres:
         condition: service_healthy
@@ -97,6 +103,10 @@ services:
         condition: service_healthy
       mailpit:
         condition: service_started
+      svc_discord:
+        condition: service_healthy
+      svc_github:
+        condition: service_healthy
     networks:
       - Solar_network
       - TauCeti_network
@@ -159,6 +169,49 @@ services:
       - "${MAILPIT_UI_PORT:-8025}:8025"
     networks:
       - TauCeti_network
+  
+  # 7. Microservice Connecteur Discord (isolé sur Epsilon_network, stateless)
+  # Les tokens Discord sont configurés par chaque utilisateur, jamais en .env.
+  # ----------------------------------------------------------------------------
+  svc_discord:
+    build:
+      context: ./services/discord
+      dockerfile: Dockerfile
+    image: mercury-svc-discord:1.0.0
+    container_name: mercury-svc-discord
+    restart: unless-stopped
+    environment:
+      - INTERNAL_SERVICE_SECRET=${INTERNAL_SERVICE_SECRET:?INTERNAL_SERVICE_SECRET doit être défini dans .env}
+    networks:
+      - Epsilon_network
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+
+  # ----------------------------------------------------------------------------
+  # 8. Microservice Connecteur GitHub (isolé sur Epsilon_network, stateless)
+  # Les tokens GitHub et secrets webhook sont configurés par utilisateur/hook.
+  # ----------------------------------------------------------------------------
+  svc_github:
+    build:
+      context: ./services/github
+      dockerfile: Dockerfile
+    image: mercury-svc-github:1.0.0
+    container_name: mercury-svc-github
+    restart: unless-stopped
+    environment:
+      - INTERNAL_SERVICE_SECRET=${INTERNAL_SERVICE_SECRET:?INTERNAL_SERVICE_SECRET doit être défini dans .env}
+    networks:
+      - Epsilon_network
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
 
 # ==============================================================================
 # Réseaux isolés (alignés sur poc/infra/docker-infra-schema.drawio.png)
