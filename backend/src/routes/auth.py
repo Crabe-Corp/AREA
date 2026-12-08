@@ -22,6 +22,7 @@ from src.schemas.auth import (
     LogoutRequest,
     RefreshRequest,
     RegisterRequest,
+    ResendVerificationRequest,
     TokenResponse,
     UserProfileResponse,
     VerifyEmailRequest,
@@ -137,6 +138,41 @@ async def verify_email(
         verified_at=now,
     )
     return MessageResponse(message="Email verified successfully.")
+
+
+@router.post(
+    "/resend-verification",
+    response_model=MessageResponse,
+    status_code=status.HTTP_200_OK,
+    summary="Resend email verification link (MVP-07)",
+)
+async def resend_verification(
+    payload: ResendVerificationRequest,
+    repo: Annotated[AuthRepository, Depends(get_auth_repository)],
+    email_sender: Annotated[EmailSender, Depends(get_email_sender)],
+) -> MessageResponse:
+    normalized_email = str(payload.email).lower().strip()
+    user = await repo.get_user_by_email(normalized_email)
+    if user is not None and user.is_active and not user.is_verified:
+        settings = get_auth_settings()
+        now = datetime.now(UTC)
+        raw_verify_token = generate_opaque_token()
+        await repo.replace_verification_token(
+            user_id=user.id,
+            token_hash=hash_token(raw_verify_token),
+            expires_at=now + timedelta(hours=settings.email_verify_expire_hours),
+            invalidated_at=now,
+        )
+        email_sender.send_verification_email(
+            email=user.email,
+            name=user.name,
+            token=raw_verify_token,
+            locale=user.locale,
+        )
+
+    return MessageResponse(
+        message="If an unverified account exists for this email, a new verification link has been sent."
+    )
 
 
 @router.post(

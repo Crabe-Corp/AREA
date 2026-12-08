@@ -115,6 +115,26 @@ class InMemoryAuthRepository:
         user.is_verified = True
         token_record.used_at = verified_at
 
+    async def replace_verification_token(
+        self,
+        *,
+        user_id: UUID,
+        token_hash: str,
+        expires_at: datetime,
+        invalidated_at: datetime,
+    ) -> FakeVerificationToken:
+        for existing in self.verification_tokens.values():
+            if existing.user_id == user_id and existing.used_at is None:
+                existing.used_at = invalidated_at
+        new_token = FakeVerificationToken(
+            id=uuid4(),
+            user_id=user_id,
+            token_hash=token_hash,
+            expires_at=expires_at,
+        )
+        self.verification_tokens[token_hash] = new_token
+        return new_token
+
     async def create_session(
         self,
         *,
@@ -363,3 +383,54 @@ def test_full_local_auth_lifecycle(
     )
     assert post_logout_refresh.status_code == 401
     assert len(repo.sessions) == 2
+
+
+def test_resend_verification_rotates_token_and_stays_generic(
+    auth_env: tuple[TestClient, InMemoryAuthRepository, CapturingEmailSender],
+) -> None:
+    client, _repo, mailer = auth_env
+
+    # Unknown email still returns generic 200 without sending email
+    unknown_res = client.post(
+        "/api/v1/auth/resend-verification",
+        json={"email": "nobody@example.com"},
+    )
+    assert unknown_res.status_code == 200
+    assert len(mailer.sent) == 0
+
+    # Register unverified user
+    reg_res = client.post(
+        "/api/v1/auth/register",
+        json={
+            "name": "Joseph",
+            "email": "resend@example.com",
+            "password": "SuperPassword123!",
+        },
+    )
+    assert reg_res.status_code == 201
+    first_token = mailer.sent[0]["token"]
+
+    # Resend verification invalidates the first token and sends a new one
+    resend_res = client.post(
+        "/api/v1/auth/resend-verification",
+        json={"email": "resend@example.com"},
+    )
+    assert resend_res.status_code == 200
+    assert len(mailer.sent) == 2
+    second_token = mailer.sent[1]["token"]
+    assert second_token != first_token
+
+    # Old token is now rejected, new token succeeds
+    old_verify = client.post("/api/v1/auth/verify", json={"token": first_token})
+    assert old_verify.status_code == 400
+
+    new_verify = client.post("/api/v1/auth/verify", json={"token": second_token})
+    assert new_verify.status_code == 200
+
+    # Resend after account is already verified returns generic 200 and sends no email
+    already_verified_res = client.post(
+        "/api/v1/auth/resend-verification",
+        json={"email": "resend@example.com"},
+    )
+    assert already_verified_res.status_code == 200
+    assert len(mailer.sent) == 2

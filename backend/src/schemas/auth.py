@@ -19,6 +19,12 @@ class VerifyEmailRequest(BaseModel):
     token: str = Field(..., min_length=16)
 
 
+class ResendVerificationRequest(BaseModel):
+    """Request a new email verification link (MVP-07)."""
+
+    email: EmailStr = Field(..., examples=["lucas@epitech.eu"])
+
+
 class LoginRequest(BaseModel):
     """Local user login payload (MVP-07)."""
 

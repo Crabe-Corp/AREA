@@ -3,7 +3,7 @@ from typing import Annotated
 from uuid import UUID
 
 from fastapi import Depends
-from sqlalchemy import select
+from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.db.models.auth import EmailVerificationToken, User, UserSession
@@ -76,6 +76,31 @@ class AuthRepository:
         user.is_verified = True
         token_record.used_at = verified_at
         await self._db.commit()
+
+    async def replace_verification_token(
+        self,
+        *,
+        user_id: UUID,
+        token_hash: str,
+        expires_at: datetime,
+        invalidated_at: datetime,
+    ) -> EmailVerificationToken:
+        await self._db.execute(
+            update(EmailVerificationToken)
+            .where(
+                EmailVerificationToken.user_id == user_id,
+                EmailVerificationToken.used_at.is_(None),
+            )
+            .values(used_at=invalidated_at)
+        )
+        verification = EmailVerificationToken(
+            user_id=user_id,
+            token_hash=token_hash,
+            expires_at=expires_at,
+        )
+        self._db.add(verification)
+        await self._db.commit()
+        return verification
 
     async def create_session(
         self,
