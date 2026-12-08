@@ -1,7 +1,41 @@
 import 'package:flutter/material.dart';
 
-/// Semantic status palette for SOLAR · Orbites (WCAG 2.1 AA >= 6.4:1 contrast).
-/// Never uses raw red/green; strictly follows the Figma SOLAR · 01 Orbites charte.
+enum SolarPalette {
+  mercury,
+  venus,
+  earth,
+  mars,
+  jupiter,
+  saturn,
+  uranus,
+  neptune,
+}
+
+extension SolarPaletteInfo on SolarPalette {
+  String label(bool isFr) => switch (this) {
+        SolarPalette.mercury => isFr ? 'Mercure' : 'Mercury',
+        SolarPalette.venus => isFr ? 'Vénus' : 'Venus',
+        SolarPalette.earth => isFr ? 'Terre' : 'Earth',
+        SolarPalette.mars => 'Mars',
+        SolarPalette.jupiter => 'Jupiter',
+        SolarPalette.saturn => isFr ? 'Saturne' : 'Saturn',
+        SolarPalette.uranus => 'Uranus',
+        SolarPalette.neptune => 'Neptune',
+      };
+
+  Color get previewSwatch => switch (this) {
+        SolarPalette.mercury => const Color(0xFF526078),
+        SolarPalette.venus => const Color(0xFFB94B72),
+        SolarPalette.earth => const Color(0xFF234B89),
+        SolarPalette.mars => const Color(0xFFB33636),
+        SolarPalette.jupiter => const Color(0xFF6F4229),
+        SolarPalette.saturn => const Color(0xFF1F7A70),
+        SolarPalette.uranus => const Color(0xFF176B75),
+        SolarPalette.neptune => const Color(0xFF5B4B9E),
+      };
+}
+
+/// Semantic status + accent palette for SOLAR · Orbites (WCAG 2.1 AA).
 @immutable
 class SolarStatusColors extends ThemeExtension<SolarStatusColors> {
   const SolarStatusColors({
@@ -10,6 +44,8 @@ class SolarStatusColors extends ThemeExtension<SolarStatusColors> {
     required this.error,
     required this.secondaryText,
     required this.cardBorder,
+    required this.accent,
+    required this.accentContainer,
   });
 
   final Color success;
@@ -17,21 +53,27 @@ class SolarStatusColors extends ThemeExtension<SolarStatusColors> {
   final Color error;
   final Color secondaryText;
   final Color cardBorder;
+  final Color accent;
+  final Color accentContainer;
 
   static const light = SolarStatusColors(
     success: Color(0xFF205C78),
-    progress: Color(0xFF795200),
+    progress: Color(0xFFB84A27),
     error: Color(0xFF773D82),
     secondaryText: Color(0xFF4C5B70),
     cardBorder: Color(0xFF6D7B8E),
+    accent: Color(0xFFB94B72),
+    accentContainer: Color(0xFFFCECF2),
   );
 
   static const dark = SolarStatusColors(
     success: Color(0xFF83CAE3),
-    progress: Color(0xFFF2CE84),
+    progress: Color(0xFFF7A98E),
     error: Color(0xFFE0ADEB),
     secondaryText: Color(0xFFBBC7D9),
     cardBorder: Color(0xFF8798B0),
+    accent: Color(0xFFF2A7C1),
+    accentContainer: Color(0xFF3A222E),
   );
 
   @override
@@ -41,6 +83,8 @@ class SolarStatusColors extends ThemeExtension<SolarStatusColors> {
     Color? error,
     Color? secondaryText,
     Color? cardBorder,
+    Color? accent,
+    Color? accentContainer,
   }) {
     return SolarStatusColors(
       success: success ?? this.success,
@@ -48,6 +92,8 @@ class SolarStatusColors extends ThemeExtension<SolarStatusColors> {
       error: error ?? this.error,
       secondaryText: secondaryText ?? this.secondaryText,
       cardBorder: cardBorder ?? this.cardBorder,
+      accent: accent ?? this.accent,
+      accentContainer: accentContainer ?? this.accentContainer,
     );
   }
 
@@ -61,6 +107,9 @@ class SolarStatusColors extends ThemeExtension<SolarStatusColors> {
       secondaryText:
           Color.lerp(secondaryText, other.secondaryText, t) ?? secondaryText,
       cardBorder: Color.lerp(cardBorder, other.cardBorder, t) ?? cardBorder,
+      accent: Color.lerp(accent, other.accent, t) ?? accent,
+      accentContainer: Color.lerp(accentContainer, other.accentContainer, t) ??
+          accentContainer,
     );
   }
 }
@@ -71,7 +120,49 @@ class SolarTheme {
   static const double cardRadius = 12;
   static const double navRadius = 18;
 
-  static ThemeData light() {
+  static ThemeData light([SolarPalette palette = SolarPalette.venus]) {
+    final (bg, accent, accentBg) = switch (palette) {
+      SolarPalette.mercury => (
+          const Color(0xFFF5F6F9),
+          const Color(0xFF526078),
+          const Color(0xFFECEFF5),
+        ),
+      SolarPalette.venus => (
+          const Color(0xFFF7F6FA),
+          const Color(0xFFB94B72),
+          const Color(0xFFFCECF2),
+        ),
+      SolarPalette.earth => (
+          const Color(0xFFF4F7FC),
+          const Color(0xFF234B89),
+          const Color(0xFFE3ECFA),
+        ),
+      SolarPalette.mars => (
+          const Color(0xFFFAF5F5),
+          const Color(0xFFB33636),
+          const Color(0xFFFCE9E9),
+        ),
+      SolarPalette.jupiter => (
+          const Color(0xFFF8F5F2),
+          const Color(0xFF6F4229),
+          const Color(0xFFF5EBE4),
+        ),
+      SolarPalette.saturn => (
+          const Color(0xFFF4F9F8),
+          const Color(0xFF1F7A70),
+          const Color(0xFFE4F5F2),
+        ),
+      SolarPalette.uranus => (
+          const Color(0xFFF3F8F9),
+          const Color(0xFF176B75),
+          const Color(0xFFE2F4F6),
+        ),
+      SolarPalette.neptune => (
+          const Color(0xFFF6F5FA),
+          const Color(0xFF5B4B9E),
+          const Color(0xFFEEEBFB),
+        ),
+    };
     const scheme = ColorScheme(
       brightness: Brightness.light,
       primary: Color(0xFF234B89),
@@ -97,12 +188,57 @@ class SolarTheme {
     );
     return _buildTheme(
       scheme: scheme,
-      scaffoldBg: const Color(0xFFF4F7FC),
-      statusColors: SolarStatusColors.light,
+      scaffoldBg: bg,
+      statusColors: SolarStatusColors.light.copyWith(
+        accent: accent,
+        accentContainer: accentBg,
+      ),
     );
   }
 
-  static ThemeData dark() {
+  static ThemeData dark([SolarPalette palette = SolarPalette.venus]) {
+    final (bg, accent, accentBg) = switch (palette) {
+      SolarPalette.mercury => (
+          const Color(0xFF12151C),
+          const Color(0xFFB8C5DB),
+          const Color(0xFF242B38),
+        ),
+      SolarPalette.venus => (
+          const Color(0xFF13141E),
+          const Color(0xFFF2A7C1),
+          const Color(0xFF3A222E),
+        ),
+      SolarPalette.earth => (
+          const Color(0xFF101824),
+          const Color(0xFFA8C8FF),
+          const Color(0xFF273C59),
+        ),
+      SolarPalette.mars => (
+          const Color(0xFF181213),
+          const Color(0xFFF49B9B),
+          const Color(0xFF3C2022),
+        ),
+      SolarPalette.jupiter => (
+          const Color(0xFF161210),
+          const Color(0xFFD9A78C),
+          const Color(0xFF332118),
+        ),
+      SolarPalette.saturn => (
+          const Color(0xFF101817),
+          const Color(0xFF7FE3D9),
+          const Color(0xFF1B3633),
+        ),
+      SolarPalette.uranus => (
+          const Color(0xFF10171A),
+          const Color(0xFF83D6DF),
+          const Color(0xFF1B3438),
+        ),
+      SolarPalette.neptune => (
+          const Color(0xFF13121E),
+          const Color(0xFFC2B5F7),
+          const Color(0xFF2A2442),
+        ),
+    };
     const scheme = ColorScheme(
       brightness: Brightness.dark,
       primary: Color(0xFFA8C8FF),
@@ -128,8 +264,11 @@ class SolarTheme {
     );
     return _buildTheme(
       scheme: scheme,
-      scaffoldBg: const Color(0xFF101824),
-      statusColors: SolarStatusColors.dark,
+      scaffoldBg: bg,
+      statusColors: SolarStatusColors.dark.copyWith(
+        accent: accent,
+        accentContainer: accentBg,
+      ),
     );
   }
 

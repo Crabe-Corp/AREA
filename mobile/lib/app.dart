@@ -27,8 +27,8 @@ class AreaAppState extends ChangeNotifier {
   String _serverUrl;
   bool _isAuthenticated;
   ThemeMode _themeMode = ThemeMode.light;
+  SolarPalette _palette = SolarPalette.venus;
   String _locale = 'fr';
-  bool _reduceAnimations = false;
   HomeViewState _homeState = HomeViewState.ready;
   UserProfile _user = DemoFixtures.defaultUser;
   List<AreaWorkflow> _workflows;
@@ -40,9 +40,9 @@ class AreaAppState extends ChangeNotifier {
   String get serverUrl => _serverUrl;
   bool get isAuthenticated => _isAuthenticated;
   ThemeMode get themeMode => _themeMode;
+  SolarPalette get palette => _palette;
   String get locale => _locale;
   AppStrings get strings => AppStrings(_locale);
-  bool get reduceAnimations => _reduceAnimations;
   HomeViewState get homeState => _homeState;
   UserProfile get user => _user;
   List<AreaWorkflow> get workflows => List.unmodifiable(_workflows);
@@ -76,14 +76,14 @@ class AreaAppState extends ChangeNotifier {
     notifyListeners();
   }
 
-  void setLocale(String lang) {
-    if (lang != 'fr' && lang != 'en') return;
-    _locale = lang;
+  void setPalette(SolarPalette palette) {
+    _palette = palette;
     notifyListeners();
   }
 
-  void setReduceAnimations(bool value) {
-    _reduceAnimations = value;
+  void setLocale(String lang) {
+    if (lang != 'fr' && lang != 'en') return;
+    _locale = lang;
     notifyListeners();
   }
 
@@ -206,8 +206,8 @@ class _AreaAppState extends State<AreaApp> {
           return MaterialApp(
             title: 'SOLAR · AREA',
             debugShowCheckedModeBanner: false,
-            theme: SolarTheme.light(),
-            darkTheme: SolarTheme.dark(),
+            theme: SolarTheme.light(_state.palette),
+            darkTheme: SolarTheme.dark(_state.palette),
             themeMode: _state.themeMode,
             home: _state.isAuthenticated
                 ? const MainShell()

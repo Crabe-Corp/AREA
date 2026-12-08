@@ -114,6 +114,8 @@ class AppStrings {
   String get filterAll => isFr ? 'Tous' : 'All';
   String get filterActive => isFr ? 'Actifs' : 'Active';
   String get filterPaused => isFr ? 'Pause' : 'Paused';
+  String get groupByService =>
+      isFr ? 'Grouper par service' : 'Group by service';
   String get executionChainTitle => isFr
       ? 'Chaîne d’exécution (lecture seule)'
       : 'Execution pipeline (read-only)';
@@ -152,6 +154,8 @@ class AppStrings {
 
   // Settings
   String get themeTitle => isFr ? 'Thème d’affichage' : 'Display theme';
+  String get planetThemeTitle =>
+      isFr ? 'Thème planète (Couleur secondaire)' : 'Planet theme (Accent color)';
   String get themeSystem => isFr ? 'Système' : 'System';
   String get themeLight => isFr ? 'Clair' : 'Light';
   String get themeDark => isFr ? 'Sombre' : 'Dark';
