@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from 'react';
+import { useRef, useState, type ChangeEvent, type FormEvent } from 'react';
 import { DownloadIcon, LogOutIcon, StatusIcon } from '../../components/ui/Icons';
 import { StatusBadge } from '../../components/ui/StatusBadge';
 import { useI18n, type LocaleCode } from '../../i18n';
@@ -72,7 +72,6 @@ export function SettingsView({
   const { dict, locale, setLocale, fmt } = useI18n();
   const [name, setName] = useState(user?.name ?? dict.nav.guestName);
   const [email, setEmail] = useState(user?.email ?? '');
-  const [selectedLocale, setSelectedLocale] = useState<LocaleCode>(locale);
   const [apiUrl, setApiUrl] = useState(getApiBaseUrl);
   const [serverProbeMsg, setServerProbeMsg] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<string | null>(null);
@@ -80,10 +79,6 @@ export function SettingsView({
   const [confirmDeleteText, setConfirmDeleteText] = useState('');
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
-
-  useEffect(() => {
-    setSelectedLocale(locale);
-  }, [locale]);
 
   function handleSaveProfile(e: FormEvent) {
     e.preventDefault();
@@ -96,12 +91,11 @@ export function SettingsView({
       setErrorMsg(dict.settings.profile.validationError);
       return;
     }
-    setLocale(selectedLocale);
     const updated: UserProfileResponse = {
       ...user,
       name: name.trim(),
       email: email.trim(),
-      locale: selectedLocale,
+      locale,
     };
     setStoredUser(updated);
     onUpdateUser(updated, fmt(dict.settings.profile.updatedNote, { name: updated.name }));
@@ -285,12 +279,8 @@ export function SettingsView({
                 <select
                   id="set-locale"
                   className="form-select"
-                  value={selectedLocale}
-                  onChange={(e) => {
-                    const next = e.target.value as LocaleCode;
-                    setSelectedLocale(next);
-                    setLocale(next);
-                  }}
+                  value={locale}
+                  onChange={(e) => setLocale(e.target.value as LocaleCode)}
                 >
                   <option value="fr">{dict.settings.profile.localeFr}</option>
                   <option value="en">{dict.settings.profile.localeEn}</option>
