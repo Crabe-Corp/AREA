@@ -44,11 +44,11 @@ class ServicesScreen extends StatelessWidget {
               child: Container(
                 padding: const EdgeInsets.all(14),
                 decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(SolarTheme.cardRadius),
+                  borderRadius: BorderRadius.circular(14),
                   border: Border.all(
                     color: svc.connected
-                        ? cs.outline.withValues(alpha: 0.45)
-                        : cs.primary.withValues(alpha: 0.75),
+                        ? cs.outline.withValues(alpha: isDark ? 0.35 : 0.22)
+                        : solar.accent.withValues(alpha: 0.65),
                   ),
                 ),
                 child: Column(
@@ -73,7 +73,7 @@ class ServicesScreen extends StatelessWidget {
                             color: svc.connected
                                 ? solar.success
                                     .withValues(alpha: isDark ? 0.22 : 0.14)
-                                : cs.primaryContainer,
+                                : solar.accentContainer,
                             borderRadius: BorderRadius.circular(8),
                           ),
                           child: Text(
@@ -81,7 +81,7 @@ class ServicesScreen extends StatelessWidget {
                             style: TextStyle(
                               fontSize: 11,
                               fontWeight: FontWeight.w600,
-                              color: svc.connected ? solar.success : cs.primary,
+                              color: svc.connected ? solar.success : solar.accent,
                             ),
                           ),
                         ),

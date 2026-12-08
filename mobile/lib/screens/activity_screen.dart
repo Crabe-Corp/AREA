@@ -49,9 +49,9 @@ class _ActivityScreenState extends State<ActivityScreen> {
         Container(
           padding: const EdgeInsets.all(14),
           decoration: BoxDecoration(
-            color: cs.primaryContainer,
-            borderRadius: BorderRadius.circular(SolarTheme.cardRadius),
-            border: Border.all(color: cs.primary.withValues(alpha: 0.6)),
+            color: solar.accentContainer,
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(color: solar.accent.withValues(alpha: 0.45)),
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -61,7 +61,7 @@ class _ActivityScreenState extends State<ActivityScreen> {
                 style: TextStyle(
                   fontSize: 11,
                   fontWeight: FontWeight.w700,
-                  color: cs.primary,
+                  color: solar.accent,
                 ),
               ),
               const SizedBox(height: 5),
@@ -123,15 +123,15 @@ class _ActivityScreenState extends State<ActivityScreen> {
       label: Text(label),
       selected: selected,
       showCheckmark: false,
-      selectedColor: cs.primaryContainer,
+      selectedColor: solar.accentContainer,
       backgroundColor: cs.surface,
       side: BorderSide(
-        color: selected ? cs.primary : cs.outline.withValues(alpha: 0.45),
+        color: selected ? solar.accent : cs.outline.withValues(alpha: 0.25),
       ),
       labelStyle: TextStyle(
         fontSize: 12,
         fontWeight: FontWeight.w500,
-        color: selected ? cs.primary : solar.secondaryText,
+        color: selected ? solar.accent : solar.secondaryText,
       ),
       onSelected: (_) => setState(() => _filter = idx),
     );
