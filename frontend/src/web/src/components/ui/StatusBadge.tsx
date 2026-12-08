@@ -1,24 +1,24 @@
+import { useI18n } from '../../i18n';
 import type { ExecutionStatus } from '../../types/api';
 import { StatusIcon } from './Icons';
 
-const STATUS_MAP: Record<
-  ExecutionStatus,
-  { label: string; tone: 'success' | 'error' | 'running' }
-> = {
-  success: { label: 'Réussi', tone: 'success' },
-  failed: { label: 'Erreur', tone: 'error' },
-  running: { label: 'En cours', tone: 'running' },
-  pending: { label: 'En attente', tone: 'running' },
-  skipped: { label: 'Ignoré (condition)', tone: 'success' },
-  deferred: { label: 'Différé', tone: 'running' },
+const STATUS_TONE: Record<ExecutionStatus, 'success' | 'error' | 'running'> = {
+  success: 'success',
+  failed: 'error',
+  running: 'running',
+  pending: 'running',
+  skipped: 'success',
+  deferred: 'running',
 };
 
 export function StatusBadge({ status }: { status: ExecutionStatus }) {
-  const meta = STATUS_MAP[status];
+  const { dict } = useI18n();
+  const tone = STATUS_TONE[status];
+
   return (
-    <span className={`status-badge is-${meta.tone}`}>
-      <StatusIcon kind={meta.tone} />
-      <span>{meta.label}</span>
+    <span className={`status-badge is-${tone}`}>
+      <StatusIcon kind={tone} />
+      <span>{dict.status[status]}</span>
     </span>
   );
 }

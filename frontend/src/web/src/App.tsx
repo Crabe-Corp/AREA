@@ -10,12 +10,14 @@ import {
 } from './components/ui/Icons';
 import { StatusBadge } from './components/ui/StatusBadge';
 import {
-  FALLBACK_SERVICE_CATALOG,
-  INITIAL_LOGS,
-  INITIAL_SERVICES,
-  INITIAL_WORKFLOWS,
+  getFallbackServiceCatalog,
+  getInitialLogs,
+  getInitialServices,
+  getInitialWorkflows,
+  localizeServiceCatalog,
 } from './data/seedData';
 import { HomeView } from './features/dashboard/HomeView';
+import { LanguageSwitchButton, useI18n } from './i18n';
 import {
   consumeOAuthCallbackFromUrl,
   createWorkflowRequest,
@@ -37,7 +39,6 @@ import {
 import { routeToHref, useSpaRouter } from './lib/router';
 import type {
   AccessibilityPrefs,
-  AppRoute,
   BackendSyncMode,
   ExecutionLogResponse,
   NavTab,
@@ -84,12 +85,12 @@ const RegisterPage = lazy(() =>
   import('./features/auth/RegisterPage').then((m) => ({ default: m.RegisterPage })),
 );
 
-const NAV_ITEMS: { id: NavTab; label: string }[] = [
-  { id: 'accueil', label: 'Accueil' },
-  { id: 'builder', label: 'Studio' },
-  { id: 'routines', label: 'Routines' },
-  { id: 'explorer', label: 'Explorer' },
-  { id: 'services', label: 'Services' },
+const NAV_TAB_IDS: Exclude<NavTab, 'settings'>[] = [
+  'accueil',
+  'builder',
+  'routines',
+  'explorer',
+  'services',
 ];
 
 const A11Y_STORAGE_KEY = 'solar_a11y_prefs';
@@ -122,36 +123,34 @@ function readInitialA11y(): AccessibilityPrefs {
   };
 }
 
-const ROUTE_TITLES_UI: Record<
-  Exclude<AppRoute, 'accueil' | 'builder' | 'login' | 'register'>,
-  { title: string; subtitle: string }
-> = {
-  routines: { title: 'Routines', subtitle: 'Active ou teste tes automatisations.' },
-  explorer: { title: 'Explorer', subtitle: 'Modèles prêts à activer en un clic.' },
-  services: { title: 'Services', subtitle: 'Applications reliées à ton compte.' },
-  settings: { title: 'Paramètres', subtitle: 'Profil, affichage, serveur et données RGPD.' },
-  accessibilite: { title: 'Accessibilité', subtitle: 'Préférences visuelles et conformité WCAG 2.1 AA.' },
-  cgu: { title: 'Conditions & Mentions', subtitle: 'Cadre contractuel et mentions légales.' },
-  confidentialite: { title: 'Confidentialité & RGPD', subtitle: 'Traitement des données et droits utilisateurs.' },
-  aide: { title: 'Aide & Statut', subtitle: 'Diagnostic serveur et variables disponibles.' },
-};
-
 export default function App() {
+  const { dict, locale, fmt } = useI18n();
   const { route, navigate } = useSpaRouter();
   const [theme, setTheme] = useState<ThemeMode>(readInitialTheme);
   const [a11y, setA11y] = useState<AccessibilityPrefs>(readInitialA11y);
   const [user, setUser] = useState<UserProfileResponse | null>(getStoredUser);
 
-  const [catalog, setCatalog] = useState<ServiceItem[]>(FALLBACK_SERVICE_CATALOG);
+  const [rawCatalog, setRawCatalog] = useState<ServiceItem[]>(() =>
+    getFallbackServiceCatalog(locale),
+  );
   const [syncMode, setSyncMode] = useState<BackendSyncMode>('offline');
   const [serverTime, setServerTime] = useState<number | null>(null);
   const [clientHost, setClientHost] = useState<string | null>(null);
   const [healthChecks, setHealthChecks] = useState<Record<string, string> | null>(null);
-  const [workflows, setWorkflows] = useState<WorkflowResponse[]>(INITIAL_WORKFLOWS);
-  const [services, setServices] = useState<ServiceConnectionStatus[]>(INITIAL_SERVICES);
-  const [logs, setLogs] = useState<ExecutionLogResponse[]>(INITIAL_LOGS);
+  const [workflows, setWorkflows] = useState<WorkflowResponse[]>(() =>
+    getInitialWorkflows(locale),
+  );
+  const [services, setServices] = useState<ServiceConnectionStatus[]>(() =>
+    getInitialServices(locale),
+  );
+  const [logs, setLogs] = useState<ExecutionLogResponse[]>(() => getInitialLogs(locale));
   const [showNotifications, setShowNotifications] = useState(false);
   const [editingWorkflow, setEditingWorkflow] = useState<WorkflowResponse | null>(null);
+
+  const catalog = useMemo(
+    () => localizeServiceCatalog(rawCatalog, locale),
+    [rawCatalog, locale],
+  );
 
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
@@ -174,7 +173,7 @@ export default function App() {
       fetchServicesStatus(),
     ]);
     const liveLogs = await fetchExecutionLogs(wfData.items, wfData.fromBackend);
-    setCatalog(disc.services);
+    setRawCatalog(disc.services);
     setSyncMode(disc.syncMode);
     setServerTime(disc.serverTime);
     setClientHost(disc.clientHost);
@@ -186,7 +185,7 @@ export default function App() {
 
   useEffect(() => {
     void refreshServerData();
-  }, [refreshServerData, user?.id]);
+  }, [refreshServerData, user?.id, locale]);
 
   useEffect(() => {
     void (async () => {
@@ -201,7 +200,7 @@ export default function App() {
           {
             id: Date.now(),
             area_id: 'system',
-            area_name: 'Solar',
+            area_name: dict.common.brand,
             summary: outcome.note,
             status: 'success',
             steps_count: 1,
@@ -209,7 +208,7 @@ export default function App() {
             step_results: [],
             error_message: null,
             duration_ms: 42,
-            executed_at: "À l'instant",
+            executed_at: dict.api.justNow,
           },
           ...prev,
         ]);
@@ -217,7 +216,7 @@ export default function App() {
         // Callback OAuth2 invalide ou expiré ignoré
       }
     })();
-  }, [refreshServerData]);
+  }, [dict.api.justNow, dict.common.brand, refreshServerData]);
 
   useEffect(() => {
     function onKeyDown(e: KeyboardEvent) {
@@ -247,7 +246,7 @@ export default function App() {
       {
         id: Date.now(),
         area_id: area?.id ?? 'system',
-        area_name: area?.name ?? 'Solar',
+        area_name: area?.name ?? dict.common.brand,
         summary,
         status: 'success',
         steps_count: area ? area.reactions.length : 1,
@@ -255,7 +254,7 @@ export default function App() {
         step_results: [],
         error_message: null,
         duration_ms: 84,
-        executed_at: "À l'instant",
+        executed_at: dict.api.justNow,
       },
       ...prev,
     ]);
@@ -267,7 +266,9 @@ export default function App() {
       setWorkflows((prev) => prev.map((item) => (item.id === workflow.id ? updated : item)));
     } catch (err) {
       pushLog(
-        err instanceof Error ? err.message : `Activation refusée pour « ${workflow.name} »`,
+        err instanceof Error
+          ? err.message
+          : fmt(dict.api.toggleDenied, { name: workflow.name }),
         workflow,
       );
       setShowNotifications(true);
@@ -281,14 +282,14 @@ export default function App() {
         id: logId,
         area_id: workflow.id,
         area_name: workflow.name,
-        summary: `Dry-run backend de « ${workflow.name} »...`,
+        summary: fmt(dict.api.dryRunRunning, { name: workflow.name }),
         status: 'running',
         steps_count: workflow.reactions.length,
         trigger_payload: { simulated: true },
         step_results: [],
         error_message: null,
         duration_ms: null,
-        executed_at: "À l'instant",
+        executed_at: dict.api.justNow,
       },
       ...prev,
     ]);
@@ -303,8 +304,13 @@ export default function App() {
                 status: runRes.status,
                 summary:
                   runRes.status === 'failed'
-                    ? runRes.error_message ?? `Échec sur « ${workflow.name} »`
-                    : `${workflow.name} exécutée (${runRes.steps_count} étape(s), ${runRes.duration_ms} ms)`,
+                    ? runRes.error_message ??
+                      fmt(dict.api.failedOnArea, { name: workflow.name })
+                    : fmt(dict.api.runSucceededSummary, {
+                        name: workflow.name,
+                        steps: runRes.steps_count,
+                        ms: runRes.duration_ms,
+                      }),
                 error_message: runRes.error_message,
                 duration_ms: runRes.duration_ms,
               }
@@ -318,7 +324,10 @@ export default function App() {
             ? {
                 ...item,
                 status: 'failed',
-                summary: err instanceof Error ? err.message : `Erreur sur « ${workflow.name} »`,
+                summary:
+                  err instanceof Error
+                    ? err.message
+                    : fmt(dict.api.runErrorOn, { name: workflow.name }),
               }
             : item,
         ),
@@ -333,14 +342,14 @@ export default function App() {
         id: tempId,
         area_id: workflow.id,
         area_name: workflow.name,
-        summary: `Exécution réelle de « ${workflow.name} »...`,
+        summary: fmt(dict.api.realRunRunning, { name: workflow.name }),
         status: 'running',
         steps_count: workflow.reactions.length,
         trigger_payload: {},
         step_results: [],
         error_message: null,
         duration_ms: null,
-        executed_at: "À l'instant",
+        executed_at: dict.api.justNow,
       },
       ...prev,
     ]);
@@ -358,8 +367,13 @@ export default function App() {
                 step_results: (runRes.step_results ?? []) as unknown as Record<string, unknown>[],
                 summary:
                   runRes.status === 'failed'
-                    ? runRes.error_message ?? `Échec sur « ${workflow.name} »`
-                    : `${workflow.name} exécutée (${runRes.steps_count} étape(s), ${runRes.duration_ms} ms)`,
+                    ? runRes.error_message ??
+                      fmt(dict.api.failedOnArea, { name: workflow.name })
+                    : fmt(dict.api.runSucceededSummary, {
+                        name: workflow.name,
+                        steps: runRes.steps_count,
+                        ms: runRes.duration_ms,
+                      }),
                 error_message: runRes.error_message,
                 duration_ms: runRes.duration_ms,
               }
@@ -373,7 +387,10 @@ export default function App() {
             ? {
                 ...item,
                 status: 'failed',
-                summary: err instanceof Error ? err.message : `Erreur sur « ${workflow.name} »`,
+                summary:
+                  err instanceof Error
+                    ? err.message
+                    : fmt(dict.api.runErrorOn, { name: workflow.name }),
               }
             : item,
         ),
@@ -386,9 +403,10 @@ export default function App() {
     setWorkflows((prev) => [created, ...prev]);
     setEditingWorkflow(null);
     pushLog(
-      pausedFallback
-        ? `Routine « ${created.name} » enregistrée en BDD (en pause : microservice externe hors-ligne)`
-        : `Routine « ${created.name} » enregistrée`,
+      fmt(
+        pausedFallback ? dict.api.workflowSavedPaused : dict.api.workflowSaved,
+        { name: created.name },
+      ),
       created,
     );
     navigate('routines');
@@ -409,9 +427,10 @@ export default function App() {
     setWorkflows((prev) => prev.map((w) => (w.id === workflowId ? updated : w)));
     setEditingWorkflow(null);
     pushLog(
-      pausedFallback
-        ? `Routine « ${updated.name} » mise à jour (en pause : microservice externe hors-ligne)`
-        : `Routine « ${updated.name} » mise à jour`,
+      fmt(
+        pausedFallback ? dict.api.workflowUpdatedPaused : dict.api.workflowUpdated,
+        { name: updated.name },
+      ),
       updated,
     );
     navigate('routines');
@@ -424,7 +443,7 @@ export default function App() {
       createdItems.push(res.workflow);
     }
     setWorkflows((prev) => [...createdItems, ...prev]);
-    pushLog(`${createdItems.length} routine(s) importée(s)`);
+    pushLog(fmt(dict.api.workflowsImported, { count: createdItems.length }));
   }
 
   async function handleDeleteWorkflow(workflowId: string) {
@@ -489,19 +508,19 @@ export default function App() {
 
   const isStudio = route === 'builder';
   const headerMeta =
-    route !== 'accueil' && route !== 'builder' ? ROUTE_TITLES_UI[route] : null;
+    route !== 'accueil' && route !== 'builder' ? dict.routes.headers[route] : null;
 
   return (
     <div className="app-shell">
       <a href="#main-content" className="skip-link">
-        Aller au contenu principal
+        {dict.nav.skipToContent}
       </a>
 
       <div className={`orbit-backdrop ${orbitClass}`} aria-hidden="true">
         <OrbitBackdropSvg />
       </div>
 
-      <aside className="sidebar" aria-label="Navigation principale">
+      <aside className="sidebar" aria-label={dict.nav.sidebarAria}>
         <div className="brand-row">
           <a
             href={routeToHref('accueil')}
@@ -514,21 +533,21 @@ export default function App() {
             <span className="brand-mark">
               <OrbitBrandMark size={28} />
             </span>
-            <span className="brand-name">Solar</span>
+            <span className="brand-name">{dict.common.brand}</span>
           </a>
         </div>
 
-        <nav className="nav-list" aria-label="Menu">
-          {NAV_ITEMS.map((item) => (
+        <nav className="nav-list" aria-label={dict.nav.menuAria}>
+          {NAV_TAB_IDS.map((tabId) => (
             <button
-              key={item.id}
+              key={tabId}
               type="button"
-              className={`nav-item ${route === item.id ? 'is-active' : ''}`}
-              aria-current={route === item.id ? 'page' : undefined}
-              onClick={() => navigate(item.id)}
+              className={`nav-item ${route === tabId ? 'is-active' : ''}`}
+              aria-current={route === tabId ? 'page' : undefined}
+              onClick={() => navigate(tabId)}
             >
-              <NavIcon tab={item.id} />
-              <span>{item.label}</span>
+              <NavIcon tab={tabId} />
+              <span>{dict.nav.items[tabId]}</span>
             </button>
           ))}
         </nav>
@@ -540,11 +559,11 @@ export default function App() {
                 type="button"
                 className={`user-btn ${route === 'settings' ? 'is-active' : ''}`}
                 onClick={() => navigate('settings')}
-                aria-label="Paramètres du compte"
+                aria-label={dict.nav.accountSettingsAria}
               >
                 <span style={{ minWidth: 0 }}>
                   <strong>{user.name}</strong>
-                  <span className="user-meta">Paramètres</span>
+                  <span className="user-meta">{dict.nav.settingsMeta}</span>
                 </span>
               </button>
               <button
@@ -552,8 +571,8 @@ export default function App() {
                 className="icon-btn"
                 style={{ border: 'none', background: 'transparent' }}
                 onClick={handleLogout}
-                aria-label="Se déconnecter"
-                title="Se déconnecter"
+                aria-label={dict.nav.logoutAria}
+                title={dict.nav.logoutAria}
               >
                 <LogOutIcon />
               </button>
@@ -565,7 +584,7 @@ export default function App() {
               style={{ width: '100%' }}
               onClick={() => navigate('login')}
             >
-              Connexion
+              {dict.nav.loginBtn}
             </button>
           )}
         </div>
@@ -582,11 +601,9 @@ export default function App() {
                 {route === 'accueil' ? (
                   <>
                     <h1 className="display-title">
-                      Bonjour {user?.name ?? 'Invité'}
+                      {fmt(dict.nav.greeting, { name: user?.name ?? dict.nav.guestName })}
                     </h1>
-                    <p className="headline-subtitle">
-                      Moins de tâches, plus de temps.
-                    </p>
+                    <p className="headline-subtitle">{dict.nav.tagline}</p>
                   </>
                 ) : (
                   headerMeta && (
@@ -599,12 +616,16 @@ export default function App() {
               </div>
 
               <div className="header-actions">
+                <LanguageSwitchButton />
+
                 <button
                   type="button"
                   className="icon-btn"
                   onClick={toggleTheme}
                   aria-label={
-                    theme === 'light' ? 'Activer le thème sombre' : 'Activer le thème clair'
+                    theme === 'light'
+                      ? dict.nav.enableDarkThemeAria
+                      : dict.nav.enableLightThemeAria
                   }
                 >
                   <ThemeIcon dark={theme === 'dark'} />
@@ -613,7 +634,7 @@ export default function App() {
                 <button
                   type="button"
                   className="icon-btn"
-                  aria-label={`Notifications (${logs.length})`}
+                  aria-label={fmt(dict.nav.notificationsCountAria, { count: logs.length })}
                   aria-expanded={showNotifications}
                   onClick={() => setShowNotifications((open) => !open)}
                 >
@@ -627,10 +648,10 @@ export default function App() {
                   <div
                     className="notif-popover"
                     role="region"
-                    aria-label="Activité récente"
+                    aria-label={dict.nav.recentActivity}
                   >
                     <div className="notif-popover-header">
-                      <h2 className="notif-popover-title">Activité récente</h2>
+                      <h2 className="notif-popover-title">{dict.nav.recentActivity}</h2>
                     </div>
                     <div className="notif-list">
                       {logs.slice(0, 4).map((entry) => (
@@ -640,7 +661,7 @@ export default function App() {
                             <span className="notif-item-time">{entry.executed_at}</span>
                           </div>
                           <p className="notif-item-title">
-                            {entry.summary ?? entry.area_name ?? 'Événement'}
+                            {entry.summary ?? entry.area_name ?? dict.nav.defaultEvent}
                           </p>
                         </div>
                       ))}

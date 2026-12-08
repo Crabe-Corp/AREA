@@ -1,38 +1,43 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
+import { ArrowRightIcon, ServiceGlyph } from '../../components/ui/Icons';
 import {
-  WORKFLOW_TEMPLATES,
   formatServiceLabel,
+  getWorkflowTemplates,
   resolveServiceIcon,
 } from '../../data/seedData';
-import type { WorkflowTemplate } from '../../types/api';
-import { ArrowRightIcon, ServiceGlyph } from '../../components/ui/Icons';
+import { useI18n } from '../../i18n';
+import type { TemplateCategoryKey, WorkflowTemplate } from '../../types/api';
 
-const CATEGORIES = ['Tous', 'Tech & DevOps', 'Productivité', 'Communication'] as const;
+type CategoryFilter = 'all' | TemplateCategoryKey;
+
+const CATEGORY_KEYS: CategoryFilter[] = ['all', 'tech', 'productivity', 'communication'];
 
 interface ExplorerViewProps {
   onAdoptTemplate: (template: WorkflowTemplate) => void;
 }
 
 export function ExplorerView({ onAdoptTemplate }: ExplorerViewProps) {
-  const [category, setCategory] = useState<string>('Tous');
+  const { dict, locale } = useI18n();
+  const [category, setCategory] = useState<CategoryFilter>('all');
 
+  const allTemplates = useMemo(() => getWorkflowTemplates(locale), [locale]);
   const templates =
-    category === 'Tous'
-      ? WORKFLOW_TEMPLATES
-      : WORKFLOW_TEMPLATES.filter((tpl) => tpl.category === category);
+    category === 'all'
+      ? allTemplates
+      : allTemplates.filter((tpl) => tpl.category === category);
 
   return (
-    <section aria-label="Catalogue de modèles Solar">
+    <section aria-label={dict.explorer.sectionAria}>
       <div className="toolbar-row">
-        <div className="filter-pills" role="group" aria-label="Catégories">
-          {CATEGORIES.map((cat) => (
+        <div className="filter-pills" role="group" aria-label={dict.explorer.categoriesAria}>
+          {CATEGORY_KEYS.map((cat) => (
             <button
               key={cat}
               type="button"
               className={`filter-pill ${category === cat ? 'is-active' : ''}`}
               onClick={() => setCategory(cat)}
             >
-              {cat}
+              {dict.explorer.categories[cat]}
             </button>
           ))}
         </div>
@@ -46,7 +51,7 @@ export function ExplorerView({ onAdoptTemplate }: ExplorerViewProps) {
                 <div className="icon-badge">
                   <ServiceGlyph name={resolveServiceIcon(tpl.trigger.service)} />
                 </div>
-                <span className="meta-chip">{tpl.category}</span>
+                <span className="meta-chip">{dict.explorer.categories[tpl.category]}</span>
               </div>
               <div>
                 <h3 className="routine-title">{tpl.name}</h3>
@@ -54,12 +59,14 @@ export function ExplorerView({ onAdoptTemplate }: ExplorerViewProps) {
                   {tpl.description}
                 </p>
                 <div className="routine-chain" style={{ marginTop: 10 }}>
-                  <span>{formatServiceLabel(tpl.trigger.service)}</span>
+                  <span>{formatServiceLabel(tpl.trigger.service, locale)}</span>
                   <span className="chain-arrow">
                     <ArrowRightIcon />
                   </span>
                   <span>
-                    {tpl.reactions.map((r) => formatServiceLabel(r.service)).join(', ')}
+                    {tpl.reactions
+                      .map((r) => formatServiceLabel(r.service, locale))
+                      .join(', ')}
                   </span>
                 </div>
               </div>
@@ -70,7 +77,7 @@ export function ExplorerView({ onAdoptTemplate }: ExplorerViewProps) {
               className="secondary-btn"
               onClick={() => onAdoptTemplate(tpl)}
             >
-              Utiliser ce modèle
+              {dict.explorer.useTemplateBtn}
             </button>
           </article>
         ))}

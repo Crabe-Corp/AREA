@@ -24,9 +24,11 @@ import {
 } from '../../data/mockDatabase';
 import {
   DEFAULT_USER,
-  FALLBACK_SERVICE_CATALOG,
-  SERVICE_DESCRIPTIONS,
+  formatServiceLabel,
+  getFallbackServiceCatalog,
+  getServiceDescription,
 } from '../../data/seedData';
+import { formatMessage, getDictionary, readStoredLocale } from '../../i18n';
 import type {
   AboutResponse,
   BackendSyncMode,
@@ -133,7 +135,7 @@ class PreflightHttpError extends Error {
   report: PreflightReport;
   constructor(report: PreflightReport) {
     const firstMsg =
-      report.blocking_errors[0]?.message ?? 'La validation pré-vol du workflow a échoué.';
+      report.blocking_errors[0]?.message ?? getDictionary().api.preflightFailed;
     super(firstMsg);
     this.report = report;
   }
@@ -201,10 +203,11 @@ async function requestJson<T>(
     }
   }
 
+  const dict = getDictionary();
   if (response.status >= 500) {
     throw new BackendUnavailableError(
       response.status,
-      `Endpoint indisponible ou en attente (HTTP ${response.status})`,
+      formatMessage(dict.api.endpointUnavailable, { status: response.status }),
     );
   }
 
@@ -215,12 +218,14 @@ async function requestJson<T>(
     if (payload && Array.isArray(payload.blocking_errors)) {
       throw new PreflightHttpError(payload);
     }
-    throw new Error(payload?.detail ?? 'Données du workflow invalides (HTTP 422).');
+    throw new Error(payload?.detail ?? dict.api.invalidWorkflow422);
   }
 
   if (!response.ok) {
     const payload = (await response.json().catch(() => null)) as { detail?: string } | null;
-    throw new Error(payload?.detail ?? `Erreur HTTP ${response.status}`);
+    throw new Error(
+      payload?.detail ?? formatMessage(dict.api.httpError, { status: response.status }),
+    );
   }
 
   return (await response.json()) as T;
@@ -228,7 +233,7 @@ async function requestJson<T>(
 
 function mergeCatalogWithFallback(discovered: ServiceItem[]): ServiceItem[] {
   const byName = new Map<string, ServiceItem>();
-  for (const fallback of FALLBACK_SERVICE_CATALOG) {
+  for (const fallback of getFallbackServiceCatalog()) {
     byName.set(fallback.name, fallback);
   }
   for (const live of discovered) {
@@ -241,11 +246,21 @@ function mergeCatalogWithFallback(discovered: ServiceItem[]): ServiceItem[] {
       ...existing,
       actions: live.actions.map((a) => {
         const fbAct = existing.actions.find((x) => x.name === a.name);
-        return { ...fbAct, ...a, outputFields: fbAct?.outputFields };
+        return {
+          ...fbAct,
+          ...a,
+          description: fbAct?.description ?? a.description,
+          outputFields: fbAct?.outputFields,
+        };
       }),
       reactions: live.reactions.map((r) => {
         const fbReact = existing.reactions.find((x) => x.name === r.name);
-        return { ...fbReact, ...r, defaultConfig: fbReact?.defaultConfig };
+        return {
+          ...fbReact,
+          ...r,
+          description: fbReact?.description ?? r.description,
+          defaultConfig: fbReact?.defaultConfig,
+        };
       }),
     });
   }
@@ -282,7 +297,7 @@ export async function fetchDiscoveryCatalog(): Promise<{
     };
   } catch {
     return {
-      services: FALLBACK_SERVICE_CATALOG,
+      services: getFallbackServiceCatalog(),
       syncMode: 'offline',
       serverTime: null,
       clientHost: null,
@@ -309,12 +324,14 @@ export async function fetchWorkflows(): Promise<{
 function formatLogTimestamp(isoOrLabel: string): string {
   const parsed = Date.parse(isoOrLabel);
   if (Number.isNaN(parsed)) return isoOrLabel;
+  const dict = getDictionary();
+  const locale = readStoredLocale();
   const diffMin = Math.max(0, Math.round((Date.now() - parsed) / 60_000));
-  if (diffMin < 1) return "À l'instant";
-  if (diffMin < 60) return `Il y a ${diffMin} min`;
+  if (diffMin < 1) return dict.api.justNow;
+  if (diffMin < 60) return formatMessage(dict.api.minutesAgo, { min: diffMin });
   const diffHours = Math.round(diffMin / 60);
-  if (diffHours < 24) return `Il y a ${diffHours} h`;
-  return new Date(parsed).toLocaleDateString('fr-FR', {
+  if (diffHours < 24) return formatMessage(dict.api.hoursAgo, { hours: diffHours });
+  return new Date(parsed).toLocaleDateString(locale === 'en' ? 'en-US' : 'fr-FR', {
     day: '2-digit',
     month: 'short',
     hour: '2-digit',
@@ -326,19 +343,23 @@ function summarizeLog(
   log: ExecutionLogResponse,
   workflowById: Map<string, WorkflowResponse>,
 ): ExecutionLogResponse {
+  const dict = getDictionary();
   const wf = workflowById.get(log.area_id);
-  const areaName = log.area_name ?? wf?.name ?? 'Workflow Solar';
+  const areaName = log.area_name ?? wf?.name ?? dict.api.defaultWorkflowName;
   let summary = log.summary;
   if (!summary) {
     if (log.status === 'failed') {
-      summary = log.error_message ?? `Échec sur « ${areaName} »`;
+      summary = log.error_message ?? formatMessage(dict.api.failedOnArea, { name: areaName });
     } else {
       const payloadTitle =
         (log.trigger_payload?.subject as string | undefined) ??
         (log.trigger_payload?.title as string | undefined);
       summary = payloadTitle
         ? `${areaName} · ${payloadTitle}`
-        : `${areaName} (${log.steps_count} étape${log.steps_count > 1 ? 's' : ''})`;
+        : formatMessage(
+            log.steps_count === 1 ? dict.api.stepsCountSingle : dict.api.stepsCountPlural,
+            { name: areaName, count: log.steps_count },
+          );
     }
   }
   return {
@@ -645,7 +666,8 @@ export async function fetchServicesStatus(): Promise<ServiceConnectionStatus[]> 
     const items = await requestJson<ServiceConnectionStatus[]>('/api/v1/services');
     return items.map((srv) => ({
       ...srv,
-      description: srv.description ?? SERVICE_DESCRIPTIONS[srv.service],
+      display_name: formatServiceLabel(srv.service),
+      description: srv.description ?? getServiceDescription(srv.service),
     }));
   } catch (err) {
     if (!shouldFallbackToMockDb(err)) {
@@ -658,10 +680,11 @@ export async function fetchServicesStatus(): Promise<ServiceConnectionStatus[]> 
 export async function toggleServiceConnection(
   current: ServiceConnectionStatus,
 ): Promise<ServiceConnectionStatus> {
+  const dict = getDictionary();
   if (current.connected) {
     try {
       await requestJson(`/api/v1/services/${current.service}`, { method: 'DELETE' });
-      return { ...current, connected: false, account_hint: 'Non connecté' };
+      return { ...current, connected: false, account_hint: dict.api.disconnectedHint };
     } catch (err) {
       if (!shouldFallbackToMockDb(err)) throw err;
       return mockDbSetServiceConnection(activeUserId(), current.service, false);
@@ -679,7 +702,7 @@ export async function toggleServiceConnection(
     if (auth.authorization_url.startsWith('http')) {
       window.open(auth.authorization_url, '_blank', 'noopener,noreferrer');
     }
-    return { ...current, connected: true, account_hint: 'Autorisation OAuth2 lancée' };
+    return { ...current, connected: true, account_hint: dict.api.oauthStartedHint };
   } catch (err) {
     if (!shouldFallbackToMockDb(err)) throw err;
     return mockDbSetServiceConnection(activeUserId(), current.service, true);
@@ -773,6 +796,7 @@ export async function consumeOAuthCallbackFromUrl(): Promise<{
 
   window.history.replaceState(null, '', window.location.pathname);
 
+  const dict = getDictionary();
   const explicitProvider = params.get('provider');
   if (
     explicitProvider === 'github' ||
@@ -782,12 +806,12 @@ export async function consumeOAuthCallbackFromUrl(): Promise<{
     const provider =
       explicitProvider === 'google' || pending?.target === 'google' ? 'google' : 'github';
     const user = await loginOidcUser(provider, code, state);
-    return { user, note: `Session SSO ${provider} validée` };
+    return { user, note: formatMessage(dict.api.oauthValidatedNote, { provider }) };
   }
 
   const service = params.get('service') ?? pending?.target ?? 'github';
   await completeServiceOAuthCallback(service, code, state);
-  return { note: `Connecteur OAuth2 « ${service} » synchronisé` };
+  return { note: formatMessage(dict.api.oauthSyncedNote, { service }) };
 }
 
 export async function registerUser(

@@ -1,6 +1,7 @@
-import { useRef, useState, type ChangeEvent, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from 'react';
 import { DownloadIcon, LogOutIcon, StatusIcon } from '../../components/ui/Icons';
 import { StatusBadge } from '../../components/ui/StatusBadge';
+import { useI18n, type LocaleCode } from '../../i18n';
 import {
   deleteAccountRequest,
   fetchDiscoveryCatalog,
@@ -67,11 +68,10 @@ export function SettingsView({
   onRefreshServer,
   onNavigate,
 }: SettingsViewProps) {
-  const [name, setName] = useState(user?.name ?? 'Invité');
+  const { dict, locale, setLocale, fmt } = useI18n();
+  const [name, setName] = useState(user?.name ?? dict.nav.guestName);
   const [email, setEmail] = useState(user?.email ?? '');
-  const [locale, setLocale] = useState<'fr' | 'en'>(
-    user?.locale === 'en' ? 'en' : 'fr',
-  );
+  const [selectedLocale, setSelectedLocale] = useState<LocaleCode>(locale);
   const [apiUrl, setApiUrl] = useState(getApiBaseUrl);
   const [serverProbeMsg, setServerProbeMsg] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<string | null>(null);
@@ -79,6 +79,10 @@ export function SettingsView({
   const [confirmDeleteText, setConfirmDeleteText] = useState('');
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    setSelectedLocale(locale);
+  }, [locale]);
 
   function handleSaveProfile(e: FormEvent) {
     e.preventDefault();
@@ -88,18 +92,19 @@ export function SettingsView({
       return;
     }
     if (name.trim().length < 2 || !email.includes('@')) {
-      setErrorMsg('Renseigne un nom (2 caractères min.) et une adresse e-mail valide.');
+      setErrorMsg(dict.settings.profile.validationError);
       return;
     }
+    setLocale(selectedLocale);
     const updated: UserProfileResponse = {
       ...user,
       name: name.trim(),
       email: email.trim(),
-      locale,
+      locale: selectedLocale,
     };
     setStoredUser(updated);
-    onUpdateUser(updated, `Profil mis à jour (${updated.name})`);
-    setFeedback('Modifications du profil enregistrées.');
+    onUpdateUser(updated, fmt(dict.settings.profile.updatedNote, { name: updated.name }));
+    setFeedback(dict.settings.profile.savedFeedback);
   }
 
   async function handleSaveApiUrl(e: FormEvent) {
@@ -109,8 +114,8 @@ export function SettingsView({
     await onRefreshServer();
     setServerProbeMsg(
       probe.syncMode === 'offline'
-        ? 'Serveur injoignable : bascule automatique en mode démonstration local.'
-        : `Serveur joint (/about.json) · ${probe.services.length} services disponibles.`,
+        ? dict.settings.server.probeOffline
+        : fmt(dict.settings.server.probeOnline, { count: probe.services.length }),
     );
   }
 
@@ -118,11 +123,11 @@ export function SettingsView({
     setErrorMsg(null);
     const res = await resetBackendSeedRequest();
     if (!res) {
-      setErrorMsg('Impossible de joindre le backend pour réinitialiser les données de test.');
+      setErrorMsg(dict.settings.server.resetError);
       return;
     }
     await onRefreshServer();
-    setFeedback('Données de test du backend réinitialisées depuis le seeder BDD.');
+    setFeedback(dict.settings.server.resetFeedback);
   }
 
   function handleExportPortableTemplates() {
@@ -140,7 +145,7 @@ export function SettingsView({
       })),
     };
     downloadJsonFile('solar-workflows-portable.json', portable);
-    setFeedback(`${workflows.length} routine(s) exportée(s) sans aucun jeton secret.`);
+    setFeedback(fmt(dict.settings.server.exportedFeedback, { count: workflows.length }));
   }
 
   async function handleImportFile(e: ChangeEvent<HTMLInputElement>) {
@@ -152,22 +157,22 @@ export function SettingsView({
       const text = await file.text();
       const parsed = JSON.parse(text) as { workflows?: WorkflowCreateRequest[] };
       if (!Array.isArray(parsed.workflows) || parsed.workflows.length === 0) {
-        throw new Error('Fichier JSON invalide : tableau "workflows" manquant ou vide.');
+        throw new Error(dict.settings.server.importInvalidArray);
       }
       const valid = parsed.workflows.filter(
         (item) =>
           typeof item.name === 'string' &&
           item.trigger &&
           Array.isArray(item.reactions) &&
-          item.reactions.length > 0,
+          (item.reactions.length > 0 || Boolean(item.condition)),
       );
       if (valid.length === 0) {
-        throw new Error('Aucune routine Solar valide détectée dans ce fichier.');
+        throw new Error(dict.settings.server.importNoValidRoutine);
       }
       await onImportWorkflows(valid);
-      setFeedback(`${valid.length} routine(s) importée(s) avec succès.`);
+      setFeedback(fmt(dict.settings.server.importedFeedback, { count: valid.length }));
     } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : "Échec de l'import JSON.");
+      setErrorMsg(err instanceof Error ? err.message : dict.settings.server.importFailed);
     } finally {
       e.target.value = '';
     }
@@ -177,7 +182,7 @@ export function SettingsView({
     const archive = {
       schema: 'solar.gdpr-portability.v1',
       exported_at: new Date().toISOString(),
-      legal_basis: 'RGPD Art. 20 — Droit à la portabilité des données',
+      legal_basis: dict.settings.gdpr.legalBasis,
       profile: user,
       oauth_connections: services.map((s) => ({
         service: s.service,
@@ -190,17 +195,17 @@ export function SettingsView({
       workflows,
       execution_logs: logs,
     };
-    downloadJsonFile('solar-export-donnees-rgpd.json', archive);
-    setFeedback('Archive personnelle RGPD générée et téléchargée en JSON.');
+    downloadJsonFile('solar-gdpr-export.json', archive);
+    setFeedback(dict.settings.gdpr.archiveFeedback);
   }
 
   async function handleDeleteAccount() {
-    if (confirmDeleteText.trim().toUpperCase() !== 'SUPPRIMER') {
-      setErrorMsg('Saisis exactement le mot SUPPRIMER pour confirmer la clôture du compte.');
+    if (confirmDeleteText.trim().toUpperCase() !== dict.settings.gdpr.confirmWord) {
+      setErrorMsg(dict.settings.gdpr.confirmError);
       return;
     }
     await deleteAccountRequest();
-    onUpdateUser(null, 'Compte supprimé conformément au droit à l’oubli RGPD');
+    onUpdateUser(null, dict.settings.gdpr.accountDeletedNote);
     onNavigate('login');
   }
 
@@ -213,7 +218,7 @@ export function SettingsView({
             <span>{feedback}</span>
           </span>
           <button type="button" className="ghost-btn" onClick={() => setFeedback(null)}>
-            Fermer
+            {dict.common.close}
           </button>
         </div>
       )}
@@ -228,15 +233,15 @@ export function SettingsView({
         <section className="outlined-card" aria-labelledby="settings-profile-title">
           <div className="section-header-row">
             <div>
-              <span className="builder-step-tag">Compte & Session · MVP-07</span>
+              <span className="builder-step-tag">{dict.settings.profile.tag}</span>
               <h2 id="settings-profile-title" className="section-title">
-                Profil utilisateur
+                {dict.settings.profile.title}
               </h2>
             </div>
             {user ? (
               <StatusBadge status="success" />
             ) : (
-              <span className="meta-chip">Mode invité</span>
+              <span className="meta-chip">{dict.settings.profile.guestChip}</span>
             )}
           </div>
 
@@ -244,7 +249,7 @@ export function SettingsView({
             <form onSubmit={handleSaveProfile}>
               <div className="form-group">
                 <label className="form-label" htmlFor="set-name">
-                  Nom d&apos;affichage
+                  {dict.settings.profile.displayNameLabel}
                 </label>
                 <input
                   id="set-name"
@@ -256,7 +261,7 @@ export function SettingsView({
 
               <div className="form-group">
                 <label className="form-label" htmlFor="set-email">
-                  Adresse e-mail
+                  {dict.settings.profile.emailLabel}
                 </label>
                 <input
                   id="set-email"
@@ -269,57 +274,58 @@ export function SettingsView({
 
               <div className="form-group">
                 <label className="form-label" htmlFor="set-locale">
-                  Langue de l&apos;espace (i18n · FIN-04)
+                  {dict.settings.profile.localeLabel}
                 </label>
                 <select
                   id="set-locale"
                   className="form-select"
-                  value={locale}
-                  onChange={(e) => setLocale(e.target.value as 'fr' | 'en')}
+                  value={selectedLocale}
+                  onChange={(e) => {
+                    const next = e.target.value as LocaleCode;
+                    setSelectedLocale(next);
+                    setLocale(next);
+                  }}
                 >
-                  <option value="fr">Français (fr)</option>
-                  <option value="en">English (en)</option>
+                  <option value="fr">{dict.settings.profile.localeFr}</option>
+                  <option value="en">{dict.settings.profile.localeEn}</option>
                 </select>
               </div>
 
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12, marginTop: 20 }}>
                 <button type="submit" className="primary-btn">
-                  Enregistrer le profil
+                  {dict.settings.profile.saveBtn}
                 </button>
                 <button
                   type="button"
                   className="ghost-btn"
                   onClick={() => {
                     setStoredUser(null);
-                    onUpdateUser(null, 'Session déconnectée');
+                    onUpdateUser(null, dict.settings.profile.loggedOutNote);
                     onNavigate('login');
                   }}
                 >
                   <LogOutIcon />
-                  <span>Se déconnecter</span>
+                  <span>{dict.settings.profile.logoutBtn}</span>
                 </button>
               </div>
             </form>
           ) : (
             <div>
-              <p className="routine-trigger">
-                Aucune session authentifiée active. Connecte-toi pour synchroniser tes routines
-                avec le serveur Solar.
-              </p>
+              <p className="routine-trigger">{dict.settings.profile.guestHint}</p>
               <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', marginTop: 16 }}>
                 <button
                   type="button"
                   className="primary-btn"
                   onClick={() => onNavigate('login')}
                 >
-                  Aller à la connexion
+                  {dict.settings.profile.goToLoginBtn}
                 </button>
                 <button
                   type="button"
                   className="secondary-btn"
                   onClick={() => onNavigate('register')}
                 >
-                  Créer un compte
+                  {dict.settings.profile.createAccountBtn}
                 </button>
               </div>
             </div>
@@ -329,25 +335,23 @@ export function SettingsView({
         <section className="outlined-card" aria-labelledby="settings-a11y-title">
           <div className="section-header-row">
             <div>
-              <span className="builder-step-tag">Charte AREA · WCAG 2.1 AA</span>
+              <span className="builder-step-tag">{dict.settings.appearance.tag}</span>
               <h2 id="settings-a11y-title" className="section-title">
-                Apparence & Accessibilité
+                {dict.settings.appearance.title}
               </h2>
             </div>
           </div>
 
           <div className="setting-toggle-row">
             <div>
-              <h3 className="routine-title">Thème sombre instrumental</h3>
-              <p className="form-hint">
-                Bascule entre Fond Clair (#F4F7FC) et Fond Sombre (#101824).
-              </p>
+              <h3 className="routine-title">{dict.settings.appearance.darkThemeTitle}</h3>
+              <p className="form-hint">{dict.settings.appearance.darkThemeHint}</p>
             </div>
             <button
               type="button"
               role="switch"
               aria-checked={theme === 'dark'}
-              aria-label="Activer le thème sombre"
+              aria-label={dict.settings.appearance.darkThemeAria}
               className={`switch-btn ${theme === 'dark' ? 'is-on' : ''}`}
               onClick={onToggleTheme}
             >
@@ -359,16 +363,14 @@ export function SettingsView({
 
           <div className="setting-toggle-row">
             <div>
-              <h3 className="routine-title">Désactiver les transitions orbitales</h3>
-              <p className="form-hint">
-                Coupe la parallaxe 8 px et les glissements de page (&le; 180 ms).
-              </p>
+              <h3 className="routine-title">{dict.settings.appearance.reducedMotionTitle}</h3>
+              <p className="form-hint">{dict.settings.appearance.reducedMotionHint}</p>
             </div>
             <button
               type="button"
               role="switch"
               aria-checked={a11y.reducedMotion}
-              aria-label="Désactiver les transitions et mouvements"
+              aria-label={dict.settings.appearance.reducedMotionAria}
               className={`switch-btn ${a11y.reducedMotion ? 'is-on' : ''}`}
               onClick={() => onUpdateA11y({ reducedMotion: !a11y.reducedMotion })}
             >
@@ -380,16 +382,14 @@ export function SettingsView({
 
           <div className="setting-toggle-row">
             <div>
-              <h3 className="routine-title">Contours renforcés (2 px)</h3>
-              <p className="form-hint">
-                Accentue la délimitation des cartes, champs et boutons.
-              </p>
+              <h3 className="routine-title">{dict.settings.appearance.highContrastTitle}</h3>
+              <p className="form-hint">{dict.settings.appearance.highContrastHint}</p>
             </div>
             <button
               type="button"
               role="switch"
               aria-checked={a11y.highContrastBorders}
-              aria-label="Activer les contours renforcés"
+              aria-label={dict.settings.appearance.highContrastAria}
               className={`switch-btn ${a11y.highContrastBorders ? 'is-on' : ''}`}
               onClick={() =>
                 onUpdateA11y({ highContrastBorders: !a11y.highContrastBorders })
@@ -403,7 +403,7 @@ export function SettingsView({
 
           <div className="form-group" style={{ marginTop: 16, marginBottom: 0 }}>
             <label className="form-label" htmlFor="set-font-scale">
-              Échelle typographique
+              {dict.settings.appearance.fontScaleLabel}
             </label>
             <select
               id="set-font-scale"
@@ -411,9 +411,9 @@ export function SettingsView({
               value={a11y.fontScale}
               onChange={(e) => onUpdateA11y({ fontScale: e.target.value as FontScale })}
             >
-              <option value="100">100 % — Taille standard Roboto</option>
-              <option value="115">115 % — Lecture agrandie</option>
-              <option value="130">130 % — Confort visuel maximal</option>
+              <option value="100">{dict.settings.appearance.fontScale100}</option>
+              <option value="115">{dict.settings.appearance.fontScale115}</option>
+              <option value="130">{dict.settings.appearance.fontScale130}</option>
             </select>
           </div>
 
@@ -423,7 +423,7 @@ export function SettingsView({
               className="inline-link"
               onClick={() => onNavigate('accessibilite')}
             >
-              Consulter la déclaration complète d&apos;accessibilité WCAG 2.1 AA →
+              {dict.settings.appearance.a11yStatementLink}
             </button>
           </div>
         </section>
@@ -433,9 +433,9 @@ export function SettingsView({
         <section className="outlined-card" aria-labelledby="settings-server-title">
           <div className="section-header-row">
             <div>
-              <span className="builder-step-tag">Serveur & Portabilité · ENG-TEMPLATES</span>
+              <span className="builder-step-tag">{dict.settings.server.tag}</span>
               <h2 id="settings-server-title" className="section-title">
-                API Backend & Modèles JSON
+                {dict.settings.server.title}
               </h2>
             </div>
             <StatusBadge status={syncMode !== 'offline' ? 'success' : 'running'} />
@@ -444,12 +444,12 @@ export function SettingsView({
           <form onSubmit={handleSaveApiUrl}>
             <div className="form-group">
               <label className="form-label" htmlFor="set-api-url">
-                URL du serveur d&apos;application Solar (vide = proxy local :8080)
+                {dict.settings.server.apiUrlLabel}
               </label>
               <input
                 id="set-api-url"
                 className="form-input"
-                placeholder="Ex. http://localhost:8080"
+                placeholder={dict.settings.server.apiUrlPlaceholder}
                 value={apiUrl}
                 onChange={(e) => setApiUrl(e.target.value)}
               />
@@ -458,19 +458,19 @@ export function SettingsView({
 
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
               <button type="submit" className="secondary-btn">
-                Tester la connexion /about.json
+                {dict.settings.server.testConnectionBtn}
               </button>
               <button
                 type="button"
                 className="ghost-btn"
-                onClick={handleResetBackendSeed}
+                onClick={() => void handleResetBackendSeed()}
               >
-                Réinitialiser le seed BDD
+                {dict.settings.server.resetSeedBtn}
               </button>
             </div>
           </form>
 
-          <div className="divider-label">Portabilité des workflows sans secrets</div>
+          <div className="divider-label">{dict.settings.server.portabilityDivider}</div>
 
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12 }}>
             <button
@@ -479,7 +479,7 @@ export function SettingsView({
               onClick={handleExportPortableTemplates}
             >
               <DownloadIcon />
-              <span>Exporter les routines (.json)</span>
+              <span>{dict.settings.server.exportBtn}</span>
             </button>
 
             <button
@@ -487,7 +487,7 @@ export function SettingsView({
               className="ghost-btn"
               onClick={() => fileInputRef.current?.click()}
             >
-              Importer un fichier .json
+              {dict.settings.server.importBtn}
             </button>
             <input
               ref={fileInputRef}
@@ -503,19 +503,15 @@ export function SettingsView({
           <div className="section-header-row">
             <div>
               <span className="builder-step-tag" style={{ color: 'var(--color-error)' }}>
-                Vie privée & Conformité · SEC-GDPR
+                {dict.settings.gdpr.tag}
               </span>
               <h2 id="settings-gdpr-title" className="section-title">
-                Données personnelles & Droit à l&apos;oubli
+                {dict.settings.gdpr.title}
               </h2>
             </div>
           </div>
 
-          <p className="routine-trigger">
-            Conformément aux articles 17 et 20 du RGPD, tu peux récupérer une copie intégrale de
-            tes données (profil, état des connecteurs sans jetons secrets, workflows et journaux)
-            ou supprimer définitivement ton compte.
-          </p>
+          <p className="routine-trigger">{dict.settings.gdpr.description}</p>
 
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12, marginBottom: 20 }}>
             <button
@@ -524,7 +520,7 @@ export function SettingsView({
               onClick={handleExportGdprArchive}
             >
               <DownloadIcon />
-              <span>Exporter mes données RGPD (JSON)</span>
+              <span>{dict.settings.gdpr.exportArchiveBtn}</span>
             </button>
 
             <button
@@ -532,7 +528,7 @@ export function SettingsView({
               className="ghost-btn"
               onClick={() => onNavigate('confidentialite')}
             >
-              Politique de confidentialité
+              {dict.settings.gdpr.privacyPolicyBtn}
             </button>
           </div>
 
@@ -542,27 +538,32 @@ export function SettingsView({
               className="danger-btn"
               onClick={() => setShowDeleteConfirm(true)}
             >
-              Supprimer mon compte (DELETE /me)
+              {dict.settings.gdpr.deleteAccountBtn}
             </button>
           ) : (
-            <div className="builder-node" style={{ borderColor: 'var(--color-error)', marginBottom: 0 }}>
+            <div
+              className="builder-node"
+              style={{ borderColor: 'var(--color-error)', marginBottom: 0 }}
+            >
               <label className="form-label" htmlFor="gdpr-delete-confirm">
-                Tape <strong>SUPPRIMER</strong> pour confirmer l&apos;effacement irréversible :
+                {dict.settings.gdpr.confirmPromptPrefix}
+                <strong>{dict.settings.gdpr.confirmWord}</strong>
+                {dict.settings.gdpr.confirmPromptSuffix}
               </label>
               <div className="password-row" style={{ marginTop: 8 }}>
                 <input
                   id="gdpr-delete-confirm"
                   className="form-input"
-                  placeholder="SUPPRIMER"
+                  placeholder={dict.settings.gdpr.confirmWord}
                   value={confirmDeleteText}
                   onChange={(e) => setConfirmDeleteText(e.target.value)}
                 />
                 <button
                   type="button"
                   className="danger-btn"
-                  onClick={handleDeleteAccount}
+                  onClick={() => void handleDeleteAccount()}
                 >
-                  Confirmer
+                  {dict.common.confirm}
                 </button>
                 <button
                   type="button"
@@ -572,7 +573,7 @@ export function SettingsView({
                     setConfirmDeleteText('');
                   }}
                 >
-                  Annuler
+                  {dict.common.cancel}
                 </button>
               </div>
             </div>

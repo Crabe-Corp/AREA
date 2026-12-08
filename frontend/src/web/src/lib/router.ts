@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { useI18n } from '../i18n';
 import type { AppRoute } from '../types/api';
 
 const PATH_TO_ROUTE: Record<string, AppRoute> = {
@@ -34,21 +35,6 @@ const ROUTE_TO_PATH: Record<AppRoute, string> = {
   register: '/register',
 };
 
-const ROUTE_TITLES: Record<AppRoute, string> = {
-  accueil: 'Accueil · Solar',
-  builder: 'Studio Workflow · Solar',
-  routines: 'Mes routines · Solar',
-  explorer: 'Explorer · Solar',
-  services: 'Services OAuth2 · Solar',
-  settings: 'Paramètres & RGPD · Solar',
-  accessibilite: 'Accessibilité WCAG 2.1 AA · Solar',
-  cgu: "Conditions Générales d'Utilisation · Solar",
-  confidentialite: 'Confidentialité & RGPD · Solar',
-  aide: 'Aide & Statut · Solar',
-  login: 'Connexion · Solar',
-  register: 'Créer un compte · Solar',
-};
-
 export function resolveRouteFromLocation(): AppRoute {
   const clean = window.location.pathname.replace(/\/+$/, '') || '/';
   return PATH_TO_ROUTE[clean] ?? 'accueil';
@@ -59,11 +45,12 @@ export function routeToHref(route: AppRoute): string {
 }
 
 export function useSpaRouter() {
+  const { dict } = useI18n();
   const [route, setRoute] = useState<AppRoute>(resolveRouteFromLocation);
 
   useEffect(() => {
-    document.title = ROUTE_TITLES[route];
-  }, [route]);
+    document.title = dict.routes.titles[route];
+  }, [dict, route]);
 
   useEffect(() => {
     function handlePopState() {

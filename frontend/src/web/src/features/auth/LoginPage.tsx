@@ -1,6 +1,7 @@
 import { useRef, useState, type FormEvent } from 'react';
 import { AppFooter } from '../../components/ui/AppFooter';
 import { OrbitBrandMark, ThemeIcon } from '../../components/ui/Icons';
+import { LanguageSwitchButton, useI18n } from '../../i18n';
 import { loginOidcUser, loginUser } from '../../lib/api/client';
 import type { AppRoute, ThemeMode, UserProfileResponse } from '../../types/api';
 
@@ -19,6 +20,7 @@ export function LoginPage({
   onAuthenticated,
   onNavigate,
 }: LoginPageProps) {
+  const { dict, fmt } = useI18n();
   const [email, setEmail] = useState(currentUser?.email ?? 'test@test.fr');
   const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -30,7 +32,7 @@ export function LoginPage({
     setError(null);
 
     if (!email.trim().includes('@') || password.length < 1) {
-      setError('Renseigne une adresse e-mail valide et ton mot de passe.');
+      setError(dict.auth.login.validationError);
       requestAnimationFrame(() => errorRef.current?.focus());
       return;
     }
@@ -38,10 +40,13 @@ export function LoginPage({
     setBusy(true);
     try {
       const result = await loginUser({ email: email.trim(), password });
-      onAuthenticated(result.user, `Session ouverte pour ${result.user.name}`);
+      onAuthenticated(
+        result.user,
+        fmt(dict.auth.login.sessionOpenedNote, { name: result.user.name }),
+      );
       onNavigate('accueil');
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Connexion impossible.');
+      setError(err instanceof Error ? err.message : dict.auth.login.fallbackError);
       requestAnimationFrame(() => errorRef.current?.focus());
     } finally {
       setBusy(false);
@@ -52,7 +57,10 @@ export function LoginPage({
     setBusy(true);
     try {
       const ssoUser = await loginOidcUser(provider);
-      onAuthenticated(ssoUser, `Connecté via ${provider}`);
+      onAuthenticated(
+        ssoUser,
+        fmt(dict.auth.login.oidcConnectedNote, { provider: dict.auth.providers[provider] }),
+      );
       onNavigate('accueil');
     } finally {
       setBusy(false);
@@ -66,7 +74,7 @@ export function LoginPage({
         email: 'test@test.fr',
         password: 'test123',
       });
-      onAuthenticated(result.user, 'Session démo Alex connectée au backend');
+      onAuthenticated(result.user, dict.auth.login.demoConnectedNote);
       onNavigate('accueil');
     } finally {
       setBusy(false);
@@ -87,46 +95,57 @@ export function LoginPage({
           <span className="brand-mark">
             <OrbitBrandMark size={28} />
           </span>
-          <span className="brand-name">Solar</span>
+          <span className="brand-name">{dict.common.brand}</span>
         </a>
 
-        <button
-          type="button"
-          className="icon-btn"
-          onClick={onToggleTheme}
-          aria-label={theme === 'light' ? 'Thème sombre' : 'Thème clair'}
-        >
-          <ThemeIcon dark={theme === 'dark'} />
-        </button>
+        <div className="header-actions">
+          <LanguageSwitchButton />
+          <button
+            type="button"
+            className="icon-btn"
+            onClick={onToggleTheme}
+            aria-label={
+              theme === 'light'
+                ? dict.auth.themeDarkShortAria
+                : dict.auth.themeLightShortAria
+            }
+          >
+            <ThemeIcon dark={theme === 'dark'} />
+          </button>
+        </div>
       </header>
 
       <main className="auth-center">
         <section className="auth-card" aria-labelledby="login-heading">
-          <h1 id="login-heading" className="section-title" style={{ fontSize: 22, marginBottom: 4 }}>
-            Connexion
+          <h1
+            id="login-heading"
+            className="section-title"
+            style={{ fontSize: 22, marginBottom: 4 }}
+          >
+            {dict.auth.login.heading}
           </h1>
           <p className="form-hint" style={{ marginBottom: 20 }}>
-            Accède à tes automatisations Solar.
+            {dict.auth.login.subtitle}
           </p>
 
           <div className="sso-row">
             <button
               type="button"
               className="ghost-btn"
-              onClick={() => handleOidc('github')}
+              onClick={() => void handleOidc('github')}
             >
-              GitHub
+              {dict.auth.providers.github}
             </button>
             <button
               type="button"
               className="ghost-btn"
-              onClick={() => handleOidc('google')}
+              onClick={() => void handleOidc('google')}
             >
-              Google
+              {dict.auth.providers.google}
             </button>
           </div>
 
-          <div className="divider-label">ou</div>
+          <div className="divider-label">{dict.common.or}</div>
 
           {error && (
             <div ref={errorRef} tabIndex={-1} role="alert" className="error-summary">
@@ -137,7 +156,7 @@ export function LoginPage({
           <form onSubmit={handleSubmit} noValidate>
             <div className="form-group">
               <label className="form-label" htmlFor="login-email">
-                E-mail
+                {dict.auth.login.emailLabel}
               </label>
               <input
                 id="login-email"
@@ -152,14 +171,14 @@ export function LoginPage({
 
             <div className="form-group">
               <label className="form-label" htmlFor="login-password">
-                Mot de passe
+                {dict.auth.login.passwordLabel}
               </label>
               <input
                 id="login-password"
                 type="password"
                 className="form-input"
                 autoComplete="current-password"
-                placeholder="8 caractères min."
+                placeholder={dict.auth.login.passwordPlaceholder}
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 required
@@ -172,7 +191,7 @@ export function LoginPage({
               style={{ width: '100%', marginTop: 4 }}
               disabled={busy}
             >
-              {busy ? 'Connexion...' : 'Se connecter'}
+              {busy ? dict.auth.login.submittingBtn : dict.auth.login.submitBtn}
             </button>
           </form>
 
@@ -189,15 +208,15 @@ export function LoginPage({
               className="inline-link"
               onClick={() => onNavigate('register')}
             >
-              Créer un compte
+              {dict.auth.login.createAccountBtn}
             </button>
 
             <button
               type="button"
               className="inline-link"
-              onClick={handleQuickDemo}
+              onClick={() => void handleQuickDemo()}
             >
-              Accès démo
+              {dict.auth.login.demoAccessBtn}
             </button>
           </div>
         </section>

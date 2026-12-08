@@ -1,3 +1,4 @@
+import { formatMessage, getDictionary, type LocaleCode } from '../i18n';
 import type {
   ConditionSpec,
   ExecutionLogResponse,
@@ -21,159 +22,196 @@ export const DEFAULT_USER: UserProfileResponse = {
   created_at: '2026-12-01T09:00:00Z',
 };
 
-export const SERVICE_DESCRIPTIONS: Record<string, string> = {
-  github: 'Webhooks Pull Requests, issues et commentaires automatisés.',
-  discord: "Notifications d'équipe temps réel et écoute de salons dédiés.",
-  google: "Détection de factures Gmail, envoi d'e-mails et agenda Calendar.",
-  notion: 'Archivage structuré de factures, tickets et notes projet.',
-  jenkins: 'Surveillance des builds CI/CD et déclenchement de jobs à distance.',
-  schedule: 'Déclencheur interne récurrent (Cron 5 champs ou intervalle).',
-};
+type CatalogServiceKey = 'github' | 'discord' | 'schedule' | 'google' | 'notion' | 'jenkins';
 
-export const FALLBACK_SERVICE_CATALOG: ServiceItem[] = [
-  {
-    name: 'github',
-    displayName: 'GitHub',
-    actions: [
-      {
-        name: 'pull_request_opened',
-        description: "Quand une Pull Request est ouverte sur un dépôt",
-        outputFields: ['repo', 'number', 'title', 'author', 'branch', 'url'],
-      },
-      {
-        name: 'issue_created',
-        description: 'Quand une nouvelle issue est créée',
-        outputFields: ['repo', 'number', 'title', 'author', 'branch', 'url'],
-      },
-    ],
-    reactions: [
-      {
-        name: 'create_issue',
-        description: 'Créer une issue GitHub',
-        defaultConfig: { repo: 'Crabe-Corp/AREA', title: 'Suivi : {{ trigger.title }}' },
-      },
-      {
-        name: 'comment_pr_or_issue',
-        description: 'Ajouter un commentaire sur la PR ou issue',
-        defaultConfig: {
-          repo: 'Crabe-Corp/AREA',
-          body: 'Pris en charge automatiquement pour {{ trigger.author }}',
+function isCatalogServiceKey(service: string): service is CatalogServiceKey {
+  return (
+    service === 'github' ||
+    service === 'discord' ||
+    service === 'schedule' ||
+    service === 'google' ||
+    service === 'notion' ||
+    service === 'jenkins'
+  );
+}
+
+export function getServiceDescription(service: string, locale?: LocaleCode): string {
+  const dict = getDictionary(locale);
+  if (isCatalogServiceKey(service)) {
+    return dict.services.catalog[service].description;
+  }
+  return formatMessage(dict.services.fallbackDesc, { name: service });
+}
+
+export function getFallbackServiceCatalog(locale?: LocaleCode): ServiceItem[] {
+  const c = getDictionary(locale).services.catalog;
+  return [
+    {
+      name: 'github',
+      displayName: c.github.displayName,
+      actions: [
+        {
+          name: 'pull_request_opened',
+          description: c.github.actions.pull_request_opened,
+          outputFields: ['repo', 'number', 'title', 'author', 'branch', 'url'],
         },
-      },
-    ],
-  },
-  {
-    name: 'discord',
-    displayName: 'Discord',
-    actions: [
-      {
-        name: 'new_message',
-        description: 'Quand un message est publié dans un salon',
-        outputFields: ['message_id', 'content', 'author', 'channel_id', 'created_at'],
-      },
-    ],
-    reactions: [
-      {
-        name: 'send_message',
-        description: 'Publier un message dans un salon Discord',
-        defaultConfig: {
-          channel_id: '987654321098765432',
-          content: 'Nouvelle activité : {{ trigger.title }}',
+        {
+          name: 'issue_created',
+          description: c.github.actions.issue_created,
+          outputFields: ['repo', 'number', 'title', 'author', 'branch', 'url'],
         },
-      },
-    ],
-  },
-  {
-    name: 'schedule',
-    displayName: 'Planificateur Cron',
-    actions: [
-      {
-        name: 'cron',
-        description: 'Déclenchement périodique Cron (sans jeton requis)',
-        outputFields: ['triggered_at', 'cron', 'timezone', 'run_id'],
-      },
-      {
-        name: 'interval',
-        description: 'Déclenchement toutes les N secondes',
-        outputFields: ['triggered_at', 'interval_sec', 'run_id'],
-      },
-    ],
-    reactions: [],
-  },
-  {
-    name: 'google',
-    displayName: 'Google Workspace',
-    actions: [
-      {
-        name: 'new_email',
-        description: 'Quand un nouvel e-mail arrive dans Gmail',
-        outputFields: ['message_id', 'from', 'subject', 'snippet', 'received_at'],
-      },
-    ],
-    reactions: [
-      {
-        name: 'send_email',
-        description: 'Envoyer un e-mail via Gmail',
-        defaultConfig: {
-          to: 'compta@solar.epitech.eu',
-          body: 'Archive : {{ trigger.subject }}',
+      ],
+      reactions: [
+        {
+          name: 'create_issue',
+          description: c.github.reactions.create_issue,
+          defaultConfig: { repo: 'Crabe-Corp/AREA', title: '{{ trigger.title }}' },
         },
-      },
-      {
-        name: 'create_event',
-        description: 'Créer un événement Google Calendar',
-        defaultConfig: {
-          summary: 'Revue Solar',
-          body: 'Suivi automatique',
+        {
+          name: 'comment_pr_or_issue',
+          description: c.github.reactions.comment_pr_or_issue,
+          defaultConfig: { repo: 'Crabe-Corp/AREA', body: '{{ trigger.author }}' },
         },
-      },
-    ],
-  },
-  {
-    name: 'notion',
-    displayName: 'Notion',
-    actions: [
-      {
-        name: 'new_database_item',
-        description: "Quand une entrée est ajoutée dans une base Notion",
-        outputFields: ['page_id', 'title', 'status', 'url', 'created_at'],
-      },
-    ],
-    reactions: [
-      {
-        name: 'create_database_item',
-        description: 'Créer une fiche dans une base Notion',
-        defaultConfig: {
-          database_id: 'db_comptabilite_solar',
-          title: '{{ trigger.subject }}',
+      ],
+    },
+    {
+      name: 'discord',
+      displayName: c.discord.displayName,
+      actions: [
+        {
+          name: 'new_message',
+          description: c.discord.actions.new_message,
+          outputFields: ['message_id', 'content', 'author', 'channel_id', 'created_at'],
         },
-      },
-    ],
-  },
-  {
-    name: 'jenkins',
-    displayName: 'Jenkins',
-    actions: [
-      {
-        name: 'build_finished',
-        description: 'Quand un job Jenkins se termine',
-        outputFields: ['job', 'build_number', 'status', 'duration', 'url'],
-      },
-      {
-        name: 'deployment_started',
-        description: 'Quand un déploiement démarre',
-        outputFields: ['job', 'build_number', 'status', 'url'],
-      },
-    ],
-    reactions: [
-      {
-        name: 'trigger_job',
-        description: 'Déclencher un pipeline Jenkins',
-        defaultConfig: { job_name: 'solar-staging-deploy', branch: 'main' },
-      },
-    ],
-  },
-];
+      ],
+      reactions: [
+        {
+          name: 'send_message',
+          description: c.discord.reactions.send_message,
+          defaultConfig: {
+            channel_id: '987654321098765432',
+            content: '{{ trigger.title }}',
+          },
+        },
+      ],
+    },
+    {
+      name: 'schedule',
+      displayName: c.schedule.displayName,
+      actions: [
+        {
+          name: 'cron',
+          description: c.schedule.actions.cron,
+          outputFields: ['triggered_at', 'cron', 'timezone', 'run_id'],
+        },
+        {
+          name: 'interval',
+          description: c.schedule.actions.interval,
+          outputFields: ['triggered_at', 'interval_sec', 'run_id'],
+        },
+      ],
+      reactions: [],
+    },
+    {
+      name: 'google',
+      displayName: c.google.displayName,
+      actions: [
+        {
+          name: 'new_email',
+          description: c.google.actions.new_email,
+          outputFields: ['message_id', 'from', 'subject', 'snippet', 'received_at'],
+        },
+      ],
+      reactions: [
+        {
+          name: 'send_email',
+          description: c.google.reactions.send_email,
+          defaultConfig: {
+            to: 'compta@solar.epitech.eu',
+            body: '{{ trigger.subject }}',
+          },
+        },
+        {
+          name: 'create_event',
+          description: c.google.reactions.create_event,
+          defaultConfig: {
+            summary: '{{ trigger.subject }}',
+            body: '{{ trigger.snippet }}',
+          },
+        },
+      ],
+    },
+    {
+      name: 'notion',
+      displayName: c.notion.displayName,
+      actions: [
+        {
+          name: 'new_database_item',
+          description: c.notion.actions.new_database_item,
+          outputFields: ['page_id', 'title', 'status', 'url', 'created_at'],
+        },
+      ],
+      reactions: [
+        {
+          name: 'create_database_item',
+          description: c.notion.reactions.create_database_item,
+          defaultConfig: {
+            database_id: 'db_comptabilite_solar',
+            title: '{{ trigger.subject }}',
+          },
+        },
+      ],
+    },
+    {
+      name: 'jenkins',
+      displayName: c.jenkins.displayName,
+      actions: [
+        {
+          name: 'build_finished',
+          description: c.jenkins.actions.build_finished,
+          outputFields: ['job', 'build_number', 'status', 'duration', 'url'],
+        },
+        {
+          name: 'deployment_started',
+          description: c.jenkins.actions.deployment_started,
+          outputFields: ['job', 'build_number', 'status', 'url'],
+        },
+      ],
+      reactions: [
+        {
+          name: 'trigger_job',
+          description: c.jenkins.reactions.trigger_job,
+          defaultConfig: { job_name: 'solar-staging-deploy', branch: 'main' },
+        },
+      ],
+    },
+  ];
+}
+
+export function localizeServiceCatalog(
+  services: ServiceItem[],
+  locale?: LocaleCode,
+): ServiceItem[] {
+  const fallbackByName = new Map(
+    getFallbackServiceCatalog(locale).map((item) => [item.name, item]),
+  );
+  return services.map((srv) => {
+    const fb = fallbackByName.get(srv.name);
+    if (!fb) return srv;
+    return {
+      ...srv,
+      displayName: fb.displayName,
+      actions: srv.actions.map((act) => {
+        const fbAct = fb.actions.find((x) => x.name === act.name);
+        return fbAct ? { ...act, description: fbAct.description } : act;
+      }),
+      reactions: srv.reactions.map((react) => {
+        const fbReact = fb.reactions.find((x) => x.name === react.name);
+        return fbReact ? { ...react, description: fbReact.description } : react;
+      }),
+    };
+  });
+}
 
 function splitOwnerRepo(raw: string): { owner: string; repo: string } {
   const clean = raw.trim() || 'Crabe-Corp/AREA';
@@ -222,8 +260,9 @@ export function buildReactionConfig(
   target: string,
   template: string,
 ): Record<string, unknown> {
+  const dict = getDictionary();
   const cleanTarget = target.trim();
-  const cleanTpl = template.trim() || 'Notification Solar';
+  const cleanTpl = template.trim() || dict.api.defaultNotification;
 
   if (service === 'github') {
     const { owner, repo } = splitOwnerRepo(cleanTarget);
@@ -245,7 +284,7 @@ export function buildReactionConfig(
     }
     return {
       to: cleanTarget.includes('@') ? cleanTarget : 'compta@solar.epitech.eu',
-      subject: 'Notification Solar',
+      subject: dict.api.defaultNotification,
       body: cleanTpl,
     };
   }
@@ -310,290 +349,299 @@ export function collectWorkflowReactions(workflow: {
   ];
 }
 
-export const INITIAL_SERVICES: ServiceConnectionStatus[] = [
-  {
-    service: 'github',
-    display_name: 'GitHub',
-    auth_type: 'oauth2',
-    connected: true,
-    scopes: ['repo', 'issues:write'],
-    expires_at: '2027-01-06T12:00:00Z',
-    description: SERVICE_DESCRIPTIONS.github,
-    account_hint: '@alex-epitech',
-  },
-  {
-    service: 'discord',
-    display_name: 'Discord',
-    auth_type: 'api_key',
-    connected: true,
-    scopes: ['messages.read', 'chat:write'],
-    expires_at: null,
-    description: SERVICE_DESCRIPTIONS.discord,
-    account_hint: 'Serveur Solar · #ops',
-  },
-  {
-    service: 'google',
-    display_name: 'Google Workspace',
-    auth_type: 'oauth2',
-    connected: true,
-    scopes: ['gmail.readonly', 'gmail.send', 'calendar.events'],
-    expires_at: '2027-01-06T18:00:00Z',
-    description: SERVICE_DESCRIPTIONS.google,
-    account_hint: 'test@test.fr',
-  },
-  {
-    service: 'notion',
-    display_name: 'Notion',
-    auth_type: 'oauth2',
-    connected: true,
-    scopes: ['databases:read', 'pages:write'],
-    expires_at: '2027-01-06T08:00:00Z',
-    description: SERVICE_DESCRIPTIONS.notion,
-    account_hint: 'Workspace Crabe-Corp',
-  },
-  {
-    service: 'jenkins',
-    display_name: 'Jenkins',
-    auth_type: 'api_key',
-    connected: false,
-    scopes: ['job:build', 'job:read'],
-    expires_at: null,
-    description: SERVICE_DESCRIPTIONS.jenkins,
-    account_hint: 'Non connecté',
-  },
-];
-
-export const INITIAL_WORKFLOWS: WorkflowResponse[] = [
-  {
-    id: '10000000-0000-4000-8000-000000000101',
-    user_id: DEFAULT_USER.id,
-    name: 'Veille Pull Requests GitHub → Discord',
-    description: "Notifie le salon #releases dès qu'une PR cible la branche main.",
-    enabled: true,
-    pinnedHome: true,
-    trigger: {
+export function getInitialServices(locale?: LocaleCode): ServiceConnectionStatus[] {
+  const dict = getDictionary(locale);
+  const c = dict.services.catalog;
+  return [
+    {
       service: 'github',
-      action: 'pull_request_opened',
-      config: { owner: 'Crabe-Corp', repo: 'AREA' },
+      display_name: c.github.displayName,
+      auth_type: 'oauth2',
+      connected: true,
+      scopes: ['repo', 'issues:write'],
+      expires_at: '2027-01-06T12:00:00Z',
+      description: c.github.description,
+      account_hint: '@alex-epitech',
     },
-    condition: {
-      field: 'trigger.branch',
-      operator: 'eq',
-      value: 'main',
-    },
-    reactions: [
-      {
-        service: 'discord',
-        reaction: 'send_message',
-        config: {
-          channel_id: '987654321098765432',
-          content: 'PR #{{ trigger.number }} par {{ trigger.author }} : {{ trigger.title }}',
-        },
-      },
-    ],
-    created_at: '2026-12-07T10:15:00Z',
-    updated_at: '2026-12-07T11:30:00Z',
-  },
-  {
-    id: '10000000-0000-4000-8000-000000000102',
-    user_id: DEFAULT_USER.id,
-    name: 'Factures Gmail archivées dans Notion',
-    description: 'Ajoute chaque facture reçue par e-mail dans Notion.',
-    enabled: true,
-    pinnedHome: true,
-    trigger: {
-      service: 'google',
-      action: 'new_email',
-      config: { folder: 'INBOX' },
-    },
-    condition: {
-      field: 'trigger.subject',
-      operator: 'contains',
-      value: 'Facture',
-    },
-    reactions: [
-      {
-        service: 'notion',
-        reaction: 'create_database_item',
-        config: {
-          database_id: 'db_comptabilite_solar',
-          title: '{{ trigger.subject }} ({{ trigger.from }})',
-        },
-      },
-    ],
-    created_at: '2026-12-07T09:00:00Z',
-    updated_at: '2026-12-07T11:10:00Z',
-  },
-  {
-    id: '10000000-0000-4000-8000-000000000103',
-    user_id: DEFAULT_USER.id,
-    name: 'Rappel stand-up quotidien Cron → Discord',
-    description: 'Envoie un rappel de stand-up du lundi au vendredi à 09h00.',
-    enabled: true,
-    pinnedHome: false,
-    trigger: {
-      service: 'schedule',
-      action: 'cron',
-      config: { cron: '0 9 * * 1-5' },
-    },
-    condition: null,
-    reactions: [
-      {
-        service: 'discord',
-        reaction: 'send_message',
-        config: {
-          channel_id: '987654321098765432',
-          content: 'Stand-up Solar démarré à {{ trigger.triggered_at }}',
-        },
-      },
-    ],
-    created_at: '2026-12-07T08:00:00Z',
-    updated_at: '2026-12-07T08:00:00Z',
-  },
-];
-
-export const INITIAL_LOGS: ExecutionLogResponse[] = [
-  {
-    id: 1,
-    area_id: '10000000-0000-4000-8000-000000000101',
-    area_name: 'Veille Pull Requests GitHub → Discord',
-    summary: 'PR #18 partagée dans Discord',
-    status: 'success',
-    steps_count: 1,
-    trigger_payload: { number: 18, title: 'MVP-04 workflow engine' },
-    step_results: [],
-    error_message: null,
-    duration_ms: 114,
-    executed_at: 'Il y a 12 min',
-  },
-  {
-    id: 2,
-    area_id: '10000000-0000-4000-8000-000000000102',
-    area_name: 'Factures Gmail archivées dans Notion',
-    summary: 'Facture Décembre #OVH-8841 archivée',
-    status: 'success',
-    steps_count: 1,
-    trigger_payload: { subject: 'Facture Décembre #OVH-8841' },
-    step_results: [],
-    error_message: null,
-    duration_ms: 168,
-    executed_at: 'Il y a 45 min',
-  },
-];
-
-export const WORKFLOW_TEMPLATES: WorkflowTemplate[] = [
-  {
-    id: 'tpl-cron-discord',
-    category: 'Communication',
-    name: 'Rappel d’équipe quotidien (Cron)',
-    description: 'Publie un message automatique sur Discord chaque matin ouvré.',
-    trigger: {
-      service: 'schedule',
-      action: 'cron',
-      config: { cron: '0 9 * * 1-5' },
-    },
-    condition: null,
-    reactions: [
-      {
-        service: 'discord',
-        reaction: 'send_message',
-        config: {
-          channel_id: '987654321098765432',
-          content: 'Point quotidien lancé à {{ trigger.triggered_at }}',
-        },
-      },
-    ],
-  },
-  {
-    id: 'tpl-pr-deploy',
-    category: 'Tech & DevOps',
-    name: 'Pré-déploiement Jenkins sur PR GitHub',
-    description: 'Lance un job Jenkins dès qu’une Pull Request est ouverte.',
-    trigger: {
-      service: 'github',
-      action: 'pull_request_opened',
-      config: { owner: 'Crabe-Corp', repo: 'AREA' },
-    },
-    condition: null,
-    reactions: [
-      {
-        service: 'jenkins',
-        reaction: 'trigger_job',
-        config: { job_name: 'solar-preview-env' },
-      },
-    ],
-  },
-  {
-    id: 'tpl-mail-calendar',
-    category: 'Productivité',
-    name: 'Rendez-vous Calendar depuis Gmail',
-    description: 'Planifie un créneau lorsqu’un mail mentionne « Réunion ».',
-    trigger: {
-      service: 'google',
-      action: 'new_email',
-      config: { folder: 'INBOX' },
-    },
-    condition: {
-      field: 'trigger.subject',
-      operator: 'contains',
-      value: 'Réunion',
-    },
-    reactions: [
-      {
-        service: 'google',
-        reaction: 'create_event',
-        config: {
-          summary: 'Suivi : {{ trigger.subject }}',
-          start_time: '2026-12-08T10:00:00Z',
-          end_time: '2026-12-08T10:30:00Z',
-        },
-      },
-    ],
-  },
-  {
-    id: 'tpl-discord-issue',
-    category: 'Tech & DevOps',
-    name: 'Signalement Discord vers Issue GitHub',
-    description: 'Transforme un message tagué [BUG] sur Discord en issue GitHub.',
-    trigger: {
+    {
       service: 'discord',
-      action: 'new_message',
-      config: { channel_id: '987654321098765432' },
+      display_name: c.discord.displayName,
+      auth_type: 'api_key',
+      connected: true,
+      scopes: ['messages.read', 'chat:write'],
+      expires_at: null,
+      description: c.discord.description,
+      account_hint: 'Solar · #ops',
     },
-    condition: {
-      field: 'trigger.content',
-      operator: 'contains',
-      value: '[BUG]',
+    {
+      service: 'google',
+      display_name: c.google.displayName,
+      auth_type: 'oauth2',
+      connected: true,
+      scopes: ['gmail.readonly', 'gmail.send', 'calendar.events'],
+      expires_at: '2027-01-06T18:00:00Z',
+      description: c.google.description,
+      account_hint: 'test@test.fr',
     },
-    reactions: [
-      {
+    {
+      service: 'notion',
+      display_name: c.notion.displayName,
+      auth_type: 'oauth2',
+      connected: true,
+      scopes: ['databases:read', 'pages:write'],
+      expires_at: '2027-01-06T08:00:00Z',
+      description: c.notion.description,
+      account_hint: 'Crabe-Corp',
+    },
+    {
+      service: 'jenkins',
+      display_name: c.jenkins.displayName,
+      auth_type: 'api_key',
+      connected: false,
+      scopes: ['job:build', 'job:read'],
+      expires_at: null,
+      description: c.jenkins.description,
+      account_hint: dict.api.disconnectedHint,
+    },
+  ];
+}
+
+export function getInitialWorkflows(locale?: LocaleCode): WorkflowResponse[] {
+  const s = getDictionary(locale).seed.workflows;
+  return [
+    {
+      id: '10000000-0000-4000-8000-000000000101',
+      user_id: DEFAULT_USER.id,
+      name: s.wf101.name,
+      description: s.wf101.description,
+      enabled: true,
+      pinnedHome: true,
+      trigger: {
         service: 'github',
-        reaction: 'create_issue',
-        config: {
-          owner: 'Crabe-Corp',
-          repo: 'AREA',
-          title: 'Bug signalé par {{ trigger.author }}',
-        },
+        action: 'pull_request_opened',
+        config: { owner: 'Crabe-Corp', repo: 'AREA' },
       },
-    ],
-  },
-];
+      condition: {
+        field: 'trigger.branch',
+        operator: 'eq',
+        value: 'main',
+      },
+      reactions: [
+        {
+          service: 'discord',
+          reaction: 'send_message',
+          config: {
+            channel_id: '987654321098765432',
+            content: 'PR #{{ trigger.number }} · {{ trigger.author }} : {{ trigger.title }}',
+          },
+        },
+      ],
+      created_at: '2026-12-07T10:15:00Z',
+      updated_at: '2026-12-07T11:30:00Z',
+    },
+    {
+      id: '10000000-0000-4000-8000-000000000102',
+      user_id: DEFAULT_USER.id,
+      name: s.wf102.name,
+      description: s.wf102.description,
+      enabled: true,
+      pinnedHome: true,
+      trigger: {
+        service: 'google',
+        action: 'new_email',
+        config: { folder: 'INBOX' },
+      },
+      condition: {
+        field: 'trigger.subject',
+        operator: 'contains',
+        value: 'Facture',
+      },
+      reactions: [
+        {
+          service: 'notion',
+          reaction: 'create_database_item',
+          config: {
+            database_id: 'db_comptabilite_solar',
+            title: '{{ trigger.subject }} ({{ trigger.from }})',
+          },
+        },
+      ],
+      created_at: '2026-12-07T09:00:00Z',
+      updated_at: '2026-12-07T11:10:00Z',
+    },
+    {
+      id: '10000000-0000-4000-8000-000000000103',
+      user_id: DEFAULT_USER.id,
+      name: s.wf103.name,
+      description: s.wf103.description,
+      enabled: true,
+      pinnedHome: false,
+      trigger: {
+        service: 'schedule',
+        action: 'cron',
+        config: { cron: '0 9 * * 1-5' },
+      },
+      condition: null,
+      reactions: [
+        {
+          service: 'discord',
+          reaction: 'send_message',
+          config: {
+            channel_id: '987654321098765432',
+            content: 'Solar · {{ trigger.triggered_at }}',
+          },
+        },
+      ],
+      created_at: '2026-12-07T08:00:00Z',
+      updated_at: '2026-12-07T08:00:00Z',
+    },
+  ];
+}
+
+export function getInitialLogs(locale?: LocaleCode): ExecutionLogResponse[] {
+  const dict = getDictionary(locale);
+  return [
+    {
+      id: 1,
+      area_id: '10000000-0000-4000-8000-000000000101',
+      area_name: dict.seed.workflows.wf101.name,
+      summary: dict.seed.logs.prShared,
+      status: 'success',
+      steps_count: 1,
+      trigger_payload: { number: 18, title: 'MVP-04 workflow engine' },
+      step_results: [],
+      error_message: null,
+      duration_ms: 114,
+      executed_at: formatMessage(dict.api.minutesAgo, { min: 12 }),
+    },
+    {
+      id: 2,
+      area_id: '10000000-0000-4000-8000-000000000102',
+      area_name: dict.seed.workflows.wf102.name,
+      summary: dict.seed.logs.invoiceArchived,
+      status: 'success',
+      steps_count: 1,
+      trigger_payload: { subject: 'Facture #OVH-8841' },
+      step_results: [],
+      error_message: null,
+      duration_ms: 168,
+      executed_at: formatMessage(dict.api.minutesAgo, { min: 45 }),
+    },
+  ];
+}
+
+export function getWorkflowTemplates(locale?: LocaleCode): WorkflowTemplate[] {
+  const t = getDictionary(locale).explorer.templates;
+  return [
+    {
+      id: 'tpl-cron-discord',
+      category: 'communication',
+      name: t['tpl-cron-discord'].name,
+      description: t['tpl-cron-discord'].description,
+      trigger: {
+        service: 'schedule',
+        action: 'cron',
+        config: { cron: '0 9 * * 1-5' },
+      },
+      condition: null,
+      reactions: [
+        {
+          service: 'discord',
+          reaction: 'send_message',
+          config: {
+            channel_id: '987654321098765432',
+            content: 'Solar · {{ trigger.triggered_at }}',
+          },
+        },
+      ],
+    },
+    {
+      id: 'tpl-pr-deploy',
+      category: 'tech',
+      name: t['tpl-pr-deploy'].name,
+      description: t['tpl-pr-deploy'].description,
+      trigger: {
+        service: 'github',
+        action: 'pull_request_opened',
+        config: { owner: 'Crabe-Corp', repo: 'AREA' },
+      },
+      condition: null,
+      reactions: [
+        {
+          service: 'jenkins',
+          reaction: 'trigger_job',
+          config: { job_name: 'solar-preview-env' },
+        },
+      ],
+    },
+    {
+      id: 'tpl-mail-calendar',
+      category: 'productivity',
+      name: t['tpl-mail-calendar'].name,
+      description: t['tpl-mail-calendar'].description,
+      trigger: {
+        service: 'google',
+        action: 'new_email',
+        config: { folder: 'INBOX' },
+      },
+      condition: {
+        field: 'trigger.subject',
+        operator: 'contains',
+        value: 'Meeting',
+      },
+      reactions: [
+        {
+          service: 'google',
+          reaction: 'create_event',
+          config: {
+            summary: '{{ trigger.subject }}',
+            start_time: '2026-12-08T10:00:00Z',
+            end_time: '2026-12-08T10:30:00Z',
+          },
+        },
+      ],
+    },
+    {
+      id: 'tpl-discord-issue',
+      category: 'tech',
+      name: t['tpl-discord-issue'].name,
+      description: t['tpl-discord-issue'].description,
+      trigger: {
+        service: 'discord',
+        action: 'new_message',
+        config: { channel_id: '987654321098765432' },
+      },
+      condition: {
+        field: 'trigger.content',
+        operator: 'contains',
+        value: '[BUG]',
+      },
+      reactions: [
+        {
+          service: 'github',
+          reaction: 'create_issue',
+          config: {
+            owner: 'Crabe-Corp',
+            repo: 'AREA',
+            title: 'Bug · {{ trigger.author }}',
+          },
+        },
+      ],
+    },
+  ];
+}
 
 export function resolveServiceIcon(service: string): ServiceIconName {
-  if (
-    service === 'github' ||
-    service === 'discord' ||
-    service === 'google' ||
-    service === 'notion' ||
-    service === 'jenkins' ||
-    service === 'schedule'
-  ) {
+  if (isCatalogServiceKey(service)) {
     return service;
   }
   return 'orbit';
 }
 
-export function formatServiceLabel(service: string): string {
-  const found = FALLBACK_SERVICE_CATALOG.find((item) => item.name === service);
-  return found?.displayName ?? service;
+export function formatServiceLabel(service: string, locale?: LocaleCode): string {
+  const dict = getDictionary(locale);
+  if (isCatalogServiceKey(service)) {
+    return dict.services.catalog[service].displayName;
+  }
+  return service;
 }

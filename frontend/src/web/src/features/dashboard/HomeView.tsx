@@ -1,11 +1,12 @@
+import { ArrowRightIcon, PlusIcon, ServiceGlyph } from '../../components/ui/Icons';
+import { StatusBadge } from '../../components/ui/StatusBadge';
 import {
   collectWorkflowReactions,
   formatServiceLabel,
   resolveServiceIcon,
 } from '../../data/seedData';
+import { useI18n } from '../../i18n';
 import type { ExecutionLogResponse, WorkflowResponse } from '../../types/api';
-import { ArrowRightIcon, PlusIcon, ServiceGlyph } from '../../components/ui/Icons';
-import { StatusBadge } from '../../components/ui/StatusBadge';
 
 interface HomeViewProps {
   workflows: WorkflowResponse[];
@@ -22,29 +23,30 @@ export function HomeView({
   onToggleWorkflow,
   onOpenBuilder,
 }: HomeViewProps) {
+  const { dict, locale, fmt } = useI18n();
   const homeWorkflows = workflows.filter((wf) => wf.pinnedHome || wf.enabled);
+  const activeTemplate =
+    activeCount > 1 ? dict.home.activeCountPlural : dict.home.activeCountSingle;
 
   return (
     <>
-      <section className="cta-banner" aria-label="Création rapide">
+      <section className="cta-banner" aria-label={dict.home.quickCreateAria}>
         <div>
-          <h2 className="cta-title">Et si ça se faisait tout seul ?</h2>
-          <p className="cta-subtitle">
-            Assemble un déclencheur et des réactions sur le canevas visuel.
-          </p>
+          <h2 className="cta-title">{dict.home.ctaTitle}</h2>
+          <p className="cta-subtitle">{dict.home.ctaSubtitle}</p>
         </div>
         <button type="button" className="primary-btn" onClick={onOpenBuilder}>
           <PlusIcon />
-          <span>Nouvelle routine</span>
+          <span>{dict.home.newRoutineBtn}</span>
         </button>
       </section>
 
       <div className="home-grid">
-        <section aria-label="Routines actives">
+        <section aria-label={dict.home.activeRoutinesAria}>
           <div className="section-header-row">
-            <h2 className="section-title">Mes routines</h2>
+            <h2 className="section-title">{dict.home.myRoutinesTitle}</h2>
             <span className="status-badge is-primary">
-              {activeCount} active{activeCount > 1 ? 's' : ''}
+              {fmt(activeTemplate, { count: activeCount })}
             </span>
           </div>
 
@@ -58,13 +60,13 @@ export function HomeView({
                   <div className="routine-body">
                     <h3 className="routine-title">{wf.name}</h3>
                     <div className="routine-chain">
-                      <span>{formatServiceLabel(wf.trigger.service)}</span>
+                      <span>{formatServiceLabel(wf.trigger.service, locale)}</span>
                       <span className="chain-arrow">
                         <ArrowRightIcon />
                       </span>
                       <span>
                         {collectWorkflowReactions(wf)
-                          .map((r) => formatServiceLabel(r.service))
+                          .map((r) => formatServiceLabel(r.service, locale))
                           .join(', ')}
                       </span>
                     </div>
@@ -75,7 +77,7 @@ export function HomeView({
                   type="button"
                   role="switch"
                   aria-checked={wf.enabled}
-                  aria-label={`Activer ${wf.name}`}
+                  aria-label={fmt(dict.home.toggleWorkflowAria, { name: wf.name })}
                   className={`switch-btn ${wf.enabled ? 'is-on' : ''}`}
                   onClick={() => onToggleWorkflow(wf)}
                 >
@@ -88,9 +90,9 @@ export function HomeView({
           </div>
         </section>
 
-        <aside className="outlined-card" aria-label="Activité récente">
+        <aside className="outlined-card" aria-label={dict.home.recentActivityAria}>
           <div className="section-header-row">
-            <h2 className="section-title">Pendant ce temps...</h2>
+            <h2 className="section-title">{dict.home.meanwhileTitle}</h2>
           </div>
           <div className="meanwhile-list">
             {logs.slice(0, 3).map((log) => (
@@ -100,7 +102,7 @@ export function HomeView({
                   <span className="notif-item-time">{log.executed_at}</span>
                 </div>
                 <p className="meanwhile-event">
-                  {log.summary ?? log.area_name ?? 'Exécution'}
+                  {log.summary ?? log.area_name ?? dict.home.defaultExecution}
                 </p>
               </div>
             ))}

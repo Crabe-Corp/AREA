@@ -22,6 +22,7 @@ import {
   formatServiceLabel,
   resolveServiceIcon,
 } from '../../data/seedData';
+import { LanguageSwitchButton, useI18n } from '../../i18n';
 import { preflightDraftRequest } from '../../lib/api/client';
 import type {
   AppRoute,
@@ -52,15 +53,15 @@ interface WorkflowStudioViewProps {
   onNavigate: (route: AppRoute) => void;
 }
 
-const OPERATORS: { value: ConditionOperator; label: string }[] = [
-  { value: 'eq', label: 'égal à' },
-  { value: 'neq', label: 'différent de' },
-  { value: 'contains', label: 'contient' },
-  { value: 'not_contains', label: 'ne contient pas' },
-  { value: 'gt', label: 'supérieur à' },
-  { value: 'lt', label: 'inférieur à' },
-  { value: 'exists', label: 'existe' },
-  { value: 'is_empty', label: 'est vide' },
+const OPERATOR_KEYS: ConditionOperator[] = [
+  'eq',
+  'neq',
+  'contains',
+  'not_contains',
+  'gt',
+  'lt',
+  'exists',
+  'is_empty',
 ];
 
 function makeEdge(source: string, target: string, sourceHandle?: string | null): Edge {
@@ -86,7 +87,7 @@ const INITIAL_NODES: StudioNode[] = [
       kind: 'trigger',
       service: 'github',
       action: 'pull_request_opened',
-      target: 'Crabe-Corp/Solar',
+      target: 'Crabe-Corp/AREA',
       runState: 'idle',
     },
   },
@@ -98,8 +99,8 @@ const INITIAL_NODES: StudioNode[] = [
       kind: 'reaction',
       service: 'discord',
       reaction: 'send_message',
-      target: '#releases',
-      template: 'Nouvelle PR : {{ trigger.title }} ({{ trigger.url }})',
+      target: '987654321098765432',
+      template: '{{ trigger.title }} ({{ trigger.url }})',
       runState: 'idle',
     },
   },
@@ -203,7 +204,9 @@ function hydrateWorkflowGraph(workflow?: WorkflowResponse | null): {
   let prevThenHandle = 'true';
   effectiveThen.forEach((spec, idx) => {
     const nodeId = spec.id ?? `react-then-${idx + 1}`;
-    nodes.push(toReactionNode(spec, nodeId, cursorX + 290 + idx * 290, elseList.length ? 115 : 180));
+    nodes.push(
+      toReactionNode(spec, nodeId, cursorX + 290 + idx * 290, elseList.length ? 115 : 180),
+    );
     edges.push(makeEdge(prevThenId, nodeId, prevThenHandle));
     prevThenId = nodeId;
     prevThenHandle = 'out';
@@ -257,12 +260,12 @@ function collectBranchReactions(
   return collected;
 }
 
-function compileGraph(nodes: StudioNode[], edges: Edge[]) {
+function compileGraph(nodes: StudioNode[], edges: Edge[], missingTriggerMsg: string) {
   const triggerNode = nodes.find(
     (n): n is StudioNode & { data: TriggerNodeData } => n.data.kind === 'trigger',
   );
   if (!triggerNode) {
-    throw new Error('Ajoute un déclencheur au flux.');
+    throw new Error(missingTriggerMsg);
   }
 
   let conditionNode: (StudioNode & { data: ConditionNodeData }) | null = null;
@@ -326,6 +329,7 @@ function StudioInner({
   onUpdate,
   onCancelEdit,
 }: WorkflowStudioViewProps) {
+  const { dict, locale, fmt } = useI18n();
   const initialGraph = useMemo(() => hydrateWorkflowGraph(editingWorkflow), [editingWorkflow]);
   const [nodes, setNodes, onNodesChange] = useNodesState<StudioNode>(initialGraph.nodes);
   const [edges, setEdges, onEdgesChange] = useEdgesState<Edge>(initialGraph.edges);
@@ -334,7 +338,7 @@ function StudioInner({
   const [pickerSource, setPickerSource] = useState<{ id: string; handle?: string } | null>(null);
   const [showPicker, setShowPicker] = useState(false);
 
-  const [name, setName] = useState(editingWorkflow?.name ?? 'Nouvelle routine');
+  const [name, setName] = useState(editingWorkflow?.name ?? dict.studio.defaultRoutineName);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [testing, setTesting] = useState(false);
   const [submitting, setSubmitting] = useState(false);
@@ -402,7 +406,7 @@ function StudioInner({
         kind: 'reaction',
         service: srv.name,
         reaction: first.name,
-        target: defaults[0] ?? '#general',
+        target: defaults[0] ?? '987654321098765432',
         template: defaults[1] ?? defaults[0] ?? '{{ trigger.title }}',
         runState: 'idle',
       },
@@ -543,10 +547,10 @@ function StudioInner({
       thenReactions,
       elseReactions,
       allReactions,
-    } = compileGraph(nodes, edges);
+    } = compileGraph(nodes, edges, dict.studio.errors.missingTrigger);
 
     if (allReactions.length === 0) {
-      throw new Error('Relie au moins une réaction au déclencheur ou à une branche IF/ELSE.');
+      throw new Error(dict.studio.errors.missingReaction);
     }
 
     const builtPre = preReactions.map(toReactionSpec);
@@ -555,9 +559,9 @@ function StudioInner({
     const builtAll = allReactions.map(toReactionSpec);
 
     return {
-      name: name.trim() || 'Nouvelle routine',
-      description: `${formatServiceLabel(root.data.service)} → ${builtAll
-        .map((r) => formatServiceLabel(r.service))
+      name: name.trim() || dict.studio.defaultRoutineName,
+      description: `${formatServiceLabel(root.data.service, locale)} → ${builtAll
+        .map((r) => formatServiceLabel(r.service, locale))
         .join(' → ')}`,
       enabled: editingWorkflow ? editingWorkflow.enabled : true,
       trigger: {
@@ -585,7 +589,11 @@ function StudioInner({
   async function handleDryRun() {
     setErrorMsg(null);
     try {
-      const { triggerNode: root, conditionNode, allReactions } = compileGraph(nodes, edges);
+      const { triggerNode: root, conditionNode, allReactions } = compileGraph(
+        nodes,
+        edges,
+        dict.studio.errors.missingTrigger,
+      );
       const draft = buildDraftPayload();
 
       try {
@@ -634,7 +642,7 @@ function StudioInner({
         setTesting(false);
       }, ids.length * 250 + 260);
     } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : 'Flux incomplet.');
+      setErrorMsg(err instanceof Error ? err.message : dict.studio.errors.incompleteFlow);
     }
   }
 
@@ -659,29 +667,29 @@ function StudioInner({
         await onCreate(draft);
       }
     } catch (err) {
-      setErrorMsg(
-        err instanceof Error ? err.message : "Impossible d'enregistrer la routine.",
-      );
+      setErrorMsg(err instanceof Error ? err.message : dict.studio.errors.saveFailed);
     } finally {
       setSubmitting(false);
     }
   }
 
   return (
-    <section className="studio-page" aria-label="Studio de création de routine">
+    <section className="studio-page" aria-label={dict.studio.pageAria}>
       <form className="studio-bar" onSubmit={handleSave}>
         <input
-          aria-label="Nom de la routine"
+          aria-label={dict.studio.nameAria}
           className="studio-title-input"
           value={name}
           onChange={(e) => setName(e.target.value)}
-          placeholder="Nom de la routine..."
+          placeholder={dict.studio.namePlaceholder}
         />
 
         <div className="studio-actions">
+          <LanguageSwitchButton />
+
           {editingWorkflow && onCancelEdit && (
             <button type="button" className="ghost-btn" onClick={onCancelEdit}>
-              Nouveau
+              {dict.common.new}
             </button>
           )}
 
@@ -695,24 +703,24 @@ function StudioInner({
             }}
           >
             <PlusIcon />
-            <span>Nœud</span>
+            <span>{dict.studio.nodeBtn}</span>
           </button>
 
           <button
             type="button"
             className="ghost-btn"
-            onClick={handleDryRun}
+            onClick={() => void handleDryRun()}
             disabled={testing}
           >
-            {testing ? 'Test...' : 'Tester'}
+            {testing ? dict.studio.testingBtn : dict.studio.testBtn}
           </button>
 
           <button type="submit" className="primary-btn" disabled={submitting}>
             {submitting
-              ? 'Enregistrement...'
+              ? dict.studio.savingBtn
               : editingWorkflow
-                ? 'Mettre à jour'
-                : 'Enregistrer'}
+                ? dict.studio.updateBtn
+                : dict.studio.saveBtn}
           </button>
         </div>
       </form>
@@ -725,14 +733,12 @@ function StudioInner({
 
       <div className="studio-canvas-shell">
         {showPicker && (
-          <div className="studio-picker-popover" role="menu" aria-label="Ajouter un nœud">
-            <button
-              type="button"
-              className="palette-item"
-              onClick={addCondition}
-            >
-              <strong style={{ width: 24, color: 'var(--color-running)' }}>IF</strong>
-              <span>Condition logique</span>
+          <div className="studio-picker-popover" role="menu" aria-label={dict.studio.pickerAria}>
+            <button type="button" className="palette-item" onClick={addCondition}>
+              <strong style={{ width: 24, color: 'var(--color-running)' }}>
+                {dict.studio.ifBadge}
+              </strong>
+              <span>{dict.studio.conditionItem}</span>
             </button>
 
             {reactionServices.map((srv) => (
@@ -743,7 +749,7 @@ function StudioInner({
                 onClick={() => addReaction(srv.name)}
               >
                 <ServiceGlyph name={resolveServiceIcon(srv.name)} />
-                <span>{srv.displayName ?? formatServiceLabel(srv.name)}</span>
+                <span>{srv.displayName ?? formatServiceLabel(srv.name, locale)}</span>
               </button>
             ))}
           </div>
@@ -779,14 +785,14 @@ function StudioInner({
         </ReactFlow>
 
         {selectedNode && (
-          <aside className="studio-drawer" aria-label="Configuration du nœud">
+          <aside className="studio-drawer" aria-label={dict.studio.drawerAria}>
             <div className="studio-drawer-header">
               <h2 className="routine-title">
                 {selectedNode.data.kind === 'trigger'
-                  ? 'Déclencheur'
+                  ? dict.studio.nodeTitles.trigger
                   : selectedNode.data.kind === 'condition'
-                    ? 'Condition IF'
-                    : 'Réaction'}
+                    ? dict.studio.nodeTitles.condition
+                    : dict.studio.nodeTitles.reaction}
               </h2>
               <button
                 type="button"
@@ -794,7 +800,7 @@ function StudioInner({
                 style={{ minHeight: 30, padding: '4px 10px' }}
                 onClick={() => setSelectedId(null)}
               >
-                Fermer
+                {dict.common.close}
               </button>
             </div>
 
@@ -802,7 +808,7 @@ function StudioInner({
               <>
                 <div className="form-group" style={{ marginBottom: 0 }}>
                   <label className="form-label" htmlFor="dr-trig-srv">
-                    Service
+                    {dict.studio.fields.service}
                   </label>
                   <select
                     id="dr-trig-srv"
@@ -818,7 +824,7 @@ function StudioInner({
                   >
                     {triggerServices.map((s) => (
                       <option key={s.name} value={s.name}>
-                        {s.displayName ?? formatServiceLabel(s.name)}
+                        {s.displayName ?? formatServiceLabel(s.name, locale)}
                       </option>
                     ))}
                   </select>
@@ -826,7 +832,7 @@ function StudioInner({
 
                 <div className="form-group" style={{ marginBottom: 0 }}>
                   <label className="form-label" htmlFor="dr-trig-act">
-                    Événement
+                    {dict.studio.fields.event}
                   </label>
                   <select
                     id="dr-trig-act"
@@ -848,7 +854,7 @@ function StudioInner({
 
                 <div className="form-group" style={{ marginBottom: 0 }}>
                   <label className="form-label" htmlFor="dr-trig-target">
-                    Source / filtre
+                    {dict.studio.fields.sourceFilter}
                   </label>
                   <input
                     id="dr-trig-target"
@@ -866,7 +872,7 @@ function StudioInner({
               <>
                 <div className="form-group" style={{ marginBottom: 0 }}>
                   <label className="form-label" htmlFor="dr-cond-field">
-                    Champ
+                    {dict.studio.fields.field}
                   </label>
                   <select
                     id="dr-cond-field"
@@ -878,7 +884,7 @@ function StudioInner({
                   >
                     {availableFields.map((f) => (
                       <option key={f} value={`trigger.${f}`}>
-                        trigger.{f}
+                        {fmt(dict.studio.triggerFieldPrefix, { field: f })}
                       </option>
                     ))}
                   </select>
@@ -886,7 +892,7 @@ function StudioInner({
 
                 <div className="form-group" style={{ marginBottom: 0 }}>
                   <label className="form-label" htmlFor="dr-cond-op">
-                    Opérateur
+                    {dict.studio.fields.operator}
                   </label>
                   <select
                     id="dr-cond-op"
@@ -898,9 +904,9 @@ function StudioInner({
                       })
                     }
                   >
-                    {OPERATORS.map((op) => (
-                      <option key={op.value} value={op.value}>
-                        {op.label}
+                    {OPERATOR_KEYS.map((op) => (
+                      <option key={op} value={op}>
+                        {dict.studio.operators[op]}
                       </option>
                     ))}
                   </select>
@@ -910,7 +916,7 @@ function StudioInner({
                   selectedNode.data.operator !== 'is_empty' && (
                     <div className="form-group" style={{ marginBottom: 0 }}>
                       <label className="form-label" htmlFor="dr-cond-val">
-                        Valeur
+                        {dict.studio.fields.value}
                       </label>
                       <input
                         id="dr-cond-val"
@@ -929,14 +935,14 @@ function StudioInner({
                     className="token-chip"
                     onClick={() => handleQuickAppend(selectedNode.id, 'true')}
                   >
-                    + Branche ALORS
+                    {dict.studio.branchThenBtn}
                   </button>
                   <button
                     type="button"
                     className="token-chip"
                     onClick={() => handleQuickAppend(selectedNode.id, 'false')}
                   >
-                    + Branche SINON
+                    {dict.studio.branchElseBtn}
                   </button>
                 </div>
 
@@ -945,7 +951,7 @@ function StudioInner({
                   className="danger-btn"
                   onClick={() => removeNode(selectedNode.id)}
                 >
-                  Supprimer
+                  {dict.common.delete}
                 </button>
               </>
             )}
@@ -954,7 +960,7 @@ function StudioInner({
               <>
                 <div className="form-group" style={{ marginBottom: 0 }}>
                   <label className="form-label" htmlFor="dr-react-srv">
-                    Service
+                    {dict.studio.fields.service}
                   </label>
                   <select
                     id="dr-react-srv"
@@ -970,7 +976,7 @@ function StudioInner({
                   >
                     {reactionServices.map((s) => (
                       <option key={s.name} value={s.name}>
-                        {s.displayName ?? formatServiceLabel(s.name)}
+                        {s.displayName ?? formatServiceLabel(s.name, locale)}
                       </option>
                     ))}
                   </select>
@@ -978,7 +984,7 @@ function StudioInner({
 
                 <div className="form-group" style={{ marginBottom: 0 }}>
                   <label className="form-label" htmlFor="dr-react-act">
-                    Action
+                    {dict.studio.fields.action}
                   </label>
                   <select
                     id="dr-react-act"
@@ -1000,7 +1006,7 @@ function StudioInner({
 
                 <div className="form-group" style={{ marginBottom: 0 }}>
                   <label className="form-label" htmlFor="dr-react-target">
-                    Destination
+                    {dict.studio.fields.destination}
                   </label>
                   <input
                     id="dr-react-target"
@@ -1014,7 +1020,7 @@ function StudioInner({
 
                 <div className="form-group" style={{ marginBottom: 0 }}>
                   <label className="form-label" htmlFor="dr-react-tpl">
-                    Message / Données
+                    {dict.studio.fields.messageData}
                   </label>
                   <textarea
                     id="dr-react-tpl"
@@ -1037,7 +1043,7 @@ function StudioInner({
                           })
                         }
                       >
-                        + {field}
+                        {fmt(dict.studio.tokenChipPrefix, { field })}
                       </button>
                     ))}
                   </div>
@@ -1048,7 +1054,7 @@ function StudioInner({
                   className="danger-btn"
                   onClick={() => removeNode(selectedNode.id)}
                 >
-                  Supprimer
+                  {dict.common.delete}
                 </button>
               </>
             )}

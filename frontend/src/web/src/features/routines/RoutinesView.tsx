@@ -6,6 +6,7 @@ import {
   formatServiceLabel,
   resolveServiceIcon,
 } from '../../data/seedData';
+import { useI18n } from '../../i18n';
 import {
   fetchWorkflowLogsRequest,
   getApiBaseUrl,
@@ -45,6 +46,7 @@ export function RoutinesView({
   onDeleteWorkflow,
   onOpenBuilder,
 }: RoutinesViewProps) {
+  const { dict, locale, fmt } = useI18n();
   const [filter, setFilter] = useState<'all' | 'active' | 'paused'>('all');
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [panelTab, setPanelTab] = useState<'logs' | 'hook'>('logs');
@@ -85,7 +87,7 @@ export function RoutinesView({
       setPollIntervalInput(String(hook.poll_interval_sec));
     } catch (err) {
       setHookInfo(null);
-      setHookError(err instanceof Error ? err.message : 'Hook indisponible.');
+      setHookError(err instanceof Error ? err.message : dict.routines.hook.unavailable);
     }
   }
 
@@ -152,9 +154,9 @@ export function RoutinesView({
       });
       setHookInfo(updated);
       setPollIntervalInput(String(updated.poll_interval_sec));
-      setHookNotice('Configuration du déclencheur mise à jour.');
+      setHookNotice(dict.routines.hook.updatedNotice);
     } catch (err) {
-      setHookError(err instanceof Error ? err.message : 'Échec de mise à jour du hook.');
+      setHookError(err instanceof Error ? err.message : dict.routines.hook.updateFailed);
     } finally {
       setBusyAction(null);
     }
@@ -168,14 +170,19 @@ export function RoutinesView({
       const res = await pollWorkflowHookNowRequest(wf.id);
       await Promise.all([loadHookFor(wf), loadLogsFor(wf)]);
       if (res.status === 'skipped_inactive') {
-        setHookNotice('Sondage ignoré : active la routine avant de lancer un cycle.');
+        setHookNotice(dict.routines.hook.pollSkippedInactive);
       } else {
         setHookNotice(
-          `Cycle terminé (${res.status}) · ${res.events_fetched} lu(s), ${res.events_dispatched} déclenché(s), ${res.events_deduplicated} dédupliqué(s).`,
+          fmt(dict.routines.hook.pollSummary, {
+            status: res.status,
+            fetched: res.events_fetched,
+            dispatched: res.events_dispatched,
+            dedup: res.events_deduplicated,
+          }),
         );
       }
     } catch (err) {
-      setHookError(err instanceof Error ? err.message : 'Échec du sondage manuel.');
+      setHookError(err instanceof Error ? err.message : dict.routines.hook.pollFailed);
     } finally {
       setBusyAction(null);
     }
@@ -189,9 +196,11 @@ export function RoutinesView({
       const rotated = await rotateWebhookSecretRequest(wf.id);
       setRotatedSecret(rotated);
       await loadHookFor(wf);
-      setHookNotice('Nouveau secret HMAC-SHA256 généré (affiché une seule fois).');
+      setHookNotice(dict.routines.hook.secretRotatedNotice);
     } catch (err) {
-      setHookError(err instanceof Error ? err.message : 'Impossible de générer le secret webhook.');
+      setHookError(
+        err instanceof Error ? err.message : dict.routines.hook.secretRotateFailed,
+      );
     } finally {
       setBusyAction(null);
     }
@@ -200,42 +209,44 @@ export function RoutinesView({
   async function copyText(value: string, label: string) {
     try {
       await navigator.clipboard.writeText(value);
-      setHookNotice(`${label} copié dans le presse-papiers.`);
+      setHookNotice(fmt(dict.routines.hook.copiedNotice, { label }));
     } catch {
       setHookNotice(value);
     }
   }
 
+  const timeLocale = locale === 'en' ? 'en-US' : 'fr-FR';
+
   return (
-    <section aria-label="Toutes les routines">
+    <section aria-label={dict.routines.sectionAria}>
       <div className="toolbar-row">
-        <div className="filter-pills" role="group" aria-label="Filtrer par état">
+        <div className="filter-pills" role="group" aria-label={dict.routines.filterAria}>
           <button
             type="button"
             className={`filter-pill ${filter === 'all' ? 'is-active' : ''}`}
             onClick={() => setFilter('all')}
           >
-            Toutes ({workflows.length})
+            {fmt(dict.routines.filters.all, { count: workflows.length })}
           </button>
           <button
             type="button"
             className={`filter-pill ${filter === 'active' ? 'is-active' : ''}`}
             onClick={() => setFilter('active')}
           >
-            Actives ({activeCount})
+            {fmt(dict.routines.filters.active, { count: activeCount })}
           </button>
           <button
             type="button"
             className={`filter-pill ${filter === 'paused' ? 'is-active' : ''}`}
             onClick={() => setFilter('paused')}
           >
-            En pause ({workflows.length - activeCount})
+            {fmt(dict.routines.filters.paused, { count: workflows.length - activeCount })}
           </button>
         </div>
 
         <button type="button" className="primary-btn" onClick={onOpenBuilder}>
           <PlusIcon />
-          <span>Nouvelle routine</span>
+          <span>{dict.routines.newRoutineBtn}</span>
         </button>
       </div>
 
@@ -259,18 +270,23 @@ export function RoutinesView({
                   <div className="routine-body">
                     <div className="routine-title-row">
                       <h3 className="routine-title">{wf.name}</h3>
-                      {wf.condition && <span className="condition-chip">IF</span>}
+                      {wf.condition && (
+                        <span className="condition-chip">{dict.routines.ifChip}</span>
+                      )}
                     </div>
                     <div className="routine-chain">
                       <span>
-                        {formatServiceLabel(wf.trigger.service)} ({wf.trigger.action})
+                        {formatServiceLabel(wf.trigger.service, locale)} ({wf.trigger.action})
                       </span>
                       <span className="chain-arrow">
                         <ArrowRightIcon />
                       </span>
                       <span>
                         {collectWorkflowReactions(wf)
-                          .map((r) => `${formatServiceLabel(r.service)} (${r.reaction})`)
+                          .map(
+                            (r) =>
+                              `${formatServiceLabel(r.service, locale)} (${r.reaction})`,
+                          )
                           .join(' → ')}
                       </span>
                     </div>
@@ -283,7 +299,7 @@ export function RoutinesView({
                     className="ghost-btn"
                     onClick={() => onEditWorkflow(wf)}
                   >
-                    Modifier
+                    {dict.common.edit}
                   </button>
                   <button
                     type="button"
@@ -291,21 +307,21 @@ export function RoutinesView({
                     aria-expanded={isOpen}
                     onClick={() => void toggleDetails(wf)}
                   >
-                    {isOpen ? 'Fermer' : 'Activité'}
+                    {isOpen ? dict.common.close : dict.routines.activityBtn}
                   </button>
                   <button
                     type="button"
                     className="ghost-btn"
-                    aria-label={`Supprimer ${wf.name}`}
+                    aria-label={fmt(dict.routines.deleteAria, { name: wf.name })}
                     onClick={() => onDeleteWorkflow(wf.id)}
                   >
-                    Supprimer
+                    {dict.common.delete}
                   </button>
                   <button
                     type="button"
                     role="switch"
                     aria-checked={wf.enabled}
-                    aria-label={`Activer ${wf.name}`}
+                    aria-label={fmt(dict.routines.toggleAria, { name: wf.name })}
                     className={`switch-btn ${wf.enabled ? 'is-on' : ''}`}
                     onClick={() => onToggleWorkflow(wf)}
                   >
@@ -317,7 +333,11 @@ export function RoutinesView({
               </article>
 
               {isOpen && (
-                <div className="detail-panel" role="region" aria-label={`Détails ${wf.name}`}>
+                <div
+                  className="detail-panel"
+                  role="region"
+                  aria-label={fmt(dict.routines.detailsAria, { name: wf.name })}
+                >
                   <div
                     style={{
                       display: 'flex',
@@ -328,7 +348,11 @@ export function RoutinesView({
                       marginBottom: 14,
                     }}
                   >
-                    <div className="filter-pills" role="tablist" aria-label="Section détail">
+                    <div
+                      className="filter-pills"
+                      role="tablist"
+                      aria-label={dict.routines.detailTabAria}
+                    >
                       <button
                         type="button"
                         role="tab"
@@ -336,7 +360,7 @@ export function RoutinesView({
                         className={`filter-pill ${panelTab === 'logs' ? 'is-active' : ''}`}
                         onClick={() => setPanelTab('logs')}
                       >
-                        Journaux
+                        {dict.routines.tabs.logs}
                       </button>
                       <button
                         type="button"
@@ -345,7 +369,9 @@ export function RoutinesView({
                         className={`filter-pill ${panelTab === 'hook' ? 'is-active' : ''}`}
                         onClick={() => setPanelTab('hook')}
                       >
-                        Hook ({hookInfo?.trigger_type ?? 'poll'})
+                        {fmt(dict.routines.tabs.hook, {
+                          mode: hookInfo?.trigger_type ?? 'poll',
+                        })}
                       </button>
                     </div>
 
@@ -358,7 +384,9 @@ export function RoutinesView({
                           disabled={busyAction !== null}
                           onClick={() => void handleRunNow(wf)}
                         >
-                          {busyAction === 'execute' ? 'Exécution...' : 'Exécuter'}
+                          {busyAction === 'execute'
+                            ? dict.routines.actions.executing
+                            : dict.routines.actions.execute}
                         </button>
                         <button
                           type="button"
@@ -367,7 +395,9 @@ export function RoutinesView({
                           disabled={busyAction !== null}
                           onClick={() => void handleDryRun(wf)}
                         >
-                          {busyAction === 'dry-run' ? 'Simulation...' : 'Dry-run'}
+                          {busyAction === 'dry-run'
+                            ? dict.routines.actions.simulating
+                            : dict.routines.actions.dryRun}
                         </button>
                         <button
                           type="button"
@@ -376,7 +406,7 @@ export function RoutinesView({
                           disabled={busyAction !== null}
                           onClick={() => void handlePreflight(wf)}
                         >
-                          Diagnostic
+                          {dict.routines.actions.preflight}
                         </button>
                       </div>
                     )}
@@ -390,13 +420,13 @@ export function RoutinesView({
                           style={{ marginBottom: 12 }}
                         >
                           {preflight.ok
-                            ? 'Diagnostic pré-vol valide (structure, paramètres stricts et interpolations).'
+                            ? dict.routines.preflightOk
                             : preflight.blocking_errors.map((e) => e.message).join(' · ')}
                         </div>
                       )}
 
                       {routineLogs.length === 0 && !loadingPanel ? (
-                        <p className="form-hint">Aucune exécution enregistrée pour cette routine.</p>
+                        <p className="form-hint">{dict.routines.emptyLogs}</p>
                       ) : (
                         <div className="meanwhile-list">
                           {routineLogs.map((entry) => (
@@ -404,7 +434,9 @@ export function RoutinesView({
                               <div className="notif-item-row">
                                 <StatusBadge status={entry.status} />
                                 <span className="notif-item-time">
-                                  {entry.duration_ms !== null ? `${entry.duration_ms} ms · ` : ''}
+                                  {entry.duration_ms !== null
+                                    ? fmt(dict.routines.durationPrefix, { ms: entry.duration_ms })
+                                    : ''}
                                   {entry.executed_at}
                                 </span>
                               </div>
@@ -415,8 +447,15 @@ export function RoutinesView({
                                 <div className="token-row">
                                   {entry.step_results.map((step, idx) => (
                                     <span key={`${entry.id}-${idx}`} className="meta-chip">
-                                      {String(step.service ?? step.node_type ?? `étape ${idx + 1}`)}{' '}
-                                      · {String(step.status ?? 'ok')}
+                                      {String(
+                                        step.service ??
+                                          step.node_type ??
+                                          fmt(dict.routines.stepFallback, { index: idx + 1 }),
+                                      )}{' '}
+                                      ·{' '}
+                                      {String(
+                                        step.status ?? dict.routines.stepStatusFallback,
+                                      )}
                                     </span>
                                   ))}
                                 </div>
@@ -435,8 +474,8 @@ export function RoutinesView({
                             onClick={() => void loadLogsFor(wf, lastLogId)}
                           >
                             {loadingPanel
-                              ? 'Chargement...'
-                              : 'Afficher les exécutions plus anciennes'}
+                              ? dict.routines.loading
+                              : dict.routines.loadOlder}
                           </button>
                         </div>
                       )}
@@ -457,19 +496,28 @@ export function RoutinesView({
                       {hookInfo && (
                         <>
                           <div className="token-row" style={{ marginTop: 0 }}>
-                            <span className="meta-chip">Mode : {hookInfo.trigger_type}</span>
                             <span className="meta-chip">
-                              Intervalle : {hookInfo.poll_interval_sec}s
+                              {fmt(dict.routines.hook.modeChip, { mode: hookInfo.trigger_type })}
+                            </span>
+                            <span className="meta-chip">
+                              {fmt(dict.routines.hook.intervalChip, {
+                                sec: hookInfo.poll_interval_sec,
+                              })}
                             </span>
                             {hookInfo.last_polled_at && (
                               <span className="meta-chip">
-                                Dernier poll :{' '}
-                                {new Date(hookInfo.last_polled_at).toLocaleTimeString('fr-FR')}
+                                {fmt(dict.routines.hook.lastPollChip, {
+                                  time: new Date(hookInfo.last_polled_at).toLocaleTimeString(
+                                    timeLocale,
+                                  ),
+                                })}
                               </span>
                             )}
                             {hookInfo.consecutive_errors > 0 && (
                               <span className="meta-chip">
-                                Erreurs : {hookInfo.consecutive_errors}
+                                {fmt(dict.routines.hook.errorsChip, {
+                                  count: hookInfo.consecutive_errors,
+                                })}
                               </span>
                             )}
                           </div>
@@ -485,7 +533,7 @@ export function RoutinesView({
                             {hookInfo.supported_trigger_types.length > 1 && (
                               <div className="form-group" style={{ marginBottom: 0 }}>
                                 <label className="form-label" htmlFor={`hk-mode-${wf.id}`}>
-                                  Mode
+                                  {dict.routines.hook.modeLabel}
                                 </label>
                                 <select
                                   id={`hk-mode-${wf.id}`}
@@ -499,7 +547,9 @@ export function RoutinesView({
                                 >
                                   {hookInfo.supported_trigger_types.map((t) => (
                                     <option key={t} value={t}>
-                                      {t === 'webhook' ? 'Webhook HMAC' : 'Polling périodique'}
+                                      {t === 'webhook'
+                                        ? dict.routines.hook.webhookMode
+                                        : dict.routines.hook.pollingMode}
                                     </option>
                                   ))}
                                 </select>
@@ -510,7 +560,7 @@ export function RoutinesView({
                               <>
                                 <div className="form-group" style={{ marginBottom: 0 }}>
                                   <label className="form-label" htmlFor={`hk-int-${wf.id}`}>
-                                    Intervalle (s)
+                                    {dict.routines.hook.intervalLabel}
                                   </label>
                                   <input
                                     id={`hk-int-${wf.id}`}
@@ -531,7 +581,7 @@ export function RoutinesView({
                                   disabled={busyAction !== null}
                                   onClick={() => void handleUpdateHook(wf)}
                                 >
-                                  Appliquer
+                                  {dict.routines.hook.applyBtn}
                                 </button>
 
                                 <button
@@ -542,8 +592,8 @@ export function RoutinesView({
                                   onClick={() => void handlePollNow(wf)}
                                 >
                                   {busyAction === 'hook-poll'
-                                    ? 'Sondage...'
-                                    : 'Sonder maintenant'}
+                                    ? dict.routines.hook.pollingNowBtn
+                                    : dict.routines.hook.pollNowBtn}
                                 </button>
                               </>
                             )}
@@ -563,9 +613,14 @@ export function RoutinesView({
                                   type="button"
                                   className="ghost-btn"
                                   style={{ minHeight: 36, padding: '6px 12px' }}
-                                  onClick={() => void copyText(fullWebhookUrl, 'URL Webhook')}
+                                  onClick={() =>
+                                    void copyText(
+                                      fullWebhookUrl,
+                                      dict.routines.hook.webhookUrlLabel,
+                                    )
+                                  }
                                 >
-                                  Copier URL Webhook
+                                  {dict.routines.hook.copyWebhookUrlBtn}
                                 </button>
                               )}
 
@@ -577,8 +632,8 @@ export function RoutinesView({
                                 onClick={() => void handleRotateSecret(wf)}
                               >
                                 {hookInfo.has_webhook_secret
-                                  ? 'Rotation secret HMAC'
-                                  : 'Générer secret HMAC'}
+                                  ? dict.routines.hook.rotateSecretBtn
+                                  : dict.routines.hook.generateSecretBtn}
                               </button>
 
                               {rotatedSecret && (
@@ -587,10 +642,15 @@ export function RoutinesView({
                                   className="ghost-btn"
                                   style={{ minHeight: 36, padding: '6px 12px' }}
                                   onClick={() =>
-                                    void copyText(rotatedSecret.webhook_secret, 'Secret HMAC')
+                                    void copyText(
+                                      rotatedSecret.webhook_secret,
+                                      dict.routines.hook.secretLabel,
+                                    )
                                   }
                                 >
-                                  Copier {rotatedSecret.webhook_secret.slice(0, 14)}…
+                                  {fmt(dict.routines.hook.copySecretBtn, {
+                                    preview: rotatedSecret.webhook_secret.slice(0, 14),
+                                  })}
                                 </button>
                               )}
                             </div>

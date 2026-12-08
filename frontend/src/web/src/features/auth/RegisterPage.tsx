@@ -1,6 +1,7 @@
 import { useRef, useState, type FormEvent } from 'react';
 import { AppFooter } from '../../components/ui/AppFooter';
 import { OrbitBrandMark, ThemeIcon } from '../../components/ui/Icons';
+import { LanguageSwitchButton, useI18n } from '../../i18n';
 import { loginOidcUser, registerUser } from '../../lib/api/client';
 import type { AppRoute, ThemeMode, UserProfileResponse } from '../../types/api';
 
@@ -19,6 +20,7 @@ export function RegisterPage({
   onAuthenticated,
   onNavigate,
 }: RegisterPageProps) {
+  const { dict, locale, fmt } = useI18n();
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -32,17 +34,17 @@ export function RegisterPage({
     setError(null);
 
     if (name.trim().length < 2 || !email.trim().includes('@')) {
-      setError('Renseigne ton prénom et une adresse e-mail valide.');
+      setError(dict.auth.register.nameEmailError);
       requestAnimationFrame(() => errorRef.current?.focus());
       return;
     }
     if (password.length < 8) {
-      setError('Le mot de passe doit contenir au moins 8 caractères.');
+      setError(dict.auth.register.passwordError);
       requestAnimationFrame(() => errorRef.current?.focus());
       return;
     }
     if (!acceptedTerms) {
-      setError('Accepte les CGU pour continuer.');
+      setError(dict.auth.register.termsError);
       requestAnimationFrame(() => errorRef.current?.focus());
       return;
     }
@@ -53,12 +55,15 @@ export function RegisterPage({
         name: name.trim(),
         email: email.trim(),
         password,
-        locale: 'fr',
+        locale,
       });
-      onAuthenticated(result.user, `Compte créé pour ${result.user.name}`);
+      onAuthenticated(
+        result.user,
+        fmt(dict.auth.register.accountCreatedNote, { name: result.user.name }),
+      );
       onNavigate('accueil');
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Inscription impossible.');
+      setError(err instanceof Error ? err.message : dict.auth.register.fallbackError);
       requestAnimationFrame(() => errorRef.current?.focus());
     } finally {
       setBusy(false);
@@ -69,7 +74,10 @@ export function RegisterPage({
     setBusy(true);
     try {
       const ssoUser = await loginOidcUser(provider);
-      onAuthenticated(ssoUser, `Inscrit via ${provider}`);
+      onAuthenticated(
+        ssoUser,
+        fmt(dict.auth.register.oidcRegisteredNote, { provider: dict.auth.providers[provider] }),
+      );
       onNavigate('accueil');
     } finally {
       setBusy(false);
@@ -90,46 +98,57 @@ export function RegisterPage({
           <span className="brand-mark">
             <OrbitBrandMark size={28} />
           </span>
-          <span className="brand-name">Solar</span>
+          <span className="brand-name">{dict.common.brand}</span>
         </a>
 
-        <button
-          type="button"
-          className="icon-btn"
-          onClick={onToggleTheme}
-          aria-label={theme === 'light' ? 'Thème sombre' : 'Thème clair'}
-        >
-          <ThemeIcon dark={theme === 'dark'} />
-        </button>
+        <div className="header-actions">
+          <LanguageSwitchButton />
+          <button
+            type="button"
+            className="icon-btn"
+            onClick={onToggleTheme}
+            aria-label={
+              theme === 'light'
+                ? dict.auth.themeDarkShortAria
+                : dict.auth.themeLightShortAria
+            }
+          >
+            <ThemeIcon dark={theme === 'dark'} />
+          </button>
+        </div>
       </header>
 
       <main className="auth-center">
         <section className="auth-card" aria-labelledby="register-heading">
-          <h1 id="register-heading" className="section-title" style={{ fontSize: 22, marginBottom: 4 }}>
-            Créer un compte
+          <h1
+            id="register-heading"
+            className="section-title"
+            style={{ fontSize: 22, marginBottom: 4 }}
+          >
+            {dict.auth.register.heading}
           </h1>
           <p className="form-hint" style={{ marginBottom: 20 }}>
-            Démarre ton espace Solar en quelques secondes.
+            {dict.auth.register.subtitle}
           </p>
 
           <div className="sso-row">
             <button
               type="button"
               className="ghost-btn"
-              onClick={() => handleOidc('github')}
+              onClick={() => void handleOidc('github')}
             >
-              GitHub
+              {dict.auth.providers.github}
             </button>
             <button
               type="button"
               className="ghost-btn"
-              onClick={() => handleOidc('google')}
+              onClick={() => void handleOidc('google')}
             >
-              Google
+              {dict.auth.providers.google}
             </button>
           </div>
 
-          <div className="divider-label">ou</div>
+          <div className="divider-label">{dict.common.or}</div>
 
           {error && (
             <div ref={errorRef} tabIndex={-1} role="alert" className="error-summary">
@@ -140,7 +159,7 @@ export function RegisterPage({
           <form onSubmit={handleSubmit} noValidate>
             <div className="form-group">
               <label className="form-label" htmlFor="reg-name">
-                Prénom
+                {dict.auth.register.firstNameLabel}
               </label>
               <input
                 id="reg-name"
@@ -154,7 +173,7 @@ export function RegisterPage({
 
             <div className="form-group">
               <label className="form-label" htmlFor="reg-email">
-                E-mail
+                {dict.auth.register.emailLabel}
               </label>
               <input
                 id="reg-email"
@@ -169,14 +188,14 @@ export function RegisterPage({
 
             <div className="form-group">
               <label className="form-label" htmlFor="reg-password">
-                Mot de passe
+                {dict.auth.register.passwordLabel}
               </label>
               <input
                 id="reg-password"
                 type="password"
                 className="form-input"
                 autoComplete="new-password"
-                placeholder="8 caractères min."
+                placeholder={dict.auth.register.passwordPlaceholder}
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 required
@@ -193,23 +212,23 @@ export function RegisterPage({
                 required
               />
               <label htmlFor="reg-terms">
-                J&apos;accepte les{' '}
+                {dict.auth.register.acceptPrefix}
                 <button
                   type="button"
                   className="inline-link"
                   onClick={() => onNavigate('cgu')}
                 >
-                  CGU
-                </button>{' '}
-                et la{' '}
+                  {dict.auth.register.termsLink}
+                </button>
+                {dict.auth.register.andText}
                 <button
                   type="button"
                   className="inline-link"
                   onClick={() => onNavigate('confidentialite')}
                 >
-                  Politique RGPD
+                  {dict.auth.register.privacyLink}
                 </button>
-                .
+                {dict.auth.register.dotSuffix}
               </label>
             </div>
 
@@ -219,18 +238,18 @@ export function RegisterPage({
               style={{ width: '100%' }}
               disabled={busy}
             >
-              {busy ? 'Création...' : "S'inscrire"}
+              {busy ? dict.auth.register.submittingBtn : dict.auth.register.submitBtn}
             </button>
           </form>
 
           <p className="form-hint" style={{ marginTop: 18 }}>
-            Déjà un compte ?{' '}
+            {dict.auth.register.alreadyAccount}
             <button
               type="button"
               className="inline-link"
               onClick={() => onNavigate('login')}
             >
-              Se connecter
+              {dict.auth.register.signInBtn}
             </button>
           </p>
         </section>

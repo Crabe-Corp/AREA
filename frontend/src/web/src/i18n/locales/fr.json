@@ -1,0 +1,741 @@
+{
+  "common": {
+    "brand": "Solar",
+    "brandArea": "Solar · AREA",
+    "langCode": "FR",
+    "switchToLang": "EN",
+    "switchLangAria": "Passer l'interface en anglais (EN)",
+    "close": "Fermer",
+    "cancel": "Annuler",
+    "confirm": "Confirmer",
+    "delete": "Supprimer",
+    "edit": "Modifier",
+    "save": "Enregistrer",
+    "new": "Nouveau",
+    "or": "ou",
+    "emptyDash": "—"
+  },
+  "routes": {
+    "titles": {
+      "accueil": "Accueil · Solar",
+      "builder": "Studio Workflow · Solar",
+      "routines": "Mes routines · Solar",
+      "explorer": "Explorer · Solar",
+      "services": "Services OAuth2 · Solar",
+      "settings": "Paramètres & RGPD · Solar",
+      "accessibilite": "Accessibilité WCAG 2.1 AA · Solar",
+      "cgu": "Conditions Générales d'Utilisation · Solar",
+      "confidentialite": "Confidentialité & RGPD · Solar",
+      "aide": "Aide & Statut · Solar",
+      "login": "Connexion · Solar",
+      "register": "Créer un compte · Solar"
+    },
+    "headers": {
+      "routines": {
+        "title": "Routines",
+        "subtitle": "Active ou teste tes automatisations."
+      },
+      "explorer": {
+        "title": "Explorer",
+        "subtitle": "Modèles prêts à activer en un clic."
+      },
+      "services": {
+        "title": "Services",
+        "subtitle": "Applications reliées à ton compte."
+      },
+      "settings": {
+        "title": "Paramètres",
+        "subtitle": "Profil, affichage, serveur et données RGPD."
+      },
+      "accessibilite": {
+        "title": "Accessibilité",
+        "subtitle": "Préférences visuelles et conformité WCAG 2.1 AA."
+      },
+      "cgu": {
+        "title": "Conditions & Mentions",
+        "subtitle": "Cadre contractuel et mentions légales."
+      },
+      "confidentialite": {
+        "title": "Confidentialité & RGPD",
+        "subtitle": "Traitement des données et droits utilisateurs."
+      },
+      "aide": {
+        "title": "Aide & Statut",
+        "subtitle": "Diagnostic serveur et variables disponibles."
+      }
+    }
+  },
+  "nav": {
+    "skipToContent": "Aller au contenu principal",
+    "sidebarAria": "Navigation principale",
+    "menuAria": "Menu",
+    "items": {
+      "accueil": "Accueil",
+      "builder": "Studio",
+      "routines": "Routines",
+      "explorer": "Explorer",
+      "services": "Services"
+    },
+    "accountSettingsAria": "Paramètres du compte",
+    "settingsMeta": "Paramètres",
+    "logoutAria": "Se déconnecter",
+    "loginBtn": "Connexion",
+    "greeting": "Bonjour {name}",
+    "guestName": "Invité",
+    "tagline": "Moins de tâches, plus de temps.",
+    "enableDarkThemeAria": "Activer le thème sombre",
+    "enableLightThemeAria": "Activer le thème clair",
+    "notificationsCountAria": "Notifications ({count})",
+    "recentActivity": "Activité récente",
+    "defaultEvent": "Événement"
+  },
+  "footer": {
+    "footerAria": "Pied de page",
+    "linksAria": "Liens utiles",
+    "links": {
+      "accessibilite": "Accessibilité",
+      "cgu": "CGU",
+      "confidentialite": "Confidentialité",
+      "aide": "Aide"
+    }
+  },
+  "status": {
+    "success": "Réussi",
+    "failed": "Erreur",
+    "running": "En cours",
+    "pending": "En attente",
+    "skipped": "Ignoré (condition)",
+    "deferred": "Différé"
+  },
+  "home": {
+    "quickCreateAria": "Création rapide",
+    "ctaTitle": "Et si ça se faisait tout seul ?",
+    "ctaSubtitle": "Assemble un déclencheur et des réactions sur le canevas visuel.",
+    "newRoutineBtn": "Nouvelle routine",
+    "activeRoutinesAria": "Routines actives",
+    "myRoutinesTitle": "Mes routines",
+    "activeCountSingle": "{count} active",
+    "activeCountPlural": "{count} actives",
+    "toggleWorkflowAria": "Activer {name}",
+    "recentActivityAria": "Activité récente",
+    "meanwhileTitle": "Pendant ce temps...",
+    "defaultExecution": "Exécution"
+  },
+  "auth": {
+    "themeDarkShortAria": "Thème sombre",
+    "themeLightShortAria": "Thème clair",
+    "providers": {
+      "github": "GitHub",
+      "google": "Google"
+    },
+    "login": {
+      "heading": "Connexion",
+      "subtitle": "Accède à tes automatisations Solar.",
+      "emailLabel": "E-mail",
+      "passwordLabel": "Mot de passe",
+      "passwordPlaceholder": "Mot de passe",
+      "submitBtn": "Se connecter",
+      "submittingBtn": "Connexion...",
+      "createAccountBtn": "Créer un compte",
+      "demoAccessBtn": "Accès démo",
+      "validationError": "Renseigne une adresse e-mail valide et ton mot de passe.",
+      "fallbackError": "Connexion impossible.",
+      "sessionOpenedNote": "Session ouverte pour {name}",
+      "oidcConnectedNote": "Connecté via {provider}",
+      "demoConnectedNote": "Session démo Alex connectée"
+    },
+    "register": {
+      "heading": "Créer un compte",
+      "subtitle": "Démarre ton espace Solar en quelques secondes.",
+      "firstNameLabel": "Prénom",
+      "emailLabel": "E-mail",
+      "passwordLabel": "Mot de passe",
+      "passwordPlaceholder": "8 caractères min.",
+      "acceptPrefix": "J'accepte les ",
+      "termsLink": "CGU",
+      "andText": " et la ",
+      "privacyLink": "Politique RGPD",
+      "dotSuffix": ".",
+      "submitBtn": "S'inscrire",
+      "submittingBtn": "Création...",
+      "alreadyAccount": "Déjà un compte ? ",
+      "signInBtn": "Se connecter",
+      "nameEmailError": "Renseigne ton prénom et une adresse e-mail valide.",
+      "passwordError": "Le mot de passe doit contenir au moins 8 caractères.",
+      "termsError": "Accepte les CGU pour continuer.",
+      "fallbackError": "Inscription impossible.",
+      "accountCreatedNote": "Compte créé pour {name}",
+      "oidcRegisteredNote": "Inscrit via {provider}"
+    }
+  },
+  "studio": {
+    "defaultRoutineName": "Nouvelle routine",
+    "pageAria": "Studio de création de routine",
+    "nameAria": "Nom de la routine",
+    "namePlaceholder": "Nom de la routine...",
+    "nodeBtn": "Nœud",
+    "testBtn": "Tester",
+    "testingBtn": "Test...",
+    "saveBtn": "Enregistrer",
+    "updateBtn": "Mettre à jour",
+    "savingBtn": "Enregistrement...",
+    "pickerAria": "Ajouter un nœud",
+    "ifBadge": "IF",
+    "conditionItem": "Condition logique",
+    "drawerAria": "Configuration du nœud",
+    "nodeTitles": {
+      "trigger": "Déclencheur",
+      "condition": "Condition IF",
+      "reaction": "Réaction"
+    },
+    "fields": {
+      "service": "Service",
+      "event": "Événement",
+      "sourceFilter": "Source / filtre",
+      "field": "Champ",
+      "operator": "Opérateur",
+      "value": "Valeur",
+      "action": "Action",
+      "destination": "Destination",
+      "messageData": "Message / Données"
+    },
+    "branchThenBtn": "+ Branche ALORS",
+    "branchElseBtn": "+ Branche SINON",
+    "tokenChipPrefix": "+ {field}",
+    "triggerFieldPrefix": "trigger.{field}",
+    "operators": {
+      "eq": "égal à",
+      "neq": "différent de",
+      "contains": "contient",
+      "not_contains": "ne contient pas",
+      "gt": "supérieur à",
+      "lt": "inférieur à",
+      "exists": "existe",
+      "is_empty": "est vide"
+    },
+    "flowNodes": {
+      "addNextAria": "Ajouter un nœud suivant",
+      "conditionTitle": "Condition",
+      "addTrueAria": "Ajouter sur la branche VRAI",
+      "chainReactionAria": "Chaîner une réaction",
+      "plusSymbol": "+"
+    },
+    "errors": {
+      "missingTrigger": "Ajoute un déclencheur au flux.",
+      "missingReaction": "Relie au moins une réaction au déclencheur ou à une branche IF/ELSE.",
+      "incompleteFlow": "Flux incomplet.",
+      "saveFailed": "Impossible d'enregistrer la routine."
+    }
+  },
+  "routines": {
+    "sectionAria": "Toutes les routines",
+    "filterAria": "Filtrer par état",
+    "filters": {
+      "all": "Toutes ({count})",
+      "active": "Actives ({count})",
+      "paused": "En pause ({count})"
+    },
+    "newRoutineBtn": "Nouvelle routine",
+    "ifChip": "IF",
+    "activityBtn": "Activité",
+    "deleteAria": "Supprimer {name}",
+    "toggleAria": "Activer {name}",
+    "detailsAria": "Détails {name}",
+    "detailTabAria": "Section détail",
+    "tabs": {
+      "logs": "Journaux",
+      "hook": "Hook ({mode})"
+    },
+    "actions": {
+      "execute": "Exécuter",
+      "executing": "Exécution...",
+      "dryRun": "Dry-run",
+      "simulating": "Simulation...",
+      "preflight": "Diagnostic"
+    },
+    "preflightOk": "Diagnostic pré-vol valide (structure, paramètres stricts et interpolations).",
+    "emptyLogs": "Aucune exécution enregistrée pour cette routine.",
+    "durationPrefix": "{ms} ms · ",
+    "stepFallback": "étape {index}",
+    "stepStatusFallback": "ok",
+    "loadOlder": "Afficher les exécutions plus anciennes",
+    "loading": "Chargement...",
+    "hook": {
+      "unavailable": "Hook indisponible.",
+      "updatedNotice": "Configuration du déclencheur mise à jour.",
+      "updateFailed": "Échec de mise à jour du hook.",
+      "pollSkippedInactive": "Sondage ignoré : active la routine avant de lancer un cycle.",
+      "pollSummary": "Cycle terminé ({status}) · {fetched} lu(s), {dispatched} déclenché(s), {dedup} dédupliqué(s).",
+      "pollFailed": "Échec du sondage manuel.",
+      "secretRotatedNotice": "Nouveau secret HMAC-SHA256 généré (affiché une seule fois).",
+      "secretRotateFailed": "Impossible de générer le secret webhook.",
+      "copiedNotice": "{label} copié dans le presse-papiers.",
+      "modeChip": "Mode : {mode}",
+      "intervalChip": "Intervalle : {sec}s",
+      "lastPollChip": "Dernier poll : {time}",
+      "errorsChip": "Erreurs : {count}",
+      "modeLabel": "Mode",
+      "webhookMode": "Webhook HMAC",
+      "pollingMode": "Polling périodique",
+      "intervalLabel": "Intervalle (s)",
+      "applyBtn": "Appliquer",
+      "pollNowBtn": "Sonder maintenant",
+      "pollingNowBtn": "Sondage...",
+      "copyWebhookUrlBtn": "Copier URL Webhook",
+      "webhookUrlLabel": "URL Webhook",
+      "rotateSecretBtn": "Rotation secret HMAC",
+      "generateSecretBtn": "Générer secret HMAC",
+      "copySecretBtn": "Copier {preview}…",
+      "secretLabel": "Secret HMAC"
+    }
+  },
+  "explorer": {
+    "sectionAria": "Catalogue de modèles Solar",
+    "categoriesAria": "Catégories",
+    "categories": {
+      "all": "Tous",
+      "tech": "Tech & DevOps",
+      "productivity": "Productivité",
+      "communication": "Communication"
+    },
+    "useTemplateBtn": "Utiliser ce modèle",
+    "templates": {
+      "tpl-cron-discord": {
+        "name": "Rappel d'équipe quotidien (Cron)",
+        "description": "Publie un message automatique sur Discord chaque matin ouvré."
+      },
+      "tpl-pr-deploy": {
+        "name": "Pré-déploiement Jenkins sur PR GitHub",
+        "description": "Lance un job Jenkins dès qu'une Pull Request est ouverte."
+      },
+      "tpl-mail-calendar": {
+        "name": "Rendez-vous Calendar depuis Gmail",
+        "description": "Planifie un créneau lorsqu'un mail mentionne « Réunion »."
+      },
+      "tpl-discord-issue": {
+        "name": "Signalement Discord vers Issue GitHub",
+        "description": "Transforme un message tagué [BUG] sur Discord en issue GitHub."
+      }
+    }
+  },
+  "services": {
+    "sectionAria": "Services connectés",
+    "connectedBadge": "Connecté",
+    "availableChip": "Disponible",
+    "fallbackDesc": "Intégration {name}",
+    "disconnectBtn": "Déconnecter",
+    "connectBtn": "Connecter",
+    "catalog": {
+      "github": {
+        "displayName": "GitHub",
+        "description": "Webhooks Pull Requests, issues et commentaires automatisés.",
+        "actions": {
+          "pull_request_opened": "Quand une Pull Request est ouverte sur un dépôt",
+          "issue_created": "Quand une nouvelle issue est créée"
+        },
+        "reactions": {
+          "create_issue": "Créer une issue GitHub",
+          "comment_pr_or_issue": "Ajouter un commentaire sur la PR ou issue"
+        }
+      },
+      "discord": {
+        "displayName": "Discord",
+        "description": "Notifications d'équipe temps réel et écoute de salons dédiés.",
+        "actions": {
+          "new_message": "Quand un message est publié dans un salon"
+        },
+        "reactions": {
+          "send_message": "Publier un message dans un salon Discord"
+        }
+      },
+      "schedule": {
+        "displayName": "Planificateur Cron",
+        "description": "Déclencheur interne récurrent (Cron 5 champs ou intervalle).",
+        "actions": {
+          "cron": "Déclenchement périodique Cron (sans jeton requis)",
+          "interval": "Déclenchement toutes les N secondes"
+        },
+        "reactions": {}
+      },
+      "google": {
+        "displayName": "Google Workspace",
+        "description": "Détection de factures Gmail, envoi d'e-mails et agenda Calendar.",
+        "actions": {
+          "new_email": "Quand un nouvel e-mail arrive dans Gmail"
+        },
+        "reactions": {
+          "send_email": "Envoyer un e-mail via Gmail",
+          "create_event": "Créer un événement Google Calendar"
+        }
+      },
+      "notion": {
+        "displayName": "Notion",
+        "description": "Archivage structuré de factures, tickets et notes projet.",
+        "actions": {
+          "new_database_item": "Quand une entrée est ajoutée dans une base Notion"
+        },
+        "reactions": {
+          "create_database_item": "Créer une fiche dans une base Notion"
+        }
+      },
+      "jenkins": {
+        "displayName": "Jenkins",
+        "description": "Surveillance des builds CI/CD et déclenchement de jobs à distance.",
+        "actions": {
+          "build_finished": "Quand un job Jenkins se termine",
+          "deployment_started": "Quand un déploiement démarre"
+        },
+        "reactions": {
+          "trigger_job": "Déclencher un pipeline Jenkins"
+        }
+      }
+    }
+  },
+  "settings": {
+    "profile": {
+      "tag": "Compte & Session · MVP-07",
+      "title": "Profil utilisateur",
+      "guestChip": "Mode invité",
+      "displayNameLabel": "Nom d'affichage",
+      "emailLabel": "Adresse e-mail",
+      "localeLabel": "Langue de l'espace (i18n · FIN-04)",
+      "localeFr": "Français (fr)",
+      "localeEn": "English (en)",
+      "saveBtn": "Enregistrer le profil",
+      "logoutBtn": "Se déconnecter",
+      "guestHint": "Aucune session authentifiée active. Connecte-toi pour synchroniser tes routines avec le serveur Solar.",
+      "goToLoginBtn": "Aller à la connexion",
+      "createAccountBtn": "Créer un compte",
+      "validationError": "Renseigne un nom (2 caractères min.) et une adresse e-mail valide.",
+      "savedFeedback": "Modifications du profil enregistrées.",
+      "updatedNote": "Profil mis à jour ({name})",
+      "loggedOutNote": "Session déconnectée"
+    },
+    "appearance": {
+      "tag": "Charte AREA · WCAG 2.1 AA",
+      "title": "Apparence & Accessibilité",
+      "darkThemeTitle": "Thème sombre instrumental",
+      "darkThemeHint": "Bascule entre Fond Clair (#F4F7FC) et Fond Sombre (#101824).",
+      "darkThemeAria": "Activer le thème sombre",
+      "reducedMotionTitle": "Désactiver les transitions orbitales",
+      "reducedMotionHint": "Coupe la parallaxe 8 px et les glissements de page (≤ 180 ms).",
+      "reducedMotionAria": "Désactiver les transitions et mouvements",
+      "highContrastTitle": "Contours renforcés (2 px)",
+      "highContrastHint": "Accentue la délimitation des cartes, champs et boutons.",
+      "highContrastAria": "Activer les contours renforcés",
+      "fontScaleLabel": "Échelle typographique",
+      "fontScale100": "100 % — Taille standard Roboto",
+      "fontScale115": "115 % — Lecture agrandie",
+      "fontScale130": "130 % — Confort visuel maximal",
+      "a11yStatementLink": "Consulter la déclaration complète d'accessibilité WCAG 2.1 AA →"
+    },
+    "server": {
+      "tag": "Serveur & Portabilité · ENG-TEMPLATES",
+      "title": "API Backend & Modèles JSON",
+      "apiUrlLabel": "URL du serveur d'application Solar (vide = proxy local :8080)",
+      "apiUrlPlaceholder": "Ex. http://localhost:8080",
+      "testConnectionBtn": "Tester la connexion /about.json",
+      "resetSeedBtn": "Réinitialiser le seed BDD",
+      "probeOffline": "Serveur injoignable : bascule automatique en mode démonstration local.",
+      "probeOnline": "Serveur joint (/about.json) · {count} services disponibles.",
+      "resetError": "Impossible de réinitialiser les données de test.",
+      "resetFeedback": "Données de test réinitialisées depuis le seeder BDD.",
+      "portabilityDivider": "Portabilité des workflows sans secrets",
+      "exportBtn": "Exporter les routines (.json)",
+      "importBtn": "Importer un fichier .json",
+      "exportedFeedback": "{count} routine(s) exportée(s) sans aucun jeton secret.",
+      "importInvalidArray": "Fichier JSON invalide : tableau \"workflows\" manquant ou vide.",
+      "importNoValidRoutine": "Aucune routine Solar valide détectée dans ce fichier.",
+      "importedFeedback": "{count} routine(s) importée(s) avec succès.",
+      "importFailed": "Échec de l'import JSON."
+    },
+    "gdpr": {
+      "tag": "Vie privée & Conformité · SEC-GDPR",
+      "title": "Données personnelles & Droit à l'oubli",
+      "legalBasis": "RGPD Art. 20 — Droit à la portabilité des données",
+      "description": "Conformément aux articles 17 et 20 du RGPD, tu peux récupérer une copie intégrale de tes données (profil, état des connecteurs sans jetons secrets, workflows et journaux) ou supprimer définitivement ton compte.",
+      "exportArchiveBtn": "Exporter mes données RGPD (JSON)",
+      "privacyPolicyBtn": "Politique de confidentialité",
+      "deleteAccountBtn": "Supprimer mon compte (DELETE /me)",
+      "confirmPromptPrefix": "Tape ",
+      "confirmWord": "SUPPRIMER",
+      "confirmPromptSuffix": " pour confirmer l'effacement irréversible :",
+      "confirmError": "Saisis exactement le mot SUPPRIMER pour confirmer la clôture du compte.",
+      "archiveFeedback": "Archive personnelle RGPD générée et téléchargée en JSON.",
+      "accountDeletedNote": "Compte supprimé conformément au droit à l'oubli RGPD"
+    }
+  },
+  "help": {
+    "statusTag": "Découverte de services · Contrat /about.json",
+    "statusTitle": "État du serveur d'application Solar",
+    "modeChip": "Mode : {mode}",
+    "hostChip": "Hôte client : {host}",
+    "defaultHost": "127.0.0.1",
+    "clockChip": "Horloge serveur : {time}",
+    "autonomousClock": "Mode autonome local",
+    "servicesCountChip": "{count} services répertoriés",
+    "schedulerChip": "Scheduler hooks : {status}",
+    "schedulerLocal": "local",
+    "schedulerDisabled": "disabled",
+    "refreshBtn": "Rafraîchir /about.json",
+    "configureUrlBtn": "Configurer l'URL du serveur API",
+    "guideAria": "Guide de démarrage en 3 étapes",
+    "steps": {
+      "oneTag": "Étape 01",
+      "oneTitle": "Connecter tes services",
+      "oneText": "Autorise GitHub, Google Workspace, Discord, Notion ou Jenkins via OAuth2 PKCE ou jeton dédié dans l'onglet Services.",
+      "oneBtn": "Ouvrir les Services",
+      "twoTag": "Étape 02",
+      "twoTitle": "Filtrer avec une Condition IF",
+      "twoText": "Choisis un événement déclencheur puis ajoute si besoin une condition typée (eq, contains, exists) sur les champs reçus.",
+      "twoBtn": "Parcourir les modèles",
+      "threeTag": "Étape 03",
+      "threeTitle": "Chaîner des REActions interpolées",
+      "threeText": "Combine plusieurs réactions successives en injectant les variables sûres {{ trigger.title }} ou {{ trigger.url }}.",
+      "threeBtn": "Ouvrir le Constructeur"
+    },
+    "catalogTag": "Référentiel dynamique",
+    "catalogTitle": "Catalogue des Actions, Variables & REActions disponibles",
+    "table": {
+      "service": "Service",
+      "actions": "Déclencheurs (Actions)",
+      "variables": "Variables interpolables",
+      "reactions": "Réactions disponibles",
+      "dynamicPayload": "Payload dynamique"
+    }
+  },
+  "accessibility": {
+    "controlsTag": "Personnalisation immédiate · WCAG 2.1 AA",
+    "controlsTitle": "Adapter l'affichage à ton confort",
+    "controlsIntro": "Ces préférences s'appliquent instantanément sur l'ensemble des pages (y compris Connexion et Inscription) et sont mémorisées localement dans ton navigateur.",
+    "fontScaleGroupAria": "Échelle du texte",
+    "fontScales": {
+      "100": "Taille 100 %",
+      "115": "Taille 115 %",
+      "130": "Taille 130 %"
+    },
+    "switchToDarkBtn": "Basculer en mode Sombre (#101824)",
+    "switchToLightBtn": "Basculer en mode Clair (#F4F7FC)",
+    "reducedMotionTitle": "Mouvement réduit (zéro parallaxe ni transition)",
+    "reducedMotionHint": "Complète automatiquement la préférence système prefers-reduced-motion.",
+    "reducedMotionAria": "Activer le mode mouvement réduit",
+    "highContrastTitle": "Contours haute visibilité (2 px)",
+    "highContrastHint": "Renforce l'épaisseur des bordures sur les cartes, formulaires et contrôles.",
+    "highContrastAria": "Activer les contours haute visibilité",
+    "statementTag": "Déclaration de conformité · FIN-05",
+    "statementTitle": "Engagement d'accessibilité — Charte AREA (Niveau WCAG 2.1 AA)",
+    "statementIntro": "L'équipe Solar conçoit le client Web et l'application mobile Android selon la direction artistique AREA afin de garantir un accès équitable aux personnes utilisant un lecteur d'écran, la navigation exclusivement au clavier, un zoom typographique jusqu'à 200 % ou présentant une déficience de perception des couleurs.",
+    "sec1Title": "1. Indépendance chromatique et daltonisme (Critère 1.4.1)",
+    "sec1Bullet1": "La palette AREA proscrit volontairement le couple rouge/vert standard au profit de teintes distinctes en luminance et en teinte : bleu pétrole (#205C78) pour les succès, prune (#773D82) pour les erreurs et ocre (#795200) pour les exécutions en cours.",
+    "sec1Bullet2": "Aucun état n'est transmis par la couleur seule : chaque badge associe systématiquement un pictogramme vectoriel dédié (✓, !, ◷) et un libellé explicite.",
+    "sec2Title": "2. Ratios de contraste mesurés (Critères 1.4.3 & 1.4.11)",
+    "table": {
+      "role": "Rôle sémantique",
+      "light": "Thème Clair",
+      "dark": "Thème Sombre",
+      "ratio": "Contraste L / D",
+      "compliance": "Conformité"
+    },
+    "contrasts": [
+      {
+        "role": "Primaire / Primary",
+        "light": "#234B89",
+        "dark": "#A8C8FF",
+        "ratio": "8.02:1 / 8.87:1",
+        "criterion": "AAA (1.4.6)"
+      },
+      {
+        "role": "Texte principal / On surface",
+        "light": "#172338",
+        "dark": "#EDF3FC",
+        "ratio": "14.66:1 / 13.51:1",
+        "criterion": "AAA (1.4.6)"
+      },
+      {
+        "role": "Texte secondaire / Secondary",
+        "light": "#4C5B70",
+        "dark": "#B8C7D9",
+        "ratio": "6.44:1 / 8.81:1",
+        "criterion": "AA+ (1.4.3)"
+      },
+      {
+        "role": "Succès instrumental (sans vert standard)",
+        "light": "#205C78",
+        "dark": "#83CAE3",
+        "ratio": "6.83:1 / 8.27:1",
+        "criterion": "AA+ (1.4.1 & 1.4.3)"
+      },
+      {
+        "role": "Erreur & notification (sans rouge standard)",
+        "light": "#773D82",
+        "dark": "#E0ADEB",
+        "ratio": "7.05:1 / 8.14:1",
+        "criterion": "AAA (1.4.1 & 1.4.6)"
+      },
+      {
+        "role": "En cours / Running",
+        "light": "#795200",
+        "dark": "#F2CE84",
+        "ratio": "6.48:1 / 10.00:1",
+        "criterion": "AA+ (1.4.3)"
+      },
+      {
+        "role": "Contour instrumental / Outline",
+        "light": "#6D7B8E",
+        "dark": "#8798B0",
+        "ratio": "4.01:1 / 5.13:1",
+        "criterion": "AA Non-texte ≥ 3:1 (1.4.11)"
+      }
+    ],
+    "sec3Title": "3. Navigation clavier, cibles tactiles et sémantique ARIA (Critères 2.1.1, 2.4.7, 2.5.5, 4.1.2)",
+    "sec3Bullets": [
+      "Lien d'évitement : présent en tête de chaque page (« Aller au contenu principal ») et visible dès la première tabulation.",
+      "Anneau de focus visible : contour net 2 px sur tous les contrôles interactifs, y compris dans les panneaux de configuration.",
+      "Cibles dimensionnées : boutons, champs et onglets respectent une hauteur minimale accessible ; les interrupteurs role=\"switch\" offrent une zone interactive confortable.",
+      "Fermeture clavier : la touche Échap referme le centre de notifications.",
+      "Formulaires accessibles : chaque champ possède un label explicite, des attributs autoComplete compatibles avec les gestionnaires de mots de passe et un résumé d'erreur focalisé (role=\"alert\") en cas de saisie invalide."
+    ],
+    "sec4Title": "4. Périmètre audité & Signalement",
+    "sec4Text": "Écrans couverts : Connexion (/login), Inscription (/register), Accueil (/), Mes routines (/routines), Studio Solar (/builder), Explorer (/explorer), Services OAuth2 (/services) et Paramètres RGPD (/settings). Pour signaler tout obstacle d'accessibilité : accessibility@solar.epitech.eu."
+  },
+  "legal": {
+    "tabsAria": "Documents contractuels et RGPD",
+    "cguTab": "Conditions Générales d'Utilisation & Mentions",
+    "privacyTab": "Politique de Confidentialité & RGPD",
+    "cgu": {
+      "tag": "Cadre contractuel · Dernière mise à jour : Décembre 2026",
+      "title": "Conditions Générales d'Utilisation (CGU) & Mentions Légales",
+      "sec1Title": "1. Objet de la plateforme Solar",
+      "sec1Text": "La plateforme Solar (projet Epitech AREA — Action · REAction) fournit un moteur d'automatisation permettant aux utilisateurs authentifiés de relier des événements issus de services tiers (déclencheurs) à une ou plusieurs actions automatisées (réactions), sur interface Web et client mobile Android.",
+      "sec2Title": "2. Création de compte et sécurité des accès",
+      "sec2Bullets": [
+        "L'accès aux fonctionnalités de création et d'exécution de workflows requiert un compte local vérifié (mot de passe d'au moins 8 caractères) ou une connexion fédérée OIDC (GitHub, Google).",
+        "L'utilisateur demeure responsable de la confidentialité de sa session et des autorisations OAuth2 qu'il accorde aux connecteurs externes. Chaque connecteur peut être révoqué à tout moment depuis l'onglet Services."
+      ],
+      "sec3Title": "3. Usage loyal des automatisations et sécurité réseau (SEC-SSRF)",
+      "sec3Bullets": [
+        "Il est strictement interdit de configurer des routines destinées à saturer une API tierce, contourner des quotas, provoquer des boucles d'exécution infinies ou cibler des adresses réseau privées / internes (loopback, métadonnées cloud).",
+        "Le moteur Solar applique une interpolation purement déclarative ({{ trigger.cle }}) sans évaluation de code arbitraire et bloque automatiquement les requêtes sortantes non conformes."
+      ],
+      "sec4Title": "4. Propriété intellectuelle & Licences ouvertes",
+      "sec4Text": "L'interface graphique AREA, son code source React/TypeScript et son moteur FastAPI sont réalisés dans le cadre pédagogique Epitech Tek3. La police typographique Roboto est distribuée sous licence libre Apache 2.0. Les marques tierces citées (GitHub, Google Workspace, Discord, Notion, Jenkins) appartiennent à leurs titulaires respectifs.",
+      "sec5Title": "5. Mentions légales",
+      "sec5Bullets": [
+        "Éditeur : Équipe projet Solar (Crabe-Corp) — Cursus Epitech Technology 3e année.",
+        "Hébergement : Infrastructure conteneurisée Docker Compose / Nginx (déploiement local ou cluster de démonstration).",
+        "Contact technique : contact@solar.epitech.eu"
+      ]
+    },
+    "privacy": {
+      "tag": "Protection des données · Conformité SEC-GDPR & SEC-CRYPTO",
+      "title": "Politique de Confidentialité & Registre RGPD",
+      "intro": "Solar applique le principe de minimisation des données dès la conception (Privacy by Design) : seules les informations strictement nécessaires à l'authentification et à l'exécution des routines configurées par l'utilisateur sont conservées. Aucune donnée n'est vendue, louée ou exploitée à des fins publicitaires.",
+      "sec1Title": "1. Inventaire des données traitées",
+      "table": {
+        "category": "Catégorie",
+        "fields": "Données concernées",
+        "purpose": "Finalité",
+        "retention": "Conservation"
+      },
+      "inventory": [
+        {
+          "category": "Identité & Compte",
+          "fields": "Nom, adresse e-mail, hachage mot de passe, langue (fr/en)",
+          "purpose": "Authentification JWT / OIDC et personnalisation i18n",
+          "retention": "Jusqu'à suppression du compte (DELETE /me)"
+        },
+        {
+          "category": "Jetons OAuth2 délégués",
+          "fields": "Access & refresh tokens chiffrés AES-256-GCM, scopes accordés",
+          "purpose": "Exécution autonome des Actions et REActions autorisées",
+          "retention": "Révocation immédiate à la déconnexion du service"
+        },
+        {
+          "category": "Définitions de Workflows",
+          "fields": "Structure JSONB (Trigger, Condition IF/ELSE, REActions)",
+          "purpose": "Orchestration déclarative des automatisations Solar",
+          "retention": "Jusqu'à suppression de la routine ou du compte"
+        },
+        {
+          "category": "Journaux d'exécution",
+          "fields": "Statut, durée (ms), horodatage, message diagnostique sans secret",
+          "purpose": "Suivi instrumental (« Pendant ce temps... ») et audit",
+          "retention": "Rotation glissante de 30 jours"
+        }
+      ],
+      "sec2Title": "2. Chiffrement des jetons et absence de secrets dans les journaux",
+      "sec2Bullets": [
+        "Les jetons OAuth2 et clés d'API déléguées sont chiffrés au repos en base PostgreSQL à l'aide de l'algorithme authentifié AES-256-GCM.",
+        "Les exports portables de modèles (ENG-TEMPLATES) et les journaux d'exécution excluent systématiquement tout jeton brut ou en-tête Authorization."
+      ],
+      "sec3Title": "3. Exercer tes droits RGPD immédiatement",
+      "sec3Text": "Tu disposes d'un droit d'accès, de rectification, de portabilité (Art. 20) et d'effacement intégral (Art. 17 — DELETE /api/v1/auth/me) directement accessible en libre-service :",
+      "openGdprToolsBtn": "Ouvrir mes outils RGPD & Export JSON"
+    }
+  },
+  "api": {
+    "justNow": "À l'instant",
+    "minutesAgo": "Il y a {min} min",
+    "hoursAgo": "Il y a {hours} h",
+    "defaultWorkflowName": "Workflow Solar",
+    "failedOnArea": "Échec sur « {name} »",
+    "stepsCountSingle": "{name} ({count} étape)",
+    "stepsCountPlural": "{name} ({count} étapes)",
+    "preflightFailed": "La validation pré-vol du workflow a échoué.",
+    "endpointUnavailable": "Endpoint indisponible ou en attente (HTTP {status})",
+    "invalidWorkflow422": "Données du workflow invalides (HTTP 422).",
+    "httpError": "Erreur HTTP {status}",
+    "disconnectedHint": "Non connecté",
+    "connectedOAuthHint": "Connecté (oauth_tokens)",
+    "oauthStartedHint": "Autorisation OAuth2 lancée",
+    "oauthValidatedNote": "Session SSO {provider} validée",
+    "oauthSyncedNote": "Connecteur OAuth2 « {service} » synchronisé",
+    "toggleDenied": "Activation refusée pour « {name} »",
+    "dryRunRunning": "Dry-run backend de « {name} »...",
+    "realRunRunning": "Exécution réelle de « {name} »...",
+    "runSucceededSummary": "{name} exécutée ({steps} étape(s), {ms} ms)",
+    "runErrorOn": "Erreur sur « {name} »",
+    "workflowSaved": "Routine « {name} » enregistrée",
+    "workflowSavedPaused": "Routine « {name} » enregistrée en BDD (en pause : microservice externe hors-ligne)",
+    "workflowUpdated": "Routine « {name} » mise à jour",
+    "workflowUpdatedPaused": "Routine « {name} » mise à jour (en pause : microservice externe hors-ligne)",
+    "workflowsImported": "{count} routine(s) importée(s)",
+    "defaultNotification": "Notification Solar",
+    "accountNotFound": "Aucun compte trouvé pour cette adresse e-mail (démo : test@test.fr).",
+    "wrongPassword": "Mot de passe incorrect (mot de passe démo : test123).",
+    "emailTaken": "Un compte existe déjà avec cette adresse e-mail.",
+    "unknownService": "Service « {service} » inconnu dans la table services.",
+    "routineNotFound": "Routine introuvable.",
+    "connectServiceFirst": "Connecte d'abord le service « {service} » dans l'onglet Services avant d'activer cette routine.",
+    "missingToken": "Jeton manquant pour le connecteur « {service} ».",
+    "notConnectedDetail": "Non connecté : {services}",
+    "validTokensDetail": "Jetons valides",
+    "hookNotFound": "Hook de routine introuvable.",
+    "unsupportedHookMode": "Le mode « {mode} » n'est pas pris en charge par {service}.",
+    "webhooksUnsupported": "Les webhooks entrants ne sont pas supportés pour {service}."
+  },
+  "seed": {
+    "workflows": {
+      "wf101": {
+        "name": "Veille Pull Requests GitHub → Discord",
+        "description": "Notifie le salon #releases dès qu'une PR cible la branche main."
+      },
+      "wf102": {
+        "name": "Factures Gmail archivées dans Notion",
+        "description": "Ajoute chaque facture reçue par e-mail dans la base Notion Comptabilité."
+      },
+      "wf103": {
+        "name": "Rappel stand-up quotidien Cron → Discord",
+        "description": "Publie un rappel de synchronisation du lundi au vendredi à 09h00."
+      },
+      "wf104": {
+        "name": "Alerte build Jenkins en échec → Issue GitHub",
+        "description": "Ouvre un ticket GitHub lorsqu'un build CI principal tombe en échec."
+      }
+    },
+    "logs": {
+      "prShared": "PR #18 partagée dans Discord",
+      "invoiceArchived": "Facture Décembre #OVH-8841 archivée"
+    }
+  }
+}

@@ -292,9 +292,11 @@ export interface ExecutionLogResponse {
   executed_at: string;
 }
 
+export type TemplateCategoryKey = 'tech' | 'productivity' | 'communication';
+
 export interface WorkflowTemplate {
-  id: string;
-  category: 'Tech & DevOps' | 'Productivité' | 'Communication';
+  id: 'tpl-cron-discord' | 'tpl-pr-deploy' | 'tpl-mail-calendar' | 'tpl-discord-issue';
+  category: TemplateCategoryKey;
   name: string;
   description: string;
   trigger: TriggerSpec;

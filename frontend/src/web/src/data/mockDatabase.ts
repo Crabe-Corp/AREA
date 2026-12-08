@@ -1,7 +1,11 @@
+import { formatMessage, getDictionary } from '../i18n';
+import enDict from '../i18n/locales/en.json';
+import frDict from '../i18n/locales/fr.json';
 import {
   DEFAULT_USER,
-  SERVICE_DESCRIPTIONS,
   collectWorkflowReactions,
+  formatServiceLabel,
+  getServiceDescription,
 } from './seedData';
 import type {
   ConditionSpec,
@@ -131,15 +135,16 @@ function buildInitialSchema(): MockPostgresSchema {
   const iso = (offsetMin = 0) => new Date(now.getTime() + offsetMin * 60_000).toISOString();
   const in30Days = iso(60 * 24 * 30);
 
+  const dict = getDictionary();
   const services: DbServiceRow[] = [
     {
       id: '20000000-0000-4000-8000-000000000001',
       name: 'github',
-      display_name: 'GitHub',
+      display_name: dict.services.catalog.github.displayName,
       auth_type: 'oauth2',
       is_enabled: true,
       metadata: {
-        description: SERVICE_DESCRIPTIONS.github,
+        description: getServiceDescription('github'),
         default_scopes: ['repo', 'issues:write'],
       },
       created_at: iso(-2880),
@@ -147,11 +152,11 @@ function buildInitialSchema(): MockPostgresSchema {
     {
       id: '20000000-0000-4000-8000-000000000002',
       name: 'discord',
-      display_name: 'Discord',
+      display_name: dict.services.catalog.discord.displayName,
       auth_type: 'api_key',
       is_enabled: true,
       metadata: {
-        description: SERVICE_DESCRIPTIONS.discord,
+        description: getServiceDescription('discord'),
         default_scopes: ['messages.read', 'chat:write'],
       },
       created_at: iso(-2880),
@@ -159,11 +164,11 @@ function buildInitialSchema(): MockPostgresSchema {
     {
       id: '20000000-0000-4000-8000-000000000003',
       name: 'google',
-      display_name: 'Google Workspace',
+      display_name: dict.services.catalog.google.displayName,
       auth_type: 'oauth2',
       is_enabled: true,
       metadata: {
-        description: SERVICE_DESCRIPTIONS.google,
+        description: getServiceDescription('google'),
         default_scopes: ['gmail.readonly', 'gmail.send', 'calendar.events'],
       },
       created_at: iso(-2880),
@@ -171,11 +176,11 @@ function buildInitialSchema(): MockPostgresSchema {
     {
       id: '20000000-0000-4000-8000-000000000004',
       name: 'notion',
-      display_name: 'Notion',
+      display_name: dict.services.catalog.notion.displayName,
       auth_type: 'oauth2',
       is_enabled: true,
       metadata: {
-        description: SERVICE_DESCRIPTIONS.notion,
+        description: getServiceDescription('notion'),
         default_scopes: ['databases:read', 'pages:write'],
       },
       created_at: iso(-2880),
@@ -183,11 +188,11 @@ function buildInitialSchema(): MockPostgresSchema {
     {
       id: '20000000-0000-4000-8000-000000000005',
       name: 'jenkins',
-      display_name: 'Jenkins',
+      display_name: dict.services.catalog.jenkins.displayName,
       auth_type: 'api_key',
       is_enabled: true,
       metadata: {
-        description: SERVICE_DESCRIPTIONS.jenkins,
+        description: getServiceDescription('jenkins'),
         default_scopes: ['job:build', 'job:read'],
       },
       created_at: iso(-2880),
@@ -241,8 +246,8 @@ function buildInitialSchema(): MockPostgresSchema {
     {
       id: '10000000-0000-4000-8000-000000000101',
       user_id: DEFAULT_USER.id,
-      name: 'Veille Pull Requests GitHub → Discord',
-      description: "Notifie le salon #releases dès qu'une PR cible la branche main.",
+      name: dict.seed.workflows.wf101.name,
+      description: dict.seed.workflows.wf101.description,
       enabled: true,
       trigger: {
         service: 'github',
@@ -262,7 +267,7 @@ function buildInitialSchema(): MockPostgresSchema {
           reaction: 'send_message',
           config: {
             channel_id: '987654321098765432',
-            content: 'PR #{{ trigger.number }} par {{ trigger.author }} : {{ trigger.title }}',
+            content: 'PR #{{ trigger.number }} · {{ trigger.author }} : {{ trigger.title }}',
           },
         },
       ],
@@ -272,8 +277,8 @@ function buildInitialSchema(): MockPostgresSchema {
     {
       id: '10000000-0000-4000-8000-000000000102',
       user_id: DEFAULT_USER.id,
-      name: 'Factures Gmail archivées dans Notion',
-      description: 'Ajoute chaque facture reçue par e-mail dans la base Notion Comptabilité.',
+      name: dict.seed.workflows.wf102.name,
+      description: dict.seed.workflows.wf102.description,
       enabled: true,
       trigger: {
         service: 'google',
@@ -303,8 +308,8 @@ function buildInitialSchema(): MockPostgresSchema {
     {
       id: '10000000-0000-4000-8000-000000000103',
       user_id: DEFAULT_USER.id,
-      name: 'Rappel stand-up quotidien Cron → Discord',
-      description: 'Publie un rappel de synchronisation du lundi au vendredi à 09h00.',
+      name: dict.seed.workflows.wf103.name,
+      description: dict.seed.workflows.wf103.description,
       enabled: true,
       trigger: {
         service: 'schedule',
@@ -318,7 +323,7 @@ function buildInitialSchema(): MockPostgresSchema {
           reaction: 'send_message',
           config: {
             channel_id: '987654321098765432',
-            content: 'Stand-up Solar démarré à {{ trigger.triggered_at }}',
+            content: 'Solar · {{ trigger.triggered_at }}',
           },
         },
       ],
@@ -328,8 +333,8 @@ function buildInitialSchema(): MockPostgresSchema {
     {
       id: '10000000-0000-4000-8000-000000000104',
       user_id: DEFAULT_USER.id,
-      name: 'Alerte build Jenkins en échec → Issue GitHub',
-      description: "Ouvre un ticket GitHub lorsqu'un build CI principal tombe en échec.",
+      name: dict.seed.workflows.wf104.name,
+      description: dict.seed.workflows.wf104.description,
       enabled: false,
       trigger: {
         service: 'jenkins',
@@ -350,7 +355,7 @@ function buildInitialSchema(): MockPostgresSchema {
           config: {
             owner: 'Crabe-Corp',
             repo: 'AREA',
-            title: 'CI en échec sur {{ trigger.job }} (#{{ trigger.build_number }})',
+            title: 'CI · {{ trigger.job }} (#{{ trigger.build_number }})',
           },
         },
       ],
@@ -466,7 +471,7 @@ function buildInitialSchema(): MockPostgresSchema {
       steps_count: 0,
       trigger_payload: { job: 'solar-main-ci', build_number: 84, status: 'FAILURE' },
       step_results: [],
-      error_message: "Jeton manquant dans oauth_tokens pour le service 'jenkins'.",
+      error_message: formatMessage(dict.api.missingToken, { service: 'jenkins' }),
       duration_ms: 38,
       executed_at: iso(-960),
     },
@@ -529,12 +534,37 @@ function rowToUserProfile(u: DbUserRow): UserProfileResponse {
   };
 }
 
+const SEED_AREA_KEYS: Record<
+  string,
+  keyof typeof frDict.seed.workflows
+> = {
+  '10000000-0000-4000-8000-000000000101': 'wf101',
+  '10000000-0000-4000-8000-000000000102': 'wf102',
+  '10000000-0000-4000-8000-000000000103': 'wf103',
+  '10000000-0000-4000-8000-000000000104': 'wf104',
+};
+
 function rowToWorkflow(a: DbAreaRow): WorkflowResponse {
+  const seedKey = SEED_AREA_KEYS[a.id];
+  const dict = getDictionary();
+  let localizedName = a.name;
+  let localizedDesc = a.description ?? '';
+
+  if (seedKey) {
+    const isDefaultName =
+      a.name === frDict.seed.workflows[seedKey].name ||
+      a.name === enDict.seed.workflows[seedKey].name;
+    if (isDefaultName) {
+      localizedName = dict.seed.workflows[seedKey].name;
+      localizedDesc = dict.seed.workflows[seedKey].description;
+    }
+  }
+
   return {
     id: a.id,
     user_id: a.user_id,
-    name: a.name,
-    description: a.description ?? '',
+    name: localizedName,
+    description: localizedDesc,
     enabled: a.enabled,
     pinnedHome: a.enabled,
     trigger: a.trigger,
@@ -553,23 +583,25 @@ function mapDbLogStatus(status: DbLogStatus): ExecutionStatus {
 }
 
 export function mockDbLogin(payload: LoginRequest): UserProfileResponse {
+  const dict = getDictionary();
   const db = loadDb();
   const cleanEmail = payload.email.trim().toLowerCase();
   const user = db.users.find((u) => u.email.toLowerCase() === cleanEmail);
   if (!user || !user.is_active) {
-    throw new Error('Aucun compte trouvé pour cette adresse e-mail (démo : test@test.fr).');
+    throw new Error(dict.api.accountNotFound);
   }
   if (user.password_plain && user.password_plain !== payload.password) {
-    throw new Error('Mot de passe incorrect (mot de passe démo : test123).');
+    throw new Error(dict.api.wrongPassword);
   }
   return rowToUserProfile(user);
 }
 
 export function mockDbRegister(payload: RegisterRequest): UserProfileResponse {
+  const dict = getDictionary();
   const db = loadDb();
   const cleanEmail = payload.email.trim().toLowerCase();
   if (db.users.some((u) => u.email.toLowerCase() === cleanEmail)) {
-    throw new Error('Un compte existe déjà avec cette adresse e-mail.');
+    throw new Error(dict.api.emailTaken);
   }
   const now = new Date().toISOString();
   const created: DbUserRow = {
@@ -643,6 +675,7 @@ export function mockDbDeleteUser(userId: string): void {
 }
 
 export function mockDbListServices(userId: string): ServiceConnectionStatus[] {
+  const dict = getDictionary();
   const db = loadDb();
   return db.services
     .filter((s) => s.is_enabled)
@@ -658,13 +691,13 @@ export function mockDbListServices(userId: string): ServiceConnectionStatus[] {
         : svc.metadata.default_scopes ?? [];
       return {
         service: svc.name,
-        display_name: svc.display_name,
+        display_name: formatServiceLabel(svc.name),
         auth_type: svc.auth_type,
         connected: Boolean(tok),
         scopes,
         expires_at: tok?.expires_at ?? null,
-        description: svc.metadata.description ?? SERVICE_DESCRIPTIONS[svc.name],
-        account_hint: tok ? 'Connecté (oauth_tokens)' : 'Non connecté',
+        description: getServiceDescription(svc.name),
+        account_hint: tok ? dict.api.connectedOAuthHint : dict.api.disconnectedHint,
       };
     });
 }
@@ -674,10 +707,11 @@ export function mockDbSetServiceConnection(
   serviceName: string,
   connect: boolean,
 ): ServiceConnectionStatus {
+  const dict = getDictionary();
   const db = loadDb();
   const svc = db.services.find((s) => s.name === serviceName);
   if (!svc) {
-    throw new Error(`Service '${serviceName}' inconnu dans la table services.`);
+    throw new Error(formatMessage(dict.api.unknownService, { service: serviceName }));
   }
   const now = new Date().toISOString();
 
@@ -725,7 +759,7 @@ export function mockDbGetWorkflow(userId: string, workflowId: string): WorkflowR
   const db = loadDb();
   const area = db.areas.find((a) => a.id === workflowId && a.user_id === userId);
   if (!area) {
-    throw new Error('Routine introuvable dans la table areas.');
+    throw new Error(getDictionary().api.routineNotFound);
   }
   return rowToWorkflow(area);
 }
@@ -738,7 +772,7 @@ export function mockDbUpdateWorkflow(
   const db = loadDb();
   const area = db.areas.find((a) => a.id === workflowId && a.user_id === userId);
   if (!area) {
-    throw new Error('Routine introuvable dans la table areas.');
+    throw new Error(getDictionary().api.routineNotFound);
   }
 
   if (payload.name !== undefined) area.name = payload.name;
@@ -800,10 +834,11 @@ export function mockDbCreateWorkflow(
 }
 
 export function mockDbToggleWorkflow(userId: string, workflowId: string): WorkflowResponse {
+  const dict = getDictionary();
   const db = loadDb();
   const area = db.areas.find((a) => a.id === workflowId && a.user_id === userId);
   if (!area) {
-    throw new Error('Routine introuvable dans la table areas.');
+    throw new Error(dict.api.routineNotFound);
   }
 
   const nextEnabled = !area.enabled;
@@ -822,7 +857,9 @@ export function mockDbToggleWorkflow(userId: string, workflowId: string): Workfl
         );
       if (!hasActiveToken) {
         throw new Error(
-          `Connecte d'abord le service « ${svc?.display_name ?? svcName} » dans l'onglet Services avant d'activer cette routine.`,
+          formatMessage(dict.api.connectServiceFirst, {
+            service: formatServiceLabel(svcName),
+          }),
         );
       }
     }
@@ -849,6 +886,7 @@ export function mockDbPreflightWorkflow(
   userId: string,
   workflowId: string,
 ): PreflightReport {
+  const dict = getDictionary();
   const db = loadDb();
   const area = db.areas.find((a) => a.id === workflowId && a.user_id === userId);
   if (!area) {
@@ -859,7 +897,7 @@ export function mockDbPreflightWorkflow(
           code: 'INVALID_STRUCTURE',
           layer: 'structure',
           severity: 'error',
-          message: 'Routine introuvable.',
+          message: dict.api.routineNotFound,
         },
       ],
       warnings: [],
@@ -887,7 +925,7 @@ export function mockDbPreflightWorkflow(
       layer: 'credentials',
       severity: 'error',
       service: svc,
-      message: `Jeton manquant pour le connecteur « ${svc} ».`,
+      message: formatMessage(dict.api.missingToken, { service: svc }),
       action_hint: 'connect_service',
     })),
     warnings: [],
@@ -900,8 +938,10 @@ export function mockDbPreflightWorkflow(
         ok: missingServices.length === 0,
         detail:
           missingServices.length > 0
-            ? `Non connecté : ${missingServices.join(', ')}`
-            : 'Jetons valides',
+            ? formatMessage(dict.api.notConnectedDetail, {
+                services: missingServices.join(', '),
+              })
+            : dict.api.validTokensDetail,
       },
     ],
   };
@@ -912,6 +952,7 @@ function runMockWorkflow(
   workflowId: string,
   dryRun: boolean,
 ): WorkflowRunResponse {
+  const dict = getDictionary();
   const db = loadDb();
   const area = db.areas.find((a) => a.id === workflowId && a.user_id === userId);
   const now = new Date().toISOString();
@@ -923,7 +964,7 @@ function runMockWorkflow(
       status: 'failed',
       steps_count: 0,
       step_results: [],
-      error_message: 'Routine introuvable.',
+      error_message: dict.api.routineNotFound,
       duration_ms: 15,
       executed_at: now,
     };
@@ -944,7 +985,7 @@ function runMockWorkflow(
   const failed = Boolean(missingService);
   const duration = 64 + allReactions.length * 32;
   const errMsg = missingService
-    ? `Jeton manquant dans oauth_tokens pour le service '${missingService}'.`
+    ? formatMessage(dict.api.missingToken, { service: missingService })
     : null;
 
   const stepResults: StepResultItem[] = failed
@@ -1038,7 +1079,7 @@ export function mockDbListUserLogs(userId: string): ExecutionLogResponse[] {
     .map((row) => ({
       id: row.id,
       area_id: row.area_id,
-      area_name: areaById.get(row.area_id)?.name ?? 'Workflow Solar',
+      area_name: areaById.get(row.area_id)?.name ?? getDictionary().api.defaultWorkflowName,
       status: mapDbLogStatus(row.status),
       steps_count: row.steps_count,
       trigger_payload: row.trigger_payload,
@@ -1108,7 +1149,7 @@ export function mockDbGetHook(userId: string, workflowId: string): HookResponse 
   const db = loadDb();
   const area = db.areas.find((a) => a.id === workflowId && a.user_id === userId);
   if (!area) {
-    throw new Error('Hook de routine introuvable.');
+    throw new Error(getDictionary().api.hookNotFound);
   }
   const hook = ensureMockHookRow(db, area);
   return rowToHookResponse(hook, area);
@@ -1119,10 +1160,11 @@ export function mockDbUpdateHook(
   workflowId: string,
   payload: HookUpdateRequest,
 ): HookResponse {
+  const dict = getDictionary();
   const db = loadDb();
   const area = db.areas.find((a) => a.id === workflowId && a.user_id === userId);
   if (!area) {
-    throw new Error('Hook de routine introuvable.');
+    throw new Error(dict.api.hookNotFound);
   }
   const hook = ensureMockHookRow(db, area);
   const supported = supportedHookTypesFor(area.trigger.service);
@@ -1130,7 +1172,10 @@ export function mockDbUpdateHook(
   if (payload.trigger_type) {
     if (!supported.includes(payload.trigger_type)) {
       throw new Error(
-        `Le mode « ${payload.trigger_type} » n'est pas pris en charge par ${area.trigger.service}.`,
+        formatMessage(dict.api.unsupportedHookMode, {
+          mode: payload.trigger_type,
+          service: area.trigger.service,
+        }),
       );
     }
     hook.trigger_type = payload.trigger_type;
@@ -1149,14 +1194,17 @@ export function mockDbRotateHookSecret(
   userId: string,
   workflowId: string,
 ): WebhookSecretRotateResponse {
+  const dict = getDictionary();
   const db = loadDb();
   const area = db.areas.find((a) => a.id === workflowId && a.user_id === userId);
   if (!area) {
-    throw new Error('Hook de routine introuvable.');
+    throw new Error(dict.api.hookNotFound);
   }
   const supported = supportedHookTypesFor(area.trigger.service);
   if (!supported.includes('webhook')) {
-    throw new Error(`Les webhooks entrants ne sont pas supportés pour ${area.trigger.service}.`);
+    throw new Error(
+      formatMessage(dict.api.webhooksUnsupported, { service: area.trigger.service }),
+    );
   }
   const hook = ensureMockHookRow(db, area);
   hook.trigger_type = 'webhook';
@@ -1183,7 +1231,7 @@ export function mockDbPollHookNow(
   const db = loadDb();
   const area = db.areas.find((a) => a.id === workflowId && a.user_id === userId);
   if (!area) {
-    throw new Error('Hook de routine introuvable.');
+    throw new Error(getDictionary().api.hookNotFound);
   }
   const hook = ensureMockHookRow(db, area);
   const now = new Date().toISOString();

@@ -1,3 +1,4 @@
+import { useI18n } from '../../i18n';
 import { routeToHref } from '../../lib/router';
 import type { AppRoute } from '../../types/api';
 
@@ -7,30 +8,27 @@ interface AppFooterProps {
   onNavigate: (route: AppRoute) => void;
 }
 
-const LINKS: { route: AppRoute; label: string }[] = [
-  { route: 'accessibilite', label: 'Accessibilité' },
-  { route: 'cgu', label: 'CGU' },
-  { route: 'confidentialite', label: 'Confidentialité' },
-  { route: 'aide', label: 'Aide' },
-];
+const FOOTER_ROUTES = ['accessibilite', 'cgu', 'confidentialite', 'aide'] as const;
 
 export function AppFooter({ currentRoute, onNavigate }: AppFooterProps) {
-  return (
-    <footer className="app-footer" aria-label="Pied de page">
-      <span>Solar · AREA</span>
+  const { dict } = useI18n();
 
-      <nav className="footer-links" aria-label="Liens utiles">
-        {LINKS.map((item) => (
+  return (
+    <footer className="app-footer" aria-label={dict.footer.footerAria}>
+      <span>{dict.common.brandArea}</span>
+
+      <nav className="footer-links" aria-label={dict.footer.linksAria}>
+        {FOOTER_ROUTES.map((routeKey) => (
           <a
-            key={item.route}
-            href={routeToHref(item.route)}
-            className={`footer-link-btn ${currentRoute === item.route ? 'is-active' : ''}`}
+            key={routeKey}
+            href={routeToHref(routeKey)}
+            className={`footer-link-btn ${currentRoute === routeKey ? 'is-active' : ''}`}
             onClick={(e) => {
               e.preventDefault();
-              onNavigate(item.route);
+              onNavigate(routeKey);
             }}
           >
-            {item.label}
+            {dict.footer.links[routeKey]}
           </a>
         ))}
       </nav>
