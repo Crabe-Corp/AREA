@@ -141,6 +141,13 @@ class PreflightHttpError extends Error {
   }
 }
 
+// Preflight failed only on runtime infra (health/credentials): save the workflow paused instead of rejecting it.
+function isInfraOnly(err: PreflightHttpError): boolean {
+  return err.report.blocking_errors.every(
+    (issue) => issue.layer === 'health' || issue.layer === 'credentials',
+  );
+}
+
 // Only "endpoint not implemented yet" (501) or no network: a real 5xx must surface, or writes land in the mock and vanish.
 function shouldFallbackToMockDb(err: unknown): boolean {
   return (err instanceof BackendUnavailableError && err.status === 501) || err instanceof TypeError;
@@ -406,10 +413,7 @@ export async function createWorkflowRequest(
     return { workflow: created, pausedFallback: false };
   } catch (err) {
     if (err instanceof PreflightHttpError) {
-      const onlyRuntimeInfraIssues = err.report.blocking_errors.every(
-        (issue) => issue.layer === 'health' || issue.layer === 'credentials',
-      );
-      if (onlyRuntimeInfraIssues && payload.enabled !== false) {
+      if (isInfraOnly(err) && payload.enabled !== false) {
         const draftCreated = await requestJson<WorkflowResponse>('/api/v1/workflows', {
           method: 'POST',
           body: JSON.stringify({ ...payload, enabled: false }),
@@ -451,10 +455,7 @@ export async function updateWorkflowRequest(
     return { workflow: updated, pausedFallback: false };
   } catch (err) {
     if (err instanceof PreflightHttpError) {
-      const onlyRuntimeInfraIssues = err.report.blocking_errors.every(
-        (issue) => issue.layer === 'health' || issue.layer === 'credentials',
-      );
-      if (onlyRuntimeInfraIssues && payload.enabled !== false) {
+      if (isInfraOnly(err) && payload.enabled !== false) {
         const paused = await requestJson<WorkflowResponse>(`/api/v1/workflows/${workflowId}`, {
           method: 'PATCH',
           body: JSON.stringify({ ...payload, enabled: false }),
