@@ -34,7 +34,6 @@ class WorkflowDetailScreen extends StatelessWidget {
             padding: const EdgeInsets.only(right: 12),
             child: CompactToggle(
               value: wf.enabled,
-              reduceMotion: state.reduceAnimations,
               semanticLabel: '${wf.name} toggle',
               onChanged: (v) => state.toggleWorkflow(wf.id, v),
             ),

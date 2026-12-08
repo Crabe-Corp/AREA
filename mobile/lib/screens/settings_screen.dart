@@ -2,10 +2,9 @@ import 'package:flutter/material.dart';
 
 import '../app.dart';
 import '../theme/solar_theme.dart';
-import '../widgets/compact_toggle.dart';
 import 'server_config_screen.dart';
 
-/// Screen 12 — Settings, Profile (/auth/me), Server URL, Theme, i18n (FR/EN), WCAG AA & Logout.
+/// Settings, Profile (/auth/me), Server URL, 8-Planet Accent Themes, Display Mode, i18n (FR/EN), WCAG AA & Logout.
 class SettingsScreen extends StatelessWidget {
   const SettingsScreen({super.key});
 
@@ -25,16 +24,18 @@ class SettingsScreen extends StatelessWidget {
           padding: const EdgeInsets.all(14),
           decoration: BoxDecoration(
             color: cs.surface,
-            borderRadius: BorderRadius.circular(SolarTheme.cardRadius),
-            border: Border.all(color: cs.outline.withValues(alpha: 0.45)),
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(
+              color: cs.outline.withValues(alpha: isDark ? 0.35 : 0.22),
+            ),
           ),
           child: Row(
             children: [
               CircleAvatar(
                 radius: 22,
-                backgroundColor: cs.primaryContainer,
+                backgroundColor: solar.accentContainer,
                 child: Icon(Icons.person_outline_rounded,
-                    size: 22, color: cs.primary),
+                    size: 22, color: solar.accent),
               ),
               const SizedBox(width: 12),
               Expanded(
@@ -67,7 +68,7 @@ class SettingsScreen extends StatelessWidget {
 
         // Server config card
         InkWell(
-          borderRadius: BorderRadius.circular(SolarTheme.cardRadius),
+          borderRadius: BorderRadius.circular(14),
           onTap: () {
             Navigator.of(context).push(
               MaterialPageRoute<void>(
@@ -79,8 +80,10 @@ class SettingsScreen extends StatelessWidget {
             padding: const EdgeInsets.all(14),
             decoration: BoxDecoration(
               color: cs.surface,
-              borderRadius: BorderRadius.circular(SolarTheme.cardRadius),
-              border: Border.all(color: cs.outline.withValues(alpha: 0.45)),
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(
+                color: cs.outline.withValues(alpha: isDark ? 0.35 : 0.22),
+              ),
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -102,7 +105,7 @@ class SettingsScreen extends StatelessWidget {
                       style: TextStyle(
                         fontSize: 12,
                         fontWeight: FontWeight.w700,
-                        color: cs.primary,
+                        color: solar.accent,
                       ),
                     ),
                   ],
@@ -122,13 +125,75 @@ class SettingsScreen extends StatelessWidget {
         ),
         const SizedBox(height: 12),
 
-        // Theme & i18n card
+        // 8-Planet Theme Picker
         Container(
           padding: const EdgeInsets.all(14),
           decoration: BoxDecoration(
             color: cs.surface,
-            borderRadius: BorderRadius.circular(SolarTheme.cardRadius),
-            border: Border.all(color: cs.outline.withValues(alpha: 0.45)),
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(
+              color: cs.outline.withValues(alpha: isDark ? 0.35 : 0.22),
+            ),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                s.planetThemeTitle,
+                style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w600,
+                  color: cs.onSurface,
+                ),
+              ),
+              const SizedBox(height: 10),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  for (final planet in SolarPalette.values)
+                    ChoiceChip(
+                      avatar: CircleAvatar(
+                        backgroundColor: planet.previewSwatch,
+                        radius: 7,
+                      ),
+                      label: Text(planet.label(s.isFr)),
+                      selected: state.palette == planet,
+                      showCheckmark: false,
+                      selectedColor: solar.accentContainer,
+                      backgroundColor: cs.surface,
+                      side: BorderSide(
+                        color: state.palette == planet
+                            ? solar.accent
+                            : cs.outline.withValues(alpha: 0.25),
+                      ),
+                      labelStyle: TextStyle(
+                        fontSize: 12,
+                        fontWeight: state.palette == planet
+                            ? FontWeight.w600
+                            : FontWeight.w500,
+                        color: state.palette == planet
+                            ? solar.accent
+                            : solar.secondaryText,
+                      ),
+                      onSelected: (_) => state.setPalette(planet),
+                    ),
+                ],
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 12),
+
+        // Display Mode & i18n card
+        Container(
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(
+            color: cs.surface,
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(
+              color: cs.outline.withValues(alpha: isDark ? 0.35 : 0.22),
+            ),
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -170,50 +235,6 @@ class SettingsScreen extends StatelessWidget {
             ],
           ),
         ),
-        const SizedBox(height: 12),
-
-        // WCAG AA Reduce Motion toggle
-        Container(
-          padding: const EdgeInsets.fromLTRB(14, 10, 8, 10),
-          decoration: BoxDecoration(
-            color: cs.surface,
-            borderRadius: BorderRadius.circular(SolarTheme.cardRadius),
-            border: Border.all(color: cs.outline.withValues(alpha: 0.45)),
-          ),
-          child: Row(
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      s.reduceMotionTitle,
-                      style: TextStyle(
-                        fontSize: 14,
-                        fontWeight: FontWeight.w500,
-                        color: cs.onSurface,
-                      ),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      s.reduceMotionSubtitle,
-                      style: TextStyle(
-                        fontSize: 12,
-                        color: solar.secondaryText,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              CompactToggle(
-                value: state.reduceAnimations,
-                reduceMotion: state.reduceAnimations,
-                semanticLabel: s.reduceMotionTitle,
-                onChanged: state.setReduceAnimations,
-              ),
-            ],
-          ),
-        ),
         const SizedBox(height: 16),
 
         // Logout button
@@ -222,7 +243,7 @@ class SettingsScreen extends StatelessWidget {
             backgroundColor:
                 solar.error.withValues(alpha: isDark ? 0.16 : 0.10),
             foregroundColor: solar.error,
-            side: BorderSide(color: solar.error.withValues(alpha: 0.6)),
+            side: BorderSide(color: solar.error.withValues(alpha: 0.5)),
           ),
           onPressed: state.signOut,
           child: Text(s.logoutButton),
@@ -244,15 +265,15 @@ class SettingsScreen extends StatelessWidget {
       label: Text(label),
       selected: selected,
       showCheckmark: false,
-      selectedColor: cs.primaryContainer,
+      selectedColor: solar.accentContainer,
       backgroundColor: cs.surface,
       side: BorderSide(
-        color: selected ? cs.primary : cs.outline.withValues(alpha: 0.45),
+        color: selected ? solar.accent : cs.outline.withValues(alpha: 0.25),
       ),
       labelStyle: TextStyle(
         fontSize: 12,
         fontWeight: FontWeight.w500,
-        color: selected ? cs.primary : solar.secondaryText,
+        color: selected ? solar.accent : solar.secondaryText,
       ),
       onSelected: (_) => state.setThemeMode(mode),
     );
@@ -271,15 +292,15 @@ class SettingsScreen extends StatelessWidget {
       label: Text(label),
       selected: selected,
       showCheckmark: false,
-      selectedColor: cs.primaryContainer,
+      selectedColor: solar.accentContainer,
       backgroundColor: cs.surface,
       side: BorderSide(
-        color: selected ? cs.primary : cs.outline.withValues(alpha: 0.45),
+        color: selected ? solar.accent : cs.outline.withValues(alpha: 0.25),
       ),
       labelStyle: TextStyle(
         fontSize: 12,
         fontWeight: FontWeight.w500,
-        color: selected ? cs.primary : solar.secondaryText,
+        color: selected ? solar.accent : solar.secondaryText,
       ),
       onSelected: (_) => state.setLocale(code),
     );

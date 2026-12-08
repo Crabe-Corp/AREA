@@ -67,7 +67,6 @@ class _MainShellState extends State<MainShell> {
             SolarOrbitMark(
               color: cs.primary,
               size: 30,
-              angleDegrees: state.reduceAnimations ? 0 : (_tabIndex * 12.0),
             ),
             const SizedBox(width: 12),
             Text(tabTitles[_tabIndex]),
