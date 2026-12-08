@@ -13,6 +13,7 @@ EXPECTED_TABLES = {
     "oauth_tokens",
     "areas",
     "hooks",
+    "hook_events",
     "execution_logs",
 }
 
@@ -20,6 +21,8 @@ EXPECTED_INDEXES = {
     "idx_areas_trigger",
     "idx_areas_reactions",
     "idx_hooks_poll",
+    "idx_hooks_next_poll",
+    "idx_hook_events_received_at",
     "idx_logs_area_ts",
     "idx_oauth_user_svc",
 }
@@ -74,17 +77,14 @@ def test_database_url_normalization() -> None:
 
 
 def test_initial_migration_contains_views_and_tables() -> None:
-    """Verify initial Alembic migration defines all MVP tables, indexes, and SQL views."""
-    migration_path = (
-        Path(__file__).resolve().parents[1]
-        / "alembic"
-        / "versions"
-        / "0001_initial_schema.py"
+    """Verify Alembic migrations define all MVP tables, indexes, and SQL views."""
+    versions_dir = Path(__file__).resolve().parents[1] / "alembic" / "versions"
+    combined_content = "\n".join(
+        path.read_text(encoding="utf-8") for path in sorted(versions_dir.glob("*.py"))
     )
-    content = migration_path.read_text(encoding="utf-8")
     for table in EXPECTED_TABLES:
-        assert f'"{table}"' in content
+        assert f'"{table}"' in combined_content
     for index in EXPECTED_INDEXES:
-        assert f'"{index}"' in content
+        assert f'"{index}"' in combined_content
     for view in ("v_user_active_areas", "v_hooks_due_for_poll", "v_area_execution_stats"):
-        assert view in content
+        assert view in combined_content
