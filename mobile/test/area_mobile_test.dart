@@ -57,7 +57,8 @@ void main() {
     expect(find.text('Grégoire Fageot'), findsOneWidget);
   });
 
-  testWidgets('CompactToggle toggles workflow active state and meets 48dp target',
+  testWidgets(
+      'CompactToggle toggles workflow active state and meets 48dp target',
       (WidgetTester tester) async {
     final state = AreaAppState(startAuthenticated: true);
     await tester.pumpWidget(AreaApp(initialState: state));

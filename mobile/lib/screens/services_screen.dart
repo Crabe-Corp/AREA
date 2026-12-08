@@ -81,7 +81,8 @@ class ServicesScreen extends StatelessWidget {
                             style: TextStyle(
                               fontSize: 11,
                               fontWeight: FontWeight.w600,
-                              color: svc.connected ? solar.success : solar.accent,
+                              color:
+                                  svc.connected ? solar.success : solar.accent,
                             ),
                           ),
                         ),

@@ -24,7 +24,11 @@ class SolarFloatingNavBar extends StatelessWidget {
 
     final tabs = [
       (Icons.home_outlined, Icons.home_rounded, strings.navHome),
-      (Icons.account_tree_outlined, Icons.account_tree_rounded, strings.navWorkflows),
+      (
+        Icons.account_tree_outlined,
+        Icons.account_tree_rounded,
+        strings.navWorkflows
+      ),
       (Icons.grid_view_outlined, Icons.grid_view_rounded, strings.navServices),
       (Icons.show_chart_rounded, Icons.show_chart_rounded, strings.navActivity),
       (Icons.settings_outlined, Icons.settings_rounded, strings.navSettings),

@@ -24,9 +24,8 @@ class CompactToggle extends StatelessWidget {
     final cs = context.cs;
     final disableAnim =
         reduceMotion || (MediaQuery.maybeDisableAnimationsOf(context) ?? false);
-    final duration = disableAnim
-        ? Duration.zero
-        : const Duration(milliseconds: 160);
+    final duration =
+        disableAnim ? Duration.zero : const Duration(milliseconds: 160);
 
     return Semantics(
       label: semanticLabel,
@@ -49,15 +48,13 @@ class CompactToggle extends StatelessWidget {
               decoration: BoxDecoration(
                 color: value ? cs.primary : cs.surface,
                 borderRadius: BorderRadius.circular(11),
-                border: value
-                    ? null
-                    : Border.all(color: cs.outline, width: 1.5),
+                border:
+                    value ? null : Border.all(color: cs.outline, width: 1.5),
               ),
               child: AnimatedAlign(
                 duration: duration,
                 curve: Curves.easeOutCubic,
-                alignment:
-                    value ? Alignment.centerRight : Alignment.centerLeft,
+                alignment: value ? Alignment.centerRight : Alignment.centerLeft,
                 child: Container(
                   width: 16,
                   height: 16,

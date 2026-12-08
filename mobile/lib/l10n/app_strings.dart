@@ -14,7 +14,8 @@ class AppStrings {
   String get navSettings => isFr ? 'Réglages' : 'Settings';
 
   // Server config
-  String get serverTitle => isFr ? 'Serveur d’application' : 'Application server';
+  String get serverTitle =>
+      isFr ? 'Serveur d’application' : 'Application server';
   String get serverSubtitle => isFr
       ? 'Configurez l’adresse réseau de votre serveur AREA avant de vous authentifier. Modifiable à tout moment depuis les réglages.'
       : 'Configure your AREA application server network address before signing in. Editable anytime in settings.';
@@ -74,8 +75,7 @@ class AppStrings {
       isFr ? 'Accès rapide démo (sans serveur)' : 'Quick demo access (offline)';
 
   // Home
-  String get todayHeader =>
-      isFr ? 'AUJOURD’HUI · 7 DÉC.' : 'TODAY · DEC 7';
+  String get todayHeader => isFr ? 'AUJOURD’HUI · 7 DÉC.' : 'TODAY · DEC 7';
   String get executionsWord => isFr ? 'exécutions' : 'runs';
   String get myWorkflows => isFr ? 'Mes workflows' : 'My workflows';
   String get recentActivity => isFr ? 'Activité récente' : 'Recent activity';
@@ -120,8 +120,7 @@ class AppStrings {
       ? 'Chaîne d’exécution (lecture seule)'
       : 'Execution pipeline (read-only)';
   String get lastRun => isFr ? 'Dernière exécution' : 'Latest execution';
-  String get fullHistory =>
-      isFr ? 'Historique complet →' : 'Full history →';
+  String get fullHistory => isFr ? 'Historique complet →' : 'Full history →';
   String get stepTraceTitle => isFr
       ? 'Trace étape par étape (step_results)'
       : 'Step-by-step trace (step_results)';
@@ -154,20 +153,19 @@ class AppStrings {
 
   // Settings
   String get themeTitle => isFr ? 'Thème d’affichage' : 'Display theme';
-  String get planetThemeTitle =>
-      isFr ? 'Thème planète (Couleur secondaire)' : 'Planet theme (Accent color)';
+  String get planetThemeTitle => isFr
+      ? 'Thème planète (Couleur secondaire)'
+      : 'Planet theme (Accent color)';
   String get themeSystem => isFr ? 'Système' : 'System';
   String get themeLight => isFr ? 'Clair' : 'Light';
   String get themeDark => isFr ? 'Sombre' : 'Dark';
   String get langTitle =>
       isFr ? 'Langue de l’application (FIN-04)' : 'App language (FIN-04)';
-  String get reduceMotionTitle => isFr
-      ? 'Réduire les animations orbitales'
-      : 'Reduce orbital animations';
+  String get reduceMotionTitle =>
+      isFr ? 'Réduire les animations orbitales' : 'Reduce orbital animations';
   String get reduceMotionSubtitle => isFr
       ? 'Transitions instantanées · WCAG 2.1 AA'
       : 'Instant transitions · WCAG 2.1 AA';
-  String get logoutButton => isFr
-      ? 'Se déconnecter de cette session'
-      : 'Sign out of this session';
+  String get logoutButton =>
+      isFr ? 'Se déconnecter de cette session' : 'Sign out of this session';
 }

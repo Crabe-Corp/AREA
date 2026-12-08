@@ -6,7 +6,8 @@ import 'package:http/http.dart' as http;
 import '../models/api_models.dart';
 
 class RateLimitException implements Exception {
-  const RateLimitException({required this.retryAfterSeconds, required this.message});
+  const RateLimitException(
+      {required this.retryAfterSeconds, required this.message});
 
   final int retryAfterSeconds;
   final String message;
@@ -37,8 +38,9 @@ class AreaApiClient {
   String? accessToken;
   final http.Client _http;
 
-  String get _cleanBase =>
-      baseUrl.endsWith('/') ? baseUrl.substring(0, baseUrl.length - 1) : baseUrl;
+  String get _cleanBase => baseUrl.endsWith('/')
+      ? baseUrl.substring(0, baseUrl.length - 1)
+      : baseUrl;
 
   Map<String, String> _headers({bool auth = true}) {
     final map = <String, String>{
@@ -59,7 +61,8 @@ class AreaApiClient {
           .get(Uri.parse('$_cleanBase/health'), headers: _headers(auth: false))
           .timeout(const Duration(seconds: 4));
       final aboutRes = await _http
-          .get(Uri.parse('$_cleanBase/about.json'), headers: _headers(auth: false))
+          .get(Uri.parse('$_cleanBase/about.json'),
+              headers: _headers(auth: false))
           .timeout(const Duration(seconds: 4));
       sw.stop();
 
@@ -126,7 +129,8 @@ class AreaApiClient {
       );
     }
     if (res.statusCode >= 200 && res.statusCode < 300) {
-      final pair = TokenPair.fromJson(jsonDecode(res.body) as Map<String, dynamic>);
+      final pair =
+          TokenPair.fromJson(jsonDecode(res.body) as Map<String, dynamic>);
       accessToken = pair.accessToken;
       return pair;
     }

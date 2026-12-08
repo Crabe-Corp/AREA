@@ -55,8 +55,7 @@ class AreaAppState extends ChangeNotifier {
   int get activeWorkflowCount => _workflows.where((w) => w.enabled).length;
   int get unreadNotificationCount =>
       _notifications.where((n) => n.unread).length;
-  int get connectedServicesCount =>
-      _services.where((s) => s.connected).length;
+  int get connectedServicesCount => _services.where((s) => s.connected).length;
 
   void setServerUrl(String url) {
     _serverUrl = url.trim();
@@ -96,8 +95,9 @@ class AreaAppState extends ChangeNotifier {
     _user = UserProfile(
       id: _user.id,
       name: (name != null && name.trim().isNotEmpty) ? name.trim() : _user.name,
-      email:
-          (email != null && email.trim().isNotEmpty) ? email.trim() : _user.email,
+      email: (email != null && email.trim().isNotEmpty)
+          ? email.trim()
+          : _user.email,
       role: _user.role,
       locale: _locale,
       isVerified: true,

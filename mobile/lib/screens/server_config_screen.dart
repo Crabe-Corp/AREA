@@ -161,7 +161,8 @@ class _ServerConfigScreenState extends State<ServerConfigScreen> {
                         height: 16,
                         child: CircularProgressIndicator(strokeWidth: 2),
                       )
-                    : Icon(Icons.language_rounded, size: 18, color: solar.accent),
+                    : Icon(Icons.language_rounded,
+                        size: 18, color: solar.accent),
                 label: Text(s.testConnection),
               ),
               const SizedBox(height: 14),

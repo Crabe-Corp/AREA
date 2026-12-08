@@ -47,7 +47,8 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
           Wrap(
             spacing: 8,
             children: [
-              _chip(context, '${s.filterAll} (${state.notifications.length})', 0),
+              _chip(
+                  context, '${s.filterAll} (${state.notifications.length})', 0),
               _chip(
                 context,
                 '${s.unreadFilter} (${state.unreadNotificationCount})',

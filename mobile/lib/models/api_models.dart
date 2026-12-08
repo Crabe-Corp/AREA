@@ -88,8 +88,7 @@ class ServiceConnection {
   final String expiresLabel;
   final List<ServiceCapability> capabilities;
 
-  int get actionsCount =>
-      capabilities.where((c) => c.kind == 'ACTION').length;
+  int get actionsCount => capabilities.where((c) => c.kind == 'ACTION').length;
   int get reactionsCount =>
       capabilities.where((c) => c.kind == 'REACTION').length;
 
@@ -309,7 +308,8 @@ class DemoFixtures {
             WorkflowNodeStep(
               badge: 'REACTION 2',
               serviceAndAction: 'GitHub · create_issue',
-              description: 'Ouvre [CI] Build #{{ trigger.build_number }} failed',
+              description:
+                  'Ouvre [CI] Build #{{ trigger.build_number }} failed',
               kind: 'reaction',
             ),
             WorkflowNodeStep(
@@ -399,7 +399,8 @@ class DemoFixtures {
             WorkflowNodeStep(
               badge: 'REACTION 2',
               serviceAndAction: 'Discord · send_message (#releases)',
-              description: 'Notifie les reviewers de la PR #{{ trigger.number }}',
+              description:
+                  'Notifie les reviewers de la PR #{{ trigger.number }}',
               kind: 'reaction',
             ),
           ],

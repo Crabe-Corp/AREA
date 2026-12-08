@@ -288,9 +288,7 @@ class _LoginScreenState extends State<LoginScreen> {
               FilledButton(
                 onPressed: (isRateLimited || _submitting) ? null : _handleLogin,
                 child: Text(
-                  isRateLimited
-                      ? '${s.signIn} (${_retryAfter}s)'
-                      : s.signIn,
+                  isRateLimited ? '${s.signIn} (${_retryAfter}s)' : s.signIn,
                 ),
               ),
               const SizedBox(height: 18),

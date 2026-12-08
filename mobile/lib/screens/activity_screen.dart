@@ -106,7 +106,9 @@ class _ActivityScreenState extends State<ActivityScreen> {
           Padding(
             padding: const EdgeInsets.symmetric(vertical: 32),
             child: Text(
-              s.isFr ? 'Aucune exécution dans ce filtre.' : 'No runs in this filter.',
+              s.isFr
+                  ? 'Aucune exécution dans ce filtre.'
+                  : 'No runs in this filter.',
               textAlign: TextAlign.center,
               style: TextStyle(color: solar.secondaryText),
             ),
