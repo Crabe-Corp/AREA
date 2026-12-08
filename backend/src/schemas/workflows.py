@@ -54,6 +54,8 @@ class TriggerSpec(BaseModel):
     service: str = Field(..., examples=["github"])
     action: str = Field(..., examples=["pull_request_opened"])
     config: dict[str, Any] = Field(default_factory=dict)
+    trigger_type: Literal["poll", "webhook"] | None = Field(default=None, examples=["poll"])
+    poll_interval_sec: int | None = Field(default=None, ge=10, le=86_400, examples=[60])
 
 
 class ReactionSpec(BaseModel):

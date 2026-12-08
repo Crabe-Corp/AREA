@@ -1,3 +1,9 @@
+from src.repositories.hook_repository import (
+    HookContext,
+    IHookRepository,
+    InMemoryHookRepository,
+    PostgresHookRepository,
+)
 from src.repositories.workflow_repository import (
     InMemoryWorkflowRepository,
     IWorkflowRepository,
@@ -5,7 +11,11 @@ from src.repositories.workflow_repository import (
 )
 
 __all__ = [
+    "HookContext",
+    "IHookRepository",
     "IWorkflowRepository",
+    "InMemoryHookRepository",
     "InMemoryWorkflowRepository",
+    "PostgresHookRepository",
     "PostgresWorkflowRepository",
 ]
