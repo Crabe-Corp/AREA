@@ -20,6 +20,7 @@ import {
   createWorkflowRequest,
   deleteWorkflowRequest,
   dryRunWorkflowRequest,
+  executeWorkflowRequest,
   fetchDiscoveryCatalog,
   fetchExecutionLogs,
   fetchServicesStatus,
@@ -280,6 +281,61 @@ export default function App() {
       setLogs((prev) =>
         prev.map((item) =>
           item.id === logId
+            ? {
+                ...item,
+                status: 'failed',
+                summary: err instanceof Error ? err.message : `Erreur sur « ${workflow.name} »`,
+              }
+            : item,
+        ),
+      );
+    }
+  }
+
+  async function handleExecuteWorkflow(workflow: WorkflowResponse) {
+    const tempId = Date.now();
+    setLogs((prev) => [
+      {
+        id: tempId,
+        area_id: workflow.id,
+        area_name: workflow.name,
+        summary: `Exécution réelle de « ${workflow.name} »...`,
+        status: 'running',
+        steps_count: workflow.reactions.length,
+        trigger_payload: {},
+        step_results: [],
+        error_message: null,
+        duration_ms: null,
+        executed_at: "À l'instant",
+      },
+      ...prev,
+    ]);
+
+    try {
+      const runRes = await executeWorkflowRequest(workflow.id);
+      setLogs((prev) =>
+        prev.map((item) =>
+          item.id === tempId
+            ? {
+                ...item,
+                id: runRes.log_id ?? tempId,
+                status: runRes.status,
+                steps_count: runRes.steps_count,
+                step_results: (runRes.step_results ?? []) as unknown as Record<string, unknown>[],
+                summary:
+                  runRes.status === 'failed'
+                    ? runRes.error_message ?? `Échec sur « ${workflow.name} »`
+                    : `${workflow.name} exécutée (${runRes.steps_count} étape(s), ${runRes.duration_ms} ms)`,
+                error_message: runRes.error_message,
+                duration_ms: runRes.duration_ms,
+              }
+            : item,
+        ),
+      );
+    } catch (err) {
+      setLogs((prev) =>
+        prev.map((item) =>
+          item.id === tempId
             ? {
                 ...item,
                 status: 'failed',
@@ -593,6 +649,7 @@ export default function App() {
                   workflows={workflows}
                   onToggleWorkflow={handleToggleWorkflow}
                   onSimulateWorkflow={handleSimulateWorkflow}
+                  onExecuteWorkflow={handleExecuteWorkflow}
                   onEditWorkflow={handleEditWorkflow}
                   onDeleteWorkflow={handleDeleteWorkflow}
                   onOpenBuilder={() => {

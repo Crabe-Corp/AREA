@@ -151,10 +151,29 @@ export interface WorkflowIssue {
   action_hint?: string | null;
 }
 
+export interface PreflightCheck {
+  layer: string;
+  name: string;
+  ok: boolean;
+  detail?: string | null;
+}
+
 export interface PreflightReport {
   ok: boolean;
   blocking_errors: WorkflowIssue[];
   warnings: WorkflowIssue[];
+  checks?: PreflightCheck[];
+}
+
+export interface StepResultItem {
+  step_id: string;
+  node_type: 'condition' | 'reaction';
+  service?: string | null;
+  reaction?: string | null;
+  status: ExecutionStatus;
+  error_code?: string | null;
+  error_message?: string | null;
+  duration_ms?: number;
 }
 
 export interface WorkflowRunResponse {
@@ -163,6 +182,8 @@ export interface WorkflowRunResponse {
   dry_run: boolean;
   status: ExecutionStatus;
   steps_count: number;
+  step_results?: StepResultItem[];
+  error_code?: string | null;
   error_message: string | null;
   duration_ms: number;
   executed_at: string;

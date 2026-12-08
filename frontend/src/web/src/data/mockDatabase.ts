@@ -8,9 +8,11 @@ import type {
   ExecutionLogResponse,
   ExecutionStatus,
   LoginRequest,
+  PreflightReport,
   ReactionSpec,
   RegisterRequest,
   ServiceConnectionStatus,
+  StepResultItem,
   TriggerSpec,
   UserProfileResponse,
   WorkflowCreateRequest,
@@ -821,7 +823,73 @@ export function mockDbDeleteWorkflow(userId: string, workflowId: string): void {
   saveDb(db);
 }
 
-export function mockDbSimulateRun(userId: string, workflowId: string): WorkflowRunResponse {
+export function mockDbPreflightWorkflow(
+  userId: string,
+  workflowId: string,
+): PreflightReport {
+  const db = loadDb();
+  const area = db.areas.find((a) => a.id === workflowId && a.user_id === userId);
+  if (!area) {
+    return {
+      ok: false,
+      blocking_errors: [
+        {
+          code: 'INVALID_STRUCTURE',
+          layer: 'structure',
+          severity: 'error',
+          message: 'Routine introuvable.',
+        },
+      ],
+      warnings: [],
+      checks: [],
+    };
+  }
+
+  const allReactions = collectWorkflowReactions(area);
+  const requiredServices = Array.from(
+    new Set([area.trigger.service, ...allReactions.map((r) => r.service)]),
+  ).filter((s) => s !== 'schedule');
+
+  const missingServices = requiredServices.filter((svcName) => {
+    const svc = db.services.find((s) => s.name === svcName);
+    if (!svc) return false;
+    return !db.oauth_tokens.some(
+      (t) => t.user_id === userId && t.service_id === svc.id && t.revoked_at === null,
+    );
+  });
+
+  return {
+    ok: missingServices.length === 0,
+    blocking_errors: missingServices.map((svc) => ({
+      code: 'CREDENTIAL_MISSING',
+      layer: 'credentials',
+      severity: 'error',
+      service: svc,
+      message: `Jeton manquant pour le connecteur « ${svc} ».`,
+      action_hint: 'connect_service',
+    })),
+    warnings: [],
+    checks: [
+      { layer: 'structure', name: 'workflow_graph', ok: allReactions.length > 0 },
+      { layer: 'catalog', name: 'strict_params', ok: true },
+      {
+        layer: 'credentials',
+        name: 'oauth_tokens',
+        ok: missingServices.length === 0,
+        detail:
+          missingServices.length > 0
+            ? `Non connecté : ${missingServices.join(', ')}`
+            : 'Jetons valides',
+      },
+    ],
+  };
+}
+
+function runMockWorkflow(
+  userId: string,
+  workflowId: string,
+  dryRun: boolean,
+): WorkflowRunResponse {
   const db = loadDb();
   const area = db.areas.find((a) => a.id === workflowId && a.user_id === userId);
   const now = new Date().toISOString();
@@ -829,19 +897,18 @@ export function mockDbSimulateRun(userId: string, workflowId: string): WorkflowR
     return {
       area_id: workflowId,
       log_id: null,
-      dry_run: true,
+      dry_run: dryRun,
       status: 'failed',
       steps_count: 0,
+      step_results: [],
       error_message: 'Routine introuvable.',
       duration_ms: 15,
       executed_at: now,
     };
   }
 
-  const missingService = [
-    area.trigger.service,
-    ...collectWorkflowReactions(area).map((r) => r.service),
-  ].find(
+  const allReactions = collectWorkflowReactions(area);
+  const missingService = [area.trigger.service, ...allReactions.map((r) => r.service)].find(
     (svcName) => {
       if (svcName === 'schedule') return false;
       const svc = db.services.find((s) => s.name === svcName);
@@ -852,45 +919,88 @@ export function mockDbSimulateRun(userId: string, workflowId: string): WorkflowR
     },
   );
 
-  const logId = db.next_log_id++;
   const failed = Boolean(missingService);
-  const duration = 74 + area.reactions.length * 32;
+  const duration = 64 + allReactions.length * 32;
   const errMsg = missingService
     ? `Jeton manquant dans oauth_tokens pour le service '${missingService}'.`
     : null;
 
-  db.execution_logs.unshift({
-    id: logId,
-    area_id: area.id,
-    hook_id: db.hooks.find((h) => h.area_id === area.id)?.id ?? null,
-    status: failed ? 'err' : 'ok',
-    steps_count: failed ? 0 : area.reactions.length,
-    trigger_payload: { simulated: true, source: area.trigger.service },
-    step_results: failed
-      ? []
-      : area.reactions.map((r, i) => ({
-        step_id: `step_${i + 1}`,
+  const stepResults: StepResultItem[] = failed
+    ? []
+    : allReactions.map((r, i) => ({
+        step_id: r.id ?? `step_${i + 1}`,
         node_type: 'reaction',
         service: r.service,
         reaction: r.reaction,
         status: 'success',
-      })),
-    error_message: errMsg,
-    duration_ms: duration,
-    executed_at: now,
-  });
-  saveDb(db);
+        duration_ms: 28,
+      }));
+
+  let logId: number | null = null;
+  if (!dryRun) {
+    logId = db.next_log_id++;
+    db.execution_logs.unshift({
+      id: logId,
+      area_id: area.id,
+      hook_id: db.hooks.find((h) => h.area_id === area.id)?.id ?? null,
+      status: failed ? 'err' : 'ok',
+      steps_count: stepResults.length,
+      trigger_payload: { manual: true, source: area.trigger.service },
+      step_results: stepResults as unknown as Record<string, unknown>[],
+      error_message: errMsg,
+      duration_ms: duration,
+      executed_at: now,
+    });
+    saveDb(db);
+  }
 
   return {
     area_id: area.id,
     log_id: logId,
-    dry_run: true,
+    dry_run: dryRun,
     status: failed ? 'failed' : 'success',
-    steps_count: failed ? 0 : area.reactions.length,
+    steps_count: stepResults.length,
+    step_results: stepResults,
     error_message: errMsg,
     duration_ms: duration,
     executed_at: now,
   };
+}
+
+export function mockDbSimulateRun(userId: string, workflowId: string): WorkflowRunResponse {
+  return runMockWorkflow(userId, workflowId, true);
+}
+
+export function mockDbExecuteWorkflow(userId: string, workflowId: string): WorkflowRunResponse {
+  return runMockWorkflow(userId, workflowId, false);
+}
+
+export function mockDbListWorkflowLogs(
+  userId: string,
+  workflowId: string,
+  limit = 10,
+  beforeId?: number,
+): ExecutionLogResponse[] {
+  const db = loadDb();
+  const area = db.areas.find((a) => a.id === workflowId && a.user_id === userId);
+  if (!area) return [];
+
+  return db.execution_logs
+    .filter((l) => l.area_id === workflowId && (beforeId === undefined || l.id < beforeId))
+    .sort((a, b) => b.id - a.id)
+    .slice(0, limit)
+    .map((row) => ({
+      id: row.id,
+      area_id: row.area_id,
+      area_name: area.name,
+      status: mapDbLogStatus(row.status),
+      steps_count: row.steps_count,
+      trigger_payload: row.trigger_payload,
+      step_results: row.step_results,
+      error_message: row.error_message,
+      duration_ms: row.duration_ms,
+      executed_at: row.executed_at,
+    }));
 }
 
 export function mockDbListUserLogs(userId: string): ExecutionLogResponse[] {

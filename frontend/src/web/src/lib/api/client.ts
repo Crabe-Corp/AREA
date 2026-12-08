@@ -2,12 +2,15 @@ import {
   mockDbCreateWorkflow,
   mockDbDeleteUser,
   mockDbDeleteWorkflow,
+  mockDbExecuteWorkflow,
   mockDbGetWorkflow,
   mockDbListServices,
   mockDbListUserLogs,
+  mockDbListWorkflowLogs,
   mockDbListWorkflows,
   mockDbLogin,
   mockDbOidcLogin,
+  mockDbPreflightWorkflow,
   mockDbRegister,
   mockDbSetServiceConnection,
   mockDbSimulateRun,
@@ -401,6 +404,23 @@ export async function preflightDraftRequest(
   }
 }
 
+export async function preflightWorkflowRequest(
+  workflowId: string,
+  verifyLive = true,
+): Promise<PreflightReport> {
+  try {
+    return await requestJson<PreflightReport>(
+      `/api/v1/workflows/${workflowId}/preflight?verify_live=${verifyLive}`,
+      { method: 'POST' },
+    );
+  } catch (err) {
+    if (shouldFallbackToMockDb(err)) {
+      return mockDbPreflightWorkflow(activeUserId(), workflowId);
+    }
+    throw err;
+  }
+}
+
 export async function dryRunWorkflowRequest(
   workflowId: string,
 ): Promise<WorkflowRunResponse> {
@@ -415,6 +435,51 @@ export async function dryRunWorkflowRequest(
   } catch (err) {
     if (shouldFallbackToMockDb(err)) {
       return mockDbSimulateRun(activeUserId(), workflowId);
+    }
+    throw err;
+  }
+}
+
+export async function executeWorkflowRequest(
+  workflowId: string,
+  triggerPayload: Record<string, unknown> = {},
+): Promise<WorkflowRunResponse> {
+  try {
+    return await requestJson<WorkflowRunResponse>(
+      `/api/v1/workflows/${workflowId}/execute`,
+      {
+        method: 'POST',
+        body: JSON.stringify({ trigger_payload: triggerPayload }),
+      },
+    );
+  } catch (err) {
+    if (shouldFallbackToMockDb(err)) {
+      return mockDbExecuteWorkflow(activeUserId(), workflowId);
+    }
+    throw err;
+  }
+}
+
+export async function fetchWorkflowLogsRequest(
+  workflow: WorkflowResponse,
+  limit = 8,
+  beforeId?: number,
+): Promise<ExecutionLogResponse[]> {
+  const byId = new Map([[workflow.id, workflow]]);
+  try {
+    const query = new URLSearchParams({ limit: String(limit) });
+    if (beforeId !== undefined) {
+      query.set('before_id', String(beforeId));
+    }
+    const rows = await requestJson<ExecutionLogResponse[]>(
+      `/api/v1/workflows/${workflow.id}/logs?${query.toString()}`,
+    );
+    return rows.map((r) => summarizeLog(r, byId));
+  } catch (err) {
+    if (shouldFallbackToMockDb(err)) {
+      return mockDbListWorkflowLogs(activeUserId(), workflow.id, limit, beforeId).map((r) =>
+        summarizeLog(r, byId),
+      );
     }
     throw err;
   }
