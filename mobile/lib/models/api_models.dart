@@ -126,6 +126,7 @@ class AreaWorkflow {
   const AreaWorkflow({
     required this.id,
     required this.name,
+    required this.triggerService,
     required this.routeSummary,
     required this.conditionSummary,
     required this.enabled,
@@ -139,6 +140,7 @@ class AreaWorkflow {
 
   final String id;
   final String name;
+  final String triggerService;
   final String routeSummary;
   final String? conditionSummary;
   final bool enabled;
@@ -153,6 +155,7 @@ class AreaWorkflow {
     return AreaWorkflow(
       id: id,
       name: name,
+      triggerService: triggerService,
       routeSummary: routeSummary,
       conditionSummary: conditionSummary,
       enabled: enabled ?? this.enabled,
@@ -274,6 +277,7 @@ class DemoFixtures {
         AreaWorkflow(
           id: 'wf-jenkins-incident',
           name: 'Incident CI Jenkins',
+          triggerService: 'Jenkins',
           routeSummary: 'Jenkins · build_finished → 4 réactions',
           conditionSummary: 'IF trigger.status == "FAILURE"',
           enabled: true,
@@ -325,6 +329,7 @@ class DemoFixtures {
         AreaWorkflow(
           id: 'wf-invoices',
           name: 'Synchroniser les factures',
+          triggerService: 'Google Workspace',
           routeSummary: 'Gmail · new_email → Notion + Calendar',
           conditionSummary: 'IF trigger.subject CONTAINS "Facture"',
           enabled: true,
@@ -363,6 +368,7 @@ class DemoFixtures {
         AreaWorkflow(
           id: 'wf-pr-jenkins',
           name: 'Revue PR GitHub → Jenkins',
+          triggerService: 'GitHub',
           routeSummary: 'GitHub · pull_request_opened → Jenkins + Discord',
           conditionSummary: 'IF trigger.branch == "dev"',
           enabled: true,
@@ -401,6 +407,7 @@ class DemoFixtures {
         AreaWorkflow(
           id: 'wf-gh-alert',
           name: 'Alerte PR GitHub',
+          triggerService: 'GitHub',
           routeSummary: 'GitHub · issue_created → Discord #ops',
           conditionSummary: null,
           enabled: false,
