@@ -839,10 +839,10 @@ export async function deleteAccountRequest(): Promise<void> {
   const uid = activeUserId();
   try {
     await requestJson('/api/v1/auth/me', { method: 'DELETE' });
-  } catch {
+  } catch (err) {
+    if (!shouldFallbackToMockDb(err)) throw err;
     mockDbDeleteUser(uid);
-  } finally {
-    setStoredToken(null);
-    setStoredUser(null);
   }
+  setStoredToken(null);
+  setStoredUser(null);
 }

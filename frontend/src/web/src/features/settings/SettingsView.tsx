@@ -204,7 +204,12 @@ export function SettingsView({
       setErrorMsg(dict.settings.gdpr.confirmError);
       return;
     }
-    await deleteAccountRequest();
+    try {
+      await deleteAccountRequest();
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : String(err));
+      return;
+    }
     onUpdateUser(null, dict.settings.gdpr.accountDeletedNote);
     onNavigate('login');
   }
