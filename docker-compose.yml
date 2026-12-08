@@ -42,7 +42,7 @@ services:
   # ----------------------------------------------------------------------------
   client_web:
     build:
-      context: ./web
+      context: ./frontend/src/web
       dockerfile: Dockerfile
     image: mercury-web:1.0.0
     container_name: mercury-web
