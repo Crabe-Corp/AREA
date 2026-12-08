@@ -12,7 +12,10 @@ export default defineConfig(({ mode }) => {
       proxy: {
         '/api': { target: apiTarget, changeOrigin: true },
         '/about.json': { target: apiTarget, changeOrigin: true },
+        '/about': { target: apiTarget, changeOrigin: true },
         '/health': { target: apiTarget, changeOrigin: true },
+        '/openapi.json': { target: apiTarget, changeOrigin: true },
+        '/docs': { target: apiTarget, changeOrigin: true },
       },
     },
   };
