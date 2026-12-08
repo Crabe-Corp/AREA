@@ -378,19 +378,18 @@ export async function fetchExecutionLogs(
   const byId = new Map(workflows.map((w) => [w.id, w]));
 
   if (fromBackend && workflows.length > 0) {
-    try {
-      const batches = await Promise.all(
-        workflows.slice(0, 8).map((wf) =>
-          requestJson<ExecutionLogResponse[]>(`/api/v1/workflows/${wf.id}/logs?limit=5`),
-        ),
-      );
-      const merged = batches
-        .flat()
-        .sort((a, b) => Date.parse(b.executed_at) - Date.parse(a.executed_at));
-      return merged.slice(0, 20).map((row) => summarizeLog(row, byId));
-    } catch {
-      // Bascule sur la table execution_logs mockée
-    }
+    // shortcut: only the first 8 workflows' logs, upgrade to a user-wide logs endpoint when it exists.
+    const batches = await Promise.allSettled(
+      workflows.slice(0, 8).map((wf) =>
+        requestJson<ExecutionLogResponse[]>(`/api/v1/workflows/${wf.id}/logs?limit=5`),
+      ),
+    );
+    // One failing workflow (e.g. just deleted) must not replace real logs with mock ones.
+    return batches
+      .flatMap((b) => (b.status === 'fulfilled' ? b.value : []))
+      .sort((a, b) => Date.parse(b.executed_at) - Date.parse(a.executed_at))
+      .slice(0, 20)
+      .map((row) => summarizeLog(row, byId));
   }
 
   return mockDbListUserLogs(activeUserId()).map((row) => summarizeLog(row, byId));
