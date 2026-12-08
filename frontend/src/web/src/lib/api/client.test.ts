@@ -52,4 +52,27 @@ describe('requestJson', () => {
     expect(fetchMock.mock.calls[1][0]).toContain('/api/v1/auth/refresh');
     expect(fetchMock.mock.calls[2][1].headers.get('Authorization')).toBe('Bearer new');
   });
+
+  it('shares one refresh between parallel 401s', async () => {
+    store.set('solar_access_token', 'old');
+    store.set('solar_refresh_token', 'a-real-refresh-token-1234');
+    let refreshCalls = 0;
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string, init?: RequestInit) => {
+        if (url.includes('/auth/refresh')) {
+          refreshCalls += 1;
+          await new Promise((r) => setTimeout(r, 10));
+          return json(200, { access_token: 'new', refresh_token: 'r2-long-enough-123' });
+        }
+        const auth = new Headers(init?.headers).get('Authorization');
+        return auth === 'Bearer new' ? json(200, []) : json(401, {});
+      }),
+    );
+
+    const results = await Promise.all([fetchWorkflows(), fetchWorkflows(), fetchWorkflows()]);
+
+    expect(refreshCalls).toBe(1);
+    expect(results.every((r) => r.fromBackend)).toBe(true);
+  });
 });

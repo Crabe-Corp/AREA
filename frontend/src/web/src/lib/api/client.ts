@@ -153,6 +153,8 @@ function shouldFallbackToMockDb(err: unknown): boolean {
   return (err instanceof BackendUnavailableError && err.status === 501) || err instanceof TypeError;
 }
 
+let refreshInFlight: Promise<boolean> | null = null;
+
 async function tryRefreshAccessToken(): Promise<boolean> {
   const refreshToken = getStoredRefreshToken();
   if (!refreshToken || refreshToken.startsWith('mock-') || refreshToken.length < 16) {
@@ -205,7 +207,11 @@ async function requestJson<T>(
     !path.startsWith('/api/v1/auth/login') &&
     !path.startsWith('/api/v1/auth/refresh')
   ) {
-    const refreshed = await tryRefreshAccessToken();
+    // Single-flight: the backend rotates refresh tokens, so parallel 401s must share one refresh.
+    refreshInFlight ??= tryRefreshAccessToken().finally(() => {
+      refreshInFlight = null;
+    });
+    const refreshed = await refreshInFlight;
     if (refreshed) {
       return requestJson<T>(path, init, false);
     }
