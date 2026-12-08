@@ -15,7 +15,10 @@ class Service(Base):
 
     __tablename__ = "services"
     __table_args__ = (
-        CheckConstraint("auth_type IN ('oauth2', 'api_key')", name="services_auth_type_check"),
+        CheckConstraint(
+            "auth_type IN ('oauth2', 'api_key', 'none')",
+            name="services_auth_type_check",
+        ),
     )
 
     id: Mapped[UUID] = mapped_column(
