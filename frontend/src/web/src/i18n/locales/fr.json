@@ -164,6 +164,7 @@
       "passwordError": "Le mot de passe doit contenir au moins 8 caractères.",
       "termsError": "Accepte les CGU pour continuer.",
       "fallbackError": "Inscription impossible.",
+      "checkEmailNote": "Compte créé. Ouvrez le lien envoyé à {email} pour le vérifier, puis connectez-vous.",
       "accountCreatedNote": "Compte créé pour {name}",
       "oidcRegisteredNote": "Inscrit via {provider}"
     }

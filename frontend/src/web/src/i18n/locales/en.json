@@ -164,6 +164,7 @@
       "passwordError": "Password must be at least 8 characters long.",
       "termsError": "Accept the Terms to continue.",
       "fallbackError": "Unable to create account.",
+      "checkEmailNote": "Account created. Open the link sent to {email} to verify it, then sign in.",
       "accountCreatedNote": "Account created for {name}",
       "oidcRegisteredNote": "Registered with {provider}"
     }

@@ -827,13 +827,14 @@ export async function consumeOAuthCallbackFromUrl(): Promise<{
 
 export async function registerUser(
   payload: RegisterRequest,
-): Promise<{ user: UserProfileResponse; simulated: boolean }> {
+): Promise<{ user: UserProfileResponse | null; simulated: boolean }> {
   try {
     await requestJson('/api/v1/auth/register', {
       method: 'POST',
       body: JSON.stringify(payload),
     });
-    return await loginUser({ email: payload.email, password: payload.password });
+    // The backend refuses login until the email is verified: no session yet.
+    return { user: null, simulated: false };
   } catch (err) {
     if (!shouldFallbackToMockDb(err)) {
       throw err;
