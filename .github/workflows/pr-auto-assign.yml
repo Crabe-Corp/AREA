@@ -60,6 +60,7 @@ jobs:
               rule?.owners.forEach((o) => owners.add(o));
             }
             owners.delete(author);
+            core.info(`Base ${pr.base.ref}, ${rules.length} rules, ${files.length} files, owners: ${[...owners].join(', ') || 'none'}`);
             const reviewers = [...owners].filter((o) => !o.includes('/'));
             const teams = [...owners].filter((o) => o.includes('/')).map((o) => o.split('/')[1]);
 
