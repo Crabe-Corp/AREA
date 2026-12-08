@@ -10,6 +10,7 @@ const STATUS_MAP: Record<
   running: { label: 'En cours', tone: 'running' },
   pending: { label: 'En attente', tone: 'running' },
   skipped: { label: 'Ignoré (condition)', tone: 'success' },
+  deferred: { label: 'Différé', tone: 'running' },
 };
 
 export function StatusBadge({ status }: { status: ExecutionStatus }) {

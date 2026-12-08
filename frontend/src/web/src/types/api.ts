@@ -31,13 +31,28 @@ export type ServiceIconName =
   | 'google'
   | 'notion'
   | 'jenkins'
+  | 'schedule'
   | 'orbit';
 
-export type ConditionOperator = 'eq' | 'neq' | 'contains' | 'gt' | 'lt' | 'exists';
+export type ConditionOperator =
+  | 'eq'
+  | 'neq'
+  | 'contains'
+  | 'not_contains'
+  | 'gt'
+  | 'lt'
+  | 'exists'
+  | 'is_empty';
 
-export type ExecutionStatus = 'pending' | 'running' | 'success' | 'failed' | 'skipped';
+export type ExecutionStatus =
+  | 'pending'
+  | 'running'
+  | 'success'
+  | 'failed'
+  | 'skipped'
+  | 'deferred';
 
-export type BackendSyncMode = 'live' | 'contract-mock' | 'offline';
+export type BackendSyncMode = 'live-db' | 'live-seed' | 'offline';
 
 export interface ActionItem {
   name: string;
@@ -121,6 +136,36 @@ export interface ConditionSpec {
   field: string;
   operator: ConditionOperator;
   value?: unknown;
+  then_reactions?: ReactionSpec[];
+  else_reactions?: ReactionSpec[];
+}
+
+export interface WorkflowIssue {
+  code: string;
+  layer: string;
+  severity: 'error' | 'warning';
+  node_id?: string | null;
+  service?: string | null;
+  field?: string | null;
+  message: string;
+  action_hint?: string | null;
+}
+
+export interface PreflightReport {
+  ok: boolean;
+  blocking_errors: WorkflowIssue[];
+  warnings: WorkflowIssue[];
+}
+
+export interface WorkflowRunResponse {
+  area_id: string;
+  log_id: number | null;
+  dry_run: boolean;
+  status: ExecutionStatus;
+  steps_count: number;
+  error_message: string | null;
+  duration_ms: number;
+  executed_at: string;
 }
 
 export interface ReactionSpec {
