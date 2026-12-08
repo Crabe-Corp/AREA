@@ -6,6 +6,7 @@ import {
   deleteAccountRequest,
   fetchDiscoveryCatalog,
   getApiBaseUrl,
+  logoutRequest,
   resetBackendSeedRequest,
   setApiBaseUrl,
   setStoredUser,
@@ -304,7 +305,7 @@ export function SettingsView({
                   type="button"
                   className="ghost-btn"
                   onClick={() => {
-                    setStoredUser(null);
+                    void logoutRequest();
                     onUpdateUser(null, dict.settings.profile.loggedOutNote);
                     onNavigate('login');
                   }}

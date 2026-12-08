@@ -29,9 +29,8 @@ import {
   fetchServicesStatus,
   fetchWorkflows,
   getStoredUser,
+  logoutRequest,
   getWorkflowRequest,
-  setStoredToken,
-  setStoredUser,
   toggleServiceConnection,
   toggleWorkflowRequest,
   updateWorkflowRequest,
@@ -474,8 +473,7 @@ export default function App() {
   }
 
   function handleLogout() {
-    setStoredToken(null);
-    setStoredUser(null);
+    void logoutRequest();
     setUser(null);
     navigate('login');
   }

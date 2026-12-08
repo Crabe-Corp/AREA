@@ -853,6 +853,18 @@ export async function registerUser(
   }
 }
 
+export async function logoutRequest(): Promise<void> {
+  const refreshToken = getStoredRefreshToken();
+  setStoredToken(null);
+  setStoredUser(null);
+  if (!refreshToken || refreshToken.startsWith('mock-')) return;
+  // Best effort: the local session is already gone, a failed revoke must not block logout.
+  await requestJson('/api/v1/auth/logout', {
+    method: 'POST',
+    body: JSON.stringify({ refresh_token: refreshToken }),
+  }, false).catch(() => undefined);
+}
+
 export async function deleteAccountRequest(): Promise<void> {
   const uid = activeUserId();
   try {
