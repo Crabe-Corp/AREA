@@ -1,4 +1,8 @@
-import { formatServiceLabel, resolveServiceIcon } from '../../data/seedData';
+import {
+  collectWorkflowReactions,
+  formatServiceLabel,
+  resolveServiceIcon,
+} from '../../data/seedData';
 import type { ExecutionLogResponse, WorkflowResponse } from '../../types/api';
 import { ArrowRightIcon, PlusIcon, ServiceGlyph } from '../../components/ui/Icons';
 import { StatusBadge } from '../../components/ui/StatusBadge';
@@ -59,7 +63,9 @@ export function HomeView({
                         <ArrowRightIcon />
                       </span>
                       <span>
-                        {wf.reactions.map((r) => formatServiceLabel(r.service)).join(', ')}
+                        {collectWorkflowReactions(wf)
+                          .map((r) => formatServiceLabel(r.service))
+                          .join(', ')}
                       </span>
                     </div>
                   </div>

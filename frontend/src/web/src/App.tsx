@@ -25,10 +25,12 @@ import {
   fetchServicesStatus,
   fetchWorkflows,
   getStoredUser,
+  getWorkflowRequest,
   setStoredToken,
   setStoredUser,
   toggleServiceConnection,
   toggleWorkflowRequest,
+  updateWorkflowRequest,
 } from './lib/api/client';
 import { routeToHref, useSpaRouter } from './lib/router';
 import type {
@@ -44,6 +46,7 @@ import type {
   WorkflowCreateRequest,
   WorkflowResponse,
   WorkflowTemplate,
+  WorkflowUpdateRequest,
 } from './types/api';
 
 const WorkflowStudioView = lazy(() =>
@@ -145,6 +148,7 @@ export default function App() {
   const [services, setServices] = useState<ServiceConnectionStatus[]>(INITIAL_SERVICES);
   const [logs, setLogs] = useState<ExecutionLogResponse[]>(INITIAL_LOGS);
   const [showNotifications, setShowNotifications] = useState(false);
+  const [editingWorkflow, setEditingWorkflow] = useState<WorkflowResponse | null>(null);
 
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
@@ -290,11 +294,35 @@ export default function App() {
   async function handleCreateWorkflow(payload: WorkflowCreateRequest) {
     const { workflow: created, pausedFallback } = await createWorkflowRequest(payload);
     setWorkflows((prev) => [created, ...prev]);
+    setEditingWorkflow(null);
     pushLog(
       pausedFallback
         ? `Routine « ${created.name} » enregistrée en BDD (en pause : microservice externe hors-ligne)`
         : `Routine « ${created.name} » enregistrée`,
       created,
+    );
+    navigate('routines');
+  }
+
+  async function handleEditWorkflow(workflow: WorkflowResponse) {
+    try {
+      const fresh = await getWorkflowRequest(workflow.id);
+      setEditingWorkflow(fresh);
+    } catch {
+      setEditingWorkflow(workflow);
+    }
+    navigate('builder');
+  }
+
+  async function handleUpdateWorkflow(workflowId: string, payload: WorkflowUpdateRequest) {
+    const { workflow: updated, pausedFallback } = await updateWorkflowRequest(workflowId, payload);
+    setWorkflows((prev) => prev.map((w) => (w.id === workflowId ? updated : w)));
+    setEditingWorkflow(null);
+    pushLog(
+      pausedFallback
+        ? `Routine « ${updated.name} » mise à jour (en pause : microservice externe hors-ligne)`
+        : `Routine « ${updated.name} » mise à jour`,
+      updated,
     );
     navigate('routines');
   }
@@ -541,7 +569,10 @@ export default function App() {
                   logs={logs}
                   activeCount={activeCount}
                   onToggleWorkflow={handleToggleWorkflow}
-                  onOpenBuilder={() => navigate('builder')}
+                  onOpenBuilder={() => {
+                    setEditingWorkflow(null);
+                    navigate('builder');
+                  }}
                 />
               )}
 
@@ -549,7 +580,10 @@ export default function App() {
                 <WorkflowStudioView
                   catalog={catalog}
                   theme={theme}
+                  editingWorkflow={editingWorkflow}
                   onCreate={handleCreateWorkflow}
+                  onUpdate={handleUpdateWorkflow}
+                  onCancelEdit={() => setEditingWorkflow(null)}
                   onNavigate={navigate}
                 />
               )}
@@ -559,8 +593,12 @@ export default function App() {
                   workflows={workflows}
                   onToggleWorkflow={handleToggleWorkflow}
                   onSimulateWorkflow={handleSimulateWorkflow}
+                  onEditWorkflow={handleEditWorkflow}
                   onDeleteWorkflow={handleDeleteWorkflow}
-                  onOpenBuilder={() => navigate('builder')}
+                  onOpenBuilder={() => {
+                    setEditingWorkflow(null);
+                    navigate('builder');
+                  }}
                 />
               )}
 

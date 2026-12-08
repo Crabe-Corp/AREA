@@ -169,6 +169,7 @@ export interface WorkflowRunResponse {
 }
 
 export interface ReactionSpec {
+  id?: string | null;
   service: string;
   reaction: string;
   config: Record<string, unknown>;
@@ -189,6 +190,7 @@ export interface WorkflowUpdateRequest {
   enabled?: boolean;
   trigger?: TriggerSpec;
   condition?: ConditionSpec | null;
+  clear_condition?: boolean;
   reactions?: ReactionSpec[];
 }
 

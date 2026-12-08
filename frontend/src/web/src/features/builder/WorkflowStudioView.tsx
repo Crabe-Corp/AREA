@@ -17,6 +17,8 @@ import { PlusIcon, ServiceGlyph } from '../../components/ui/Icons';
 import {
   buildReactionConfig,
   buildTriggerConfig,
+  extractReactionFields,
+  extractTriggerTarget,
   formatServiceLabel,
   resolveServiceIcon,
 } from '../../data/seedData';
@@ -28,6 +30,8 @@ import type {
   ServiceItem,
   ThemeMode,
   WorkflowCreateRequest,
+  WorkflowResponse,
+  WorkflowUpdateRequest,
 } from '../../types/api';
 import {
   STUDIO_NODE_TYPES,
@@ -41,7 +45,10 @@ import {
 interface WorkflowStudioViewProps {
   catalog: ServiceItem[];
   theme: ThemeMode;
+  editingWorkflow?: WorkflowResponse | null;
   onCreate: (payload: WorkflowCreateRequest) => Promise<void>;
+  onUpdate?: (workflowId: string, payload: WorkflowUpdateRequest) => Promise<void>;
+  onCancelEdit?: () => void;
   onNavigate: (route: AppRoute) => void;
 }
 
@@ -49,9 +56,11 @@ const OPERATORS: { value: ConditionOperator; label: string }[] = [
   { value: 'eq', label: 'égal à' },
   { value: 'neq', label: 'différent de' },
   { value: 'contains', label: 'contient' },
+  { value: 'not_contains', label: 'ne contient pas' },
   { value: 'gt', label: 'supérieur à' },
   { value: 'lt', label: 'inférieur à' },
   { value: 'exists', label: 'existe' },
+  { value: 'is_empty', label: 'est vide' },
 ];
 
 function makeEdge(source: string, target: string, sourceHandle?: string | null): Edge {
@@ -98,6 +107,156 @@ const INITIAL_NODES: StudioNode[] = [
 
 const INITIAL_EDGES: Edge[] = [makeEdge('trigger-root', 'react-1', 'out')];
 
+function hydrateWorkflowGraph(workflow?: WorkflowResponse | null): {
+  nodes: StudioNode[];
+  edges: Edge[];
+} {
+  if (!workflow) {
+    return { nodes: INITIAL_NODES, edges: INITIAL_EDGES };
+  }
+
+  const nodes: StudioNode[] = [
+    {
+      id: 'trigger-root',
+      type: 'trigger',
+      position: { x: 80, y: 180 },
+      deletable: false,
+      data: {
+        kind: 'trigger',
+        service: workflow.trigger.service,
+        action: workflow.trigger.action,
+        target: extractTriggerTarget(workflow.trigger),
+        runState: 'idle',
+      },
+    },
+  ];
+  const edges: Edge[] = [];
+
+  const toReactionNode = (
+    spec: ReactionSpec,
+    id: string,
+    x: number,
+    y: number,
+  ): StudioNode => {
+    const { target, template } = extractReactionFields(spec);
+    return {
+      id,
+      type: 'reaction',
+      position: { x, y },
+      data: {
+        kind: 'reaction',
+        service: spec.service,
+        reaction: spec.reaction,
+        target,
+        template,
+        runState: 'idle',
+      },
+    };
+  };
+
+  if (!workflow.condition) {
+    let prevId = 'trigger-root';
+    workflow.reactions.forEach((spec, idx) => {
+      const nodeId = spec.id ?? `react-${idx + 1}`;
+      nodes.push(toReactionNode(spec, nodeId, 380 + idx * 290, 180));
+      edges.push(makeEdge(prevId, nodeId, 'out'));
+      prevId = nodeId;
+    });
+    return { nodes, edges };
+  }
+
+  const thenList = workflow.condition.then_reactions ?? [];
+  const elseList = workflow.condition.else_reactions ?? [];
+  const hasBranches = thenList.length > 0 || elseList.length > 0;
+  const preReactions = hasBranches ? workflow.reactions : [];
+  const effectiveThen = hasBranches ? thenList : workflow.reactions;
+
+  let prevId = 'trigger-root';
+  let cursorX = 370;
+  preReactions.forEach((spec, idx) => {
+    const nodeId = spec.id ?? `react-pre-${idx + 1}`;
+    nodes.push(toReactionNode(spec, nodeId, cursorX, 180));
+    edges.push(makeEdge(prevId, nodeId, 'out'));
+    prevId = nodeId;
+    cursorX += 290;
+  });
+
+  const condId = 'cond-1';
+  nodes.push({
+    id: condId,
+    type: 'condition',
+    position: { x: cursorX, y: 180 },
+    data: {
+      kind: 'condition',
+      field: workflow.condition.field,
+      operator: workflow.condition.operator,
+      value:
+        workflow.condition.value !== null && workflow.condition.value !== undefined
+          ? String(workflow.condition.value)
+          : '',
+      runState: 'idle',
+    },
+  });
+  edges.push(makeEdge(prevId, condId, 'out'));
+
+  let prevThenId = condId;
+  let prevThenHandle = 'true';
+  effectiveThen.forEach((spec, idx) => {
+    const nodeId = spec.id ?? `react-then-${idx + 1}`;
+    nodes.push(toReactionNode(spec, nodeId, cursorX + 290 + idx * 290, elseList.length ? 115 : 180));
+    edges.push(makeEdge(prevThenId, nodeId, prevThenHandle));
+    prevThenId = nodeId;
+    prevThenHandle = 'out';
+  });
+
+  let prevElseId = condId;
+  let prevElseHandle = 'false';
+  elseList.forEach((spec, idx) => {
+    const nodeId = spec.id ?? `react-else-${idx + 1}`;
+    nodes.push(toReactionNode(spec, nodeId, cursorX + 290 + idx * 290, 265));
+    edges.push(makeEdge(prevElseId, nodeId, prevElseHandle));
+    prevElseId = nodeId;
+    prevElseHandle = 'out';
+  });
+
+  return { nodes, edges };
+}
+
+function collectBranchReactions(
+  startId: string,
+  handleFilter: (handle?: string | null) => boolean,
+  nodes: StudioNode[],
+  edges: Edge[],
+  visited: Set<string>,
+): (StudioNode & { data: ReactionNodeData })[] {
+  const collected: (StudioNode & { data: ReactionNodeData })[] = [];
+  const queue: string[] = [];
+
+  for (const edge of edges) {
+    if (edge.source === startId && handleFilter(edge.sourceHandle) && !visited.has(edge.target)) {
+      visited.add(edge.target);
+      queue.push(edge.target);
+    }
+  }
+
+  while (queue.length > 0) {
+    const currentId = queue.shift()!;
+    const current = nodes.find((n) => n.id === currentId);
+    if (!current) continue;
+    if (current.data.kind === 'reaction') {
+      collected.push(current as StudioNode & { data: ReactionNodeData });
+    }
+    for (const edge of edges) {
+      if (edge.source === currentId && !visited.has(edge.target)) {
+        visited.add(edge.target);
+        queue.push(edge.target);
+      }
+    }
+  }
+
+  return collected;
+}
+
 function compileGraph(nodes: StudioNode[], edges: Edge[]) {
   const triggerNode = nodes.find(
     (n): n is StudioNode & { data: TriggerNodeData } => n.data.kind === 'trigger',
@@ -107,20 +266,13 @@ function compileGraph(nodes: StudioNode[], edges: Edge[]) {
   }
 
   let conditionNode: (StudioNode & { data: ConditionNodeData }) | null = null;
-  const orderedReactions: (StudioNode & { data: ReactionNodeData })[] = [];
+  const preReactions: (StudioNode & { data: ReactionNodeData })[] = [];
   const visited = new Set<string>([triggerNode.id]);
   const queue: string[] = [triggerNode.id];
 
   while (queue.length > 0) {
     const currentId = queue.shift()!;
-    const current = nodes.find((n) => n.id === currentId);
-    const outgoing = edges.filter((e) => {
-      if (e.source !== currentId) return false;
-      if (current?.data.kind === 'condition') {
-        return !e.sourceHandle || e.sourceHandle === 'true';
-      }
-      return true;
-    });
+    const outgoing = edges.filter((e) => e.source === currentId);
 
     for (const edge of outgoing) {
       if (visited.has(edge.target)) continue;
@@ -131,24 +283,58 @@ function compileGraph(nodes: StudioNode[], edges: Edge[]) {
       if (next.data.kind === 'condition' && !conditionNode) {
         conditionNode = next as StudioNode & { data: ConditionNodeData };
       } else if (next.data.kind === 'reaction') {
-        orderedReactions.push(next as StudioNode & { data: ReactionNodeData });
+        preReactions.push(next as StudioNode & { data: ReactionNodeData });
+        queue.push(next.id);
       }
-      queue.push(next.id);
     }
   }
 
-  return { triggerNode, conditionNode, orderedReactions };
+  const thenReactions = conditionNode
+    ? collectBranchReactions(
+        conditionNode.id,
+        (h) => !h || h === 'true',
+        nodes,
+        edges,
+        visited,
+      )
+    : [];
+  const elseReactions = conditionNode
+    ? collectBranchReactions(
+        conditionNode.id,
+        (h) => h === 'false',
+        nodes,
+        edges,
+        visited,
+      )
+    : [];
+
+  return {
+    triggerNode,
+    conditionNode,
+    preReactions,
+    thenReactions,
+    elseReactions,
+    allReactions: [...preReactions, ...thenReactions, ...elseReactions],
+  };
 }
 
-function StudioInner({ catalog, theme, onCreate }: WorkflowStudioViewProps) {
-  const [nodes, setNodes, onNodesChange] = useNodesState<StudioNode>(INITIAL_NODES);
-  const [edges, setEdges, onEdgesChange] = useEdgesState<Edge>(INITIAL_EDGES);
+function StudioInner({
+  catalog,
+  theme,
+  editingWorkflow,
+  onCreate,
+  onUpdate,
+  onCancelEdit,
+}: WorkflowStudioViewProps) {
+  const initialGraph = useMemo(() => hydrateWorkflowGraph(editingWorkflow), [editingWorkflow]);
+  const [nodes, setNodes, onNodesChange] = useNodesState<StudioNode>(initialGraph.nodes);
+  const [edges, setEdges, onEdgesChange] = useEdgesState<Edge>(initialGraph.edges);
 
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [pickerSource, setPickerSource] = useState<{ id: string; handle?: string } | null>(null);
   const [showPicker, setShowPicker] = useState(false);
 
-  const [name, setName] = useState('Nouvelle routine');
+  const [name, setName] = useState(editingWorkflow?.name ?? 'Nouvelle routine');
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [testing, setTesting] = useState(false);
   const [submitting, setSubmitting] = useState(false);
@@ -204,12 +390,13 @@ function StudioInner({ catalog, theme, onCreate }: WorkflowStudioViewProps) {
     const srcNode = nodes.find((n) => n.id === src.id);
     const newId = `react-${Date.now().toString(36)}`;
 
+    const yOffset = src.handle === 'false' ? 85 : srcNode?.data.kind === 'condition' ? -60 : 0;
     const newNode: StudioNode = {
       id: newId,
       type: 'reaction',
       position: {
         x: (srcNode?.position.x ?? 100) + 290,
-        y: srcNode?.position.y ?? 180,
+        y: (srcNode?.position.y ?? 180) + yOffset,
       },
       data: {
         kind: 'reaction',
@@ -335,13 +522,8 @@ function StudioInner({ catalog, theme, onCreate }: WorkflowStudioViewProps) {
     setSelectedId(null);
   }
 
-  function buildDraftPayload(): WorkflowCreateRequest {
-    const { triggerNode: root, conditionNode, orderedReactions } = compileGraph(nodes, edges);
-    if (orderedReactions.length === 0) {
-      throw new Error('Relie au moins une réaction au déclencheur.');
-    }
-
-    const builtReactions: ReactionSpec[] = orderedReactions.map((r) => ({
+  function toReactionSpec(r: StudioNode & { data: ReactionNodeData }): ReactionSpec {
+    return {
       service: r.data.service,
       reaction: r.data.reaction,
       config: buildReactionConfig(
@@ -350,14 +532,34 @@ function StudioInner({ catalog, theme, onCreate }: WorkflowStudioViewProps) {
         r.data.target,
         r.data.template,
       ),
-    }));
+    };
+  }
+
+  function buildDraftPayload(): WorkflowCreateRequest {
+    const {
+      triggerNode: root,
+      conditionNode,
+      preReactions,
+      thenReactions,
+      elseReactions,
+      allReactions,
+    } = compileGraph(nodes, edges);
+
+    if (allReactions.length === 0) {
+      throw new Error('Relie au moins une réaction au déclencheur ou à une branche IF/ELSE.');
+    }
+
+    const builtPre = preReactions.map(toReactionSpec);
+    const builtThen = thenReactions.map(toReactionSpec);
+    const builtElse = elseReactions.map(toReactionSpec);
+    const builtAll = allReactions.map(toReactionSpec);
 
     return {
       name: name.trim() || 'Nouvelle routine',
-      description: `${formatServiceLabel(root.data.service)} → ${builtReactions
+      description: `${formatServiceLabel(root.data.service)} → ${builtAll
         .map((r) => formatServiceLabel(r.service))
         .join(' → ')}`,
-      enabled: true,
+      enabled: editingWorkflow ? editingWorkflow.enabled : true,
       trigger: {
         service: root.data.service,
         action: root.data.action,
@@ -372,16 +574,18 @@ function StudioInner({ catalog, theme, onCreate }: WorkflowStudioViewProps) {
               conditionNode.data.operator === 'is_empty'
                 ? null
                 : conditionNode.data.value.trim(),
+            then_reactions: builtThen,
+            else_reactions: builtElse,
           }
         : null,
-      reactions: builtReactions,
+      reactions: conditionNode ? builtPre : builtAll,
     };
   }
 
   async function handleDryRun() {
     setErrorMsg(null);
     try {
-      const { triggerNode: root, conditionNode, orderedReactions } = compileGraph(nodes, edges);
+      const { triggerNode: root, conditionNode, allReactions } = compileGraph(nodes, edges);
       const draft = buildDraftPayload();
 
       try {
@@ -398,7 +602,7 @@ function StudioInner({ catalog, theme, onCreate }: WorkflowStudioViewProps) {
       const ids = [
         root.id,
         ...(conditionNode ? [conditionNode.id] : []),
-        ...orderedReactions.map((r) => r.id),
+        ...allReactions.map((r) => r.id),
       ];
 
       setTesting(true);
@@ -441,9 +645,23 @@ function StudioInner({ catalog, theme, onCreate }: WorkflowStudioViewProps) {
     try {
       const draft = buildDraftPayload();
       setSubmitting(true);
-      await onCreate(draft);
+      if (editingWorkflow && onUpdate) {
+        await onUpdate(editingWorkflow.id, {
+          name: draft.name,
+          description: draft.description,
+          enabled: editingWorkflow.enabled,
+          trigger: draft.trigger,
+          condition: draft.condition,
+          clear_condition: draft.condition === null,
+          reactions: draft.reactions,
+        });
+      } else {
+        await onCreate(draft);
+      }
     } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : 'Impossible de créer la routine.');
+      setErrorMsg(
+        err instanceof Error ? err.message : "Impossible d'enregistrer la routine.",
+      );
     } finally {
       setSubmitting(false);
     }
@@ -461,6 +679,12 @@ function StudioInner({ catalog, theme, onCreate }: WorkflowStudioViewProps) {
         />
 
         <div className="studio-actions">
+          {editingWorkflow && onCancelEdit && (
+            <button type="button" className="ghost-btn" onClick={onCancelEdit}>
+              Nouveau
+            </button>
+          )}
+
           <button
             type="button"
             className="ghost-btn"
@@ -484,7 +708,11 @@ function StudioInner({ catalog, theme, onCreate }: WorkflowStudioViewProps) {
           </button>
 
           <button type="submit" className="primary-btn" disabled={submitting}>
-            {submitting ? 'Enregistrement...' : 'Enregistrer'}
+            {submitting
+              ? 'Enregistrement...'
+              : editingWorkflow
+                ? 'Mettre à jour'
+                : 'Enregistrer'}
           </button>
         </div>
       </form>
@@ -678,21 +906,39 @@ function StudioInner({ catalog, theme, onCreate }: WorkflowStudioViewProps) {
                   </select>
                 </div>
 
-                {selectedNode.data.operator !== 'exists' && (
-                  <div className="form-group" style={{ marginBottom: 0 }}>
-                    <label className="form-label" htmlFor="dr-cond-val">
-                      Valeur
-                    </label>
-                    <input
-                      id="dr-cond-val"
-                      className="form-input"
-                      value={selectedNode.data.value}
-                      onChange={(e) =>
-                        updateNodeData(selectedNode.id, { value: e.target.value })
-                      }
-                    />
-                  </div>
-                )}
+                {selectedNode.data.operator !== 'exists' &&
+                  selectedNode.data.operator !== 'is_empty' && (
+                    <div className="form-group" style={{ marginBottom: 0 }}>
+                      <label className="form-label" htmlFor="dr-cond-val">
+                        Valeur
+                      </label>
+                      <input
+                        id="dr-cond-val"
+                        className="form-input"
+                        value={selectedNode.data.value}
+                        onChange={(e) =>
+                          updateNodeData(selectedNode.id, { value: e.target.value })
+                        }
+                      />
+                    </div>
+                  )}
+
+                <div className="token-row">
+                  <button
+                    type="button"
+                    className="token-chip"
+                    onClick={() => handleQuickAppend(selectedNode.id, 'true')}
+                  >
+                    + Branche ALORS
+                  </button>
+                  <button
+                    type="button"
+                    className="token-chip"
+                    onClick={() => handleQuickAppend(selectedNode.id, 'false')}
+                  >
+                    + Branche SINON
+                  </button>
+                </div>
 
                 <button
                   type="button"
@@ -816,7 +1062,7 @@ function StudioInner({ catalog, theme, onCreate }: WorkflowStudioViewProps) {
 export function WorkflowStudioView(props: WorkflowStudioViewProps) {
   return (
     <ReactFlowProvider>
-      <StudioInner {...props} />
+      <StudioInner key={props.editingWorkflow?.id ?? 'new'} {...props} />
     </ReactFlowProvider>
   );
 }

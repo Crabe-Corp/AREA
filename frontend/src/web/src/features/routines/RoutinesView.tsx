@@ -1,5 +1,9 @@
 import { useState } from 'react';
-import { formatServiceLabel, resolveServiceIcon } from '../../data/seedData';
+import {
+  collectWorkflowReactions,
+  formatServiceLabel,
+  resolveServiceIcon,
+} from '../../data/seedData';
 import type { WorkflowResponse } from '../../types/api';
 import { ArrowRightIcon, PlusIcon, ServiceGlyph } from '../../components/ui/Icons';
 
@@ -7,6 +11,7 @@ interface RoutinesViewProps {
   workflows: WorkflowResponse[];
   onToggleWorkflow: (workflow: WorkflowResponse) => void;
   onSimulateWorkflow: (workflow: WorkflowResponse) => void;
+  onEditWorkflow: (workflow: WorkflowResponse) => void;
   onDeleteWorkflow: (workflowId: string) => void;
   onOpenBuilder: () => void;
 }
@@ -15,6 +20,7 @@ export function RoutinesView({
   workflows,
   onToggleWorkflow,
   onSimulateWorkflow,
+  onEditWorkflow,
   onDeleteWorkflow,
   onOpenBuilder,
 }: RoutinesViewProps) {
@@ -80,7 +86,7 @@ export function RoutinesView({
                     <ArrowRightIcon />
                   </span>
                   <span>
-                    {wf.reactions
+                    {collectWorkflowReactions(wf)
                       .map((r) => `${formatServiceLabel(r.service)} (${r.reaction})`)
                       .join(' → ')}
                   </span>
@@ -89,6 +95,13 @@ export function RoutinesView({
             </div>
 
             <div className="routine-controls">
+              <button
+                type="button"
+                className="ghost-btn"
+                onClick={() => onEditWorkflow(wf)}
+              >
+                Modifier
+              </button>
               <button
                 type="button"
                 className="ghost-btn"

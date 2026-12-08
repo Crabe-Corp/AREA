@@ -1,8 +1,11 @@
 import type {
+  ConditionSpec,
   ExecutionLogResponse,
+  ReactionSpec,
   ServiceConnectionStatus,
   ServiceIconName,
   ServiceItem,
+  TriggerSpec,
   UserProfileResponse,
   WorkflowResponse,
   WorkflowTemplate,
@@ -256,6 +259,55 @@ export function buildReactionConfig(
     return { job_name: cleanTarget || 'solar-staging-deploy' };
   }
   return { target: cleanTarget, content: cleanTpl };
+}
+
+export function extractTriggerTarget(trigger: TriggerSpec): string {
+  const cfg = trigger.config ?? {};
+  if (typeof cfg.owner === 'string' && typeof cfg.repo === 'string') {
+    return `${cfg.owner}/${cfg.repo}`;
+  }
+  const scalar =
+    cfg.channel_id ??
+    cfg.cron ??
+    cfg.interval_sec ??
+    cfg.database_id ??
+    cfg.job_name ??
+    cfg.folder ??
+    cfg.source;
+  return scalar !== undefined && scalar !== null ? String(scalar) : '';
+}
+
+export function extractReactionFields(reaction: ReactionSpec): {
+  target: string;
+  template: string;
+} {
+  const cfg = reaction.config ?? {};
+  const target =
+    typeof cfg.owner === 'string' && typeof cfg.repo === 'string'
+      ? `${cfg.owner}/${cfg.repo}`
+      : String(
+          cfg.channel_id ??
+            cfg.to ??
+            cfg.database_id ??
+            cfg.job_name ??
+            cfg.target ??
+            '',
+        );
+  const template = String(
+    cfg.content ?? cfg.body ?? cfg.title ?? cfg.summary ?? '{{ trigger.title }}',
+  );
+  return { target, template };
+}
+
+export function collectWorkflowReactions(workflow: {
+  reactions: ReactionSpec[];
+  condition?: ConditionSpec | null;
+}): ReactionSpec[] {
+  return [
+    ...workflow.reactions,
+    ...(workflow.condition?.then_reactions ?? []),
+    ...(workflow.condition?.else_reactions ?? []),
+  ];
 }
 
 export const INITIAL_SERVICES: ServiceConnectionStatus[] = [

@@ -1,4 +1,8 @@
-import { DEFAULT_USER, SERVICE_DESCRIPTIONS } from './seedData';
+import {
+  DEFAULT_USER,
+  SERVICE_DESCRIPTIONS,
+  collectWorkflowReactions,
+} from './seedData';
 import type {
   ConditionSpec,
   ExecutionLogResponse,
@@ -12,6 +16,7 @@ import type {
   WorkflowCreateRequest,
   WorkflowResponse,
   WorkflowRunResponse,
+  WorkflowUpdateRequest,
 } from '../types/api';
 
 const MOCK_DB_STORAGE_KEY = 'solar_mock_postgres_v1';
@@ -693,6 +698,45 @@ export function mockDbListWorkflows(userId: string): WorkflowResponse[] {
     .map(rowToWorkflow);
 }
 
+export function mockDbGetWorkflow(userId: string, workflowId: string): WorkflowResponse {
+  const db = loadDb();
+  const area = db.areas.find((a) => a.id === workflowId && a.user_id === userId);
+  if (!area) {
+    throw new Error('Routine introuvable dans la table areas.');
+  }
+  return rowToWorkflow(area);
+}
+
+export function mockDbUpdateWorkflow(
+  userId: string,
+  workflowId: string,
+  payload: WorkflowUpdateRequest,
+): WorkflowResponse {
+  const db = loadDb();
+  const area = db.areas.find((a) => a.id === workflowId && a.user_id === userId);
+  if (!area) {
+    throw new Error('Routine introuvable dans la table areas.');
+  }
+
+  if (payload.name !== undefined) area.name = payload.name;
+  if (payload.description !== undefined) area.description = payload.description;
+  if (payload.enabled !== undefined) area.enabled = payload.enabled;
+  if (payload.trigger !== undefined) area.trigger = payload.trigger;
+  if (payload.clear_condition) {
+    area.condition = null;
+  } else if (payload.condition !== undefined) {
+    area.condition = payload.condition;
+  }
+  if (payload.reactions !== undefined) area.reactions = payload.reactions;
+  area.updated_at = new Date().toISOString();
+
+  for (const h of db.hooks) {
+    if (h.area_id === area.id) h.enabled = area.enabled;
+  }
+  saveDb(db);
+  return rowToWorkflow(area);
+}
+
 export function mockDbCreateWorkflow(
   userId: string,
   payload: WorkflowCreateRequest,
@@ -742,7 +786,7 @@ export function mockDbToggleWorkflow(userId: string, workflowId: string): Workfl
   if (nextEnabled) {
     const requiredServices = new Set<string>([
       area.trigger.service,
-      ...area.reactions.map((r) => r.service),
+      ...collectWorkflowReactions(area).map((r) => r.service),
     ]);
     for (const svcName of requiredServices) {
       if (svcName === 'schedule') continue;
@@ -794,7 +838,10 @@ export function mockDbSimulateRun(userId: string, workflowId: string): WorkflowR
     };
   }
 
-  const missingService = [area.trigger.service, ...area.reactions.map((r) => r.service)].find(
+  const missingService = [
+    area.trigger.service,
+    ...collectWorkflowReactions(area).map((r) => r.service),
+  ].find(
     (svcName) => {
       if (svcName === 'schedule') return false;
       const svc = db.services.find((s) => s.name === svcName);

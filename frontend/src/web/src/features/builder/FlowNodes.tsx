@@ -103,7 +103,8 @@ const ConditionFlowNodeComponent = ({
       <div className="flow-node-content">
         <p className="flow-node-title">Condition</p>
         <p className="flow-node-sub">
-          {shortField} {data.operator} {data.operator !== 'exists' ? data.value : ''}
+          {shortField} {data.operator}{' '}
+          {data.operator !== 'exists' && data.operator !== 'is_empty' ? data.value : ''}
         </p>
       </div>
 

@@ -2,6 +2,7 @@ import {
   mockDbCreateWorkflow,
   mockDbDeleteUser,
   mockDbDeleteWorkflow,
+  mockDbGetWorkflow,
   mockDbListServices,
   mockDbListUserLogs,
   mockDbListWorkflows,
@@ -11,6 +12,7 @@ import {
   mockDbSetServiceConnection,
   mockDbSimulateRun,
   mockDbToggleWorkflow,
+  mockDbUpdateWorkflow,
   resetMockDatabase,
 } from '../../data/mockDatabase';
 import {
@@ -33,6 +35,7 @@ import type {
   WorkflowCreateRequest,
   WorkflowResponse,
   WorkflowRunResponse,
+  WorkflowUpdateRequest,
 } from '../../types/api';
 
 const ENV_API_BASE = (import.meta.env.VITE_API_BASE_URL as string | undefined) ?? '';
@@ -330,6 +333,51 @@ export async function createWorkflowRequest(
     if (shouldFallbackToMockDb(err)) {
       return {
         workflow: mockDbCreateWorkflow(activeUserId(), payload),
+        pausedFallback: false,
+      };
+    }
+    throw err;
+  }
+}
+
+export async function getWorkflowRequest(workflowId: string): Promise<WorkflowResponse> {
+  try {
+    return await requestJson<WorkflowResponse>(`/api/v1/workflows/${workflowId}`);
+  } catch (err) {
+    if (shouldFallbackToMockDb(err)) {
+      return mockDbGetWorkflow(activeUserId(), workflowId);
+    }
+    throw err;
+  }
+}
+
+export async function updateWorkflowRequest(
+  workflowId: string,
+  payload: WorkflowUpdateRequest,
+): Promise<{ workflow: WorkflowResponse; pausedFallback: boolean }> {
+  try {
+    const updated = await requestJson<WorkflowResponse>(`/api/v1/workflows/${workflowId}`, {
+      method: 'PATCH',
+      body: JSON.stringify(payload),
+    });
+    return { workflow: updated, pausedFallback: false };
+  } catch (err) {
+    if (err instanceof PreflightHttpError) {
+      const onlyRuntimeInfraIssues = err.report.blocking_errors.every(
+        (issue) => issue.layer === 'health' || issue.layer === 'credentials',
+      );
+      if (onlyRuntimeInfraIssues && payload.enabled !== false) {
+        const paused = await requestJson<WorkflowResponse>(`/api/v1/workflows/${workflowId}`, {
+          method: 'PATCH',
+          body: JSON.stringify({ ...payload, enabled: false }),
+        });
+        return { workflow: paused, pausedFallback: true };
+      }
+      throw err;
+    }
+    if (shouldFallbackToMockDb(err)) {
+      return {
+        workflow: mockDbUpdateWorkflow(activeUserId(), workflowId, payload),
         pausedFallback: false,
       };
     }
