@@ -70,9 +70,13 @@ jobs:
               });
             }
             if (reviewers.length || teams.length) {
-              await github.rest.pulls.requestReviewers({
+              const { data: res } = await github.rest.pulls.requestReviewers({
                 owner, repo, pull_number: pr.number, reviewers, team_reviewers: teams,
               });
+              // GitHub silently drops some users instead of failing: make it visible.
+              const got = res.requested_reviewers.map((u) => u.login);
+              const dropped = reviewers.filter((r) => !got.includes(r));
+              if (dropped.length) core.warning(`GitHub ignored review request for: ${dropped.join(', ')}`);
             }
 
             await core.summary
