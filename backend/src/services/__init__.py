@@ -1,3 +1,8 @@
+from src.services.hook_service import (
+    HookConfigurationError,
+    HookNotFoundError,
+    HookService,
+)
 from src.services.workflow_service import (
     WorkflowNotFoundError,
     WorkflowPreflightFailedError,
@@ -5,6 +10,9 @@ from src.services.workflow_service import (
 )
 
 __all__ = [
+    "HookConfigurationError",
+    "HookNotFoundError",
+    "HookService",
     "WorkflowNotFoundError",
     "WorkflowPreflightFailedError",
     "WorkflowService",

@@ -3,7 +3,9 @@ from fastapi import FastAPI
 from src.routes.about import router as about_router
 from src.routes.auth import router as auth_router
 from src.routes.health import router as health_router
+from src.routes.hooks import router as hooks_router
 from src.routes.services import router as services_router
+from src.routes.webhooks import router as webhooks_router
 from src.routes.workflows import router as workflows_router
 
 ROUTERS = [
@@ -12,6 +14,8 @@ ROUTERS = [
     auth_router,
     services_router,
     workflows_router,
+    hooks_router,
+    webhooks_router,
 ]
 
 
