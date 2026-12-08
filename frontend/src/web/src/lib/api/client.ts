@@ -1,14 +1,30 @@
 import {
+  mockDbCreateWorkflow,
+  mockDbDeleteUser,
+  mockDbDeleteWorkflow,
+  mockDbListServices,
+  mockDbListUserLogs,
+  mockDbListWorkflows,
+  mockDbLogin,
+  mockDbOidcLogin,
+  mockDbRegister,
+  mockDbSetServiceConnection,
+  mockDbSimulateRun,
+  mockDbToggleWorkflow,
+  resetMockDatabase,
+} from '../../data/mockDatabase';
+import {
   DEFAULT_USER,
   FALLBACK_SERVICE_CATALOG,
-  INITIAL_SERVICES,
-  INITIAL_WORKFLOWS,
+  SERVICE_DESCRIPTIONS,
 } from '../../data/seedData';
 import type {
   AboutResponse,
   BackendSyncMode,
+  ExecutionLogResponse,
   LoginRequest,
   OAuthAuthorizeResponse,
+  PreflightReport,
   RegisterRequest,
   ServiceConnectionStatus,
   ServiceItem,
@@ -16,6 +32,7 @@ import type {
   UserProfileResponse,
   WorkflowCreateRequest,
   WorkflowResponse,
+  WorkflowRunResponse,
 } from '../../types/api';
 
 const ENV_API_BASE = (import.meta.env.VITE_API_BASE_URL as string | undefined) ?? '';
@@ -53,7 +70,11 @@ export function getStoredUser(): UserProfileResponse | null {
   if (!raw) return DEFAULT_USER;
   if (raw === 'logged_out') return null;
   try {
-    return JSON.parse(raw) as UserProfileResponse;
+    const parsed = JSON.parse(raw) as UserProfileResponse;
+    if (parsed.id === '00000000-0000-4000-8000-000000000001') {
+      return { ...parsed, id: DEFAULT_USER.id };
+    }
+    return parsed;
   } catch {
     return DEFAULT_USER;
   }
@@ -67,20 +88,44 @@ export function setStoredUser(user: UserProfileResponse | null): void {
   }
 }
 
-class EndpointPendingError extends Error {
-  constructor() {
-    super('Endpoint OpenAPI en attente (HTTP 501)');
+function activeUserId(): string {
+  return getStoredUser()?.id ?? DEFAULT_USER.id;
+}
+
+class BackendUnavailableError extends Error {
+  status: number;
+  constructor(status: number, message: string) {
+    super(message);
+    this.status = status;
   }
+}
+
+class PreflightHttpError extends Error {
+  report: PreflightReport;
+  constructor(report: PreflightReport) {
+    const firstMsg =
+      report.blocking_errors[0]?.message ?? 'La validation pré-vol du workflow a échoué.';
+    super(firstMsg);
+    this.report = report;
+  }
+}
+
+function shouldFallbackToMockDb(err: unknown): boolean {
+  return err instanceof BackendUnavailableError || err instanceof TypeError;
 }
 
 async function requestJson<T>(path: string, init?: RequestInit): Promise<T> {
   const token = getStoredToken();
+  const currentUser = getStoredUser();
   const headers = new Headers(init?.headers);
   if (!headers.has('Content-Type') && init?.body) {
     headers.set('Content-Type', 'application/json');
   }
   if (token) {
     headers.set('Authorization', `Bearer ${token}`);
+  }
+  if (currentUser?.id) {
+    headers.set('X-User-Id', currentUser.id);
   }
 
   const base = getApiBaseUrl();
@@ -89,8 +134,21 @@ async function requestJson<T>(path: string, init?: RequestInit): Promise<T> {
     headers,
   });
 
-  if (response.status === 501) {
-    throw new EndpointPendingError();
+  if (response.status >= 500) {
+    throw new BackendUnavailableError(
+      response.status,
+      `Endpoint indisponible ou en attente (HTTP ${response.status})`,
+    );
+  }
+
+  if (response.status === 422) {
+    const payload = (await response.json().catch(() => null)) as
+      | (PreflightReport & { detail?: string })
+      | null;
+    if (payload && Array.isArray(payload.blocking_errors)) {
+      throw new PreflightHttpError(payload);
+    }
+    throw new Error(payload?.detail ?? 'Données du workflow invalides (HTTP 422).');
   }
 
   if (!response.ok) {
@@ -101,7 +159,32 @@ async function requestJson<T>(path: string, init?: RequestInit): Promise<T> {
   return (await response.json()) as T;
 }
 
-/* Enrichit /about.json avec le catalogue moteur local tant que les connecteurs back renvoient services=[] */
+function mergeCatalogWithFallback(discovered: ServiceItem[]): ServiceItem[] {
+  const byName = new Map<string, ServiceItem>();
+  for (const fallback of FALLBACK_SERVICE_CATALOG) {
+    byName.set(fallback.name, fallback);
+  }
+  for (const live of discovered) {
+    const existing = byName.get(live.name);
+    if (!existing) {
+      byName.set(live.name, live);
+      continue;
+    }
+    byName.set(live.name, {
+      ...existing,
+      actions: live.actions.map((a) => {
+        const fbAct = existing.actions.find((x) => x.name === a.name);
+        return { ...fbAct, ...a, outputFields: fbAct?.outputFields };
+      }),
+      reactions: live.reactions.map((r) => {
+        const fbReact = existing.reactions.find((x) => x.name === r.name);
+        return { ...fbReact, ...r, defaultConfig: fbReact?.defaultConfig };
+      }),
+    });
+  }
+  return Array.from(byName.values());
+}
+
 export async function fetchDiscoveryCatalog(): Promise<{
   services: ServiceItem[];
   syncMode: BackendSyncMode;
@@ -109,12 +192,22 @@ export async function fetchDiscoveryCatalog(): Promise<{
   clientHost: string | null;
 }> {
   try {
-    const about = await requestJson<AboutResponse>('/about.json');
-    const services =
-      about.server.services.length > 0 ? about.server.services : FALLBACK_SERVICE_CATALOG;
+    const [about] = await Promise.all([
+      requestJson<AboutResponse>('/about.json'),
+      requestJson<{ status: string }>('/health'),
+    ]);
+
+    let dbReachable = false;
+    try {
+      await requestJson<WorkflowResponse[]>('/api/v1/workflows');
+      dbReachable = true;
+    } catch {
+      dbReachable = false;
+    }
+
     return {
-      services,
-      syncMode: about.server.services.length > 0 ? 'live' : 'contract-mock',
+      services: mergeCatalogWithFallback(about.server.services),
+      syncMode: dbReachable ? 'live-db' : 'live-seed',
       serverTime: about.server.current_time,
       clientHost: about.client.host,
     };
@@ -130,45 +223,152 @@ export async function fetchDiscoveryCatalog(): Promise<{
 
 export async function fetchWorkflows(): Promise<{
   items: WorkflowResponse[];
-  syncMode: BackendSyncMode;
+  fromBackend: boolean;
 }> {
   try {
     const items = await requestJson<WorkflowResponse[]>('/api/v1/workflows');
-    return { items, syncMode: 'live' };
+    return { items, fromBackend: true };
   } catch (err) {
-    return {
-      items: INITIAL_WORKFLOWS,
-      syncMode: err instanceof EndpointPendingError ? 'contract-mock' : 'offline',
-    };
+    if (!shouldFallbackToMockDb(err)) {
+      throw err;
+    }
+    return { items: mockDbListWorkflows(activeUserId()), fromBackend: false };
   }
+}
+
+function formatLogTimestamp(isoOrLabel: string): string {
+  const parsed = Date.parse(isoOrLabel);
+  if (Number.isNaN(parsed)) return isoOrLabel;
+  const diffMin = Math.max(0, Math.round((Date.now() - parsed) / 60_000));
+  if (diffMin < 1) return "À l'instant";
+  if (diffMin < 60) return `Il y a ${diffMin} min`;
+  const diffHours = Math.round(diffMin / 60);
+  if (diffHours < 24) return `Il y a ${diffHours} h`;
+  return new Date(parsed).toLocaleDateString('fr-FR', {
+    day: '2-digit',
+    month: 'short',
+    hour: '2-digit',
+    minute: '2-digit',
+  });
+}
+
+function summarizeLog(
+  log: ExecutionLogResponse,
+  workflowById: Map<string, WorkflowResponse>,
+): ExecutionLogResponse {
+  const wf = workflowById.get(log.area_id);
+  const areaName = log.area_name ?? wf?.name ?? 'Workflow Solar';
+  let summary = log.summary;
+  if (!summary) {
+    if (log.status === 'failed') {
+      summary = log.error_message ?? `Échec sur « ${areaName} »`;
+    } else {
+      const payloadTitle =
+        (log.trigger_payload?.subject as string | undefined) ??
+        (log.trigger_payload?.title as string | undefined);
+      summary = payloadTitle
+        ? `${areaName} · ${payloadTitle}`
+        : `${areaName} (${log.steps_count} étape${log.steps_count > 1 ? 's' : ''})`;
+    }
+  }
+  return {
+    ...log,
+    area_name: areaName,
+    summary,
+    executed_at: formatLogTimestamp(log.executed_at),
+  };
+}
+
+export async function fetchExecutionLogs(
+  workflows: WorkflowResponse[],
+  fromBackend = false,
+): Promise<ExecutionLogResponse[]> {
+  const byId = new Map(workflows.map((w) => [w.id, w]));
+
+  if (fromBackend && workflows.length > 0) {
+    try {
+      const batches = await Promise.all(
+        workflows.slice(0, 8).map((wf) =>
+          requestJson<ExecutionLogResponse[]>(`/api/v1/workflows/${wf.id}/logs?limit=5`),
+        ),
+      );
+      const merged = batches
+        .flat()
+        .sort((a, b) => Date.parse(b.executed_at) - Date.parse(a.executed_at));
+      return merged.slice(0, 20).map((row) => summarizeLog(row, byId));
+    } catch {
+      // Bascule sur la table execution_logs mockée
+    }
+  }
+
+  return mockDbListUserLogs(activeUserId()).map((row) => summarizeLog(row, byId));
 }
 
 export async function createWorkflowRequest(
   payload: WorkflowCreateRequest,
-): Promise<WorkflowResponse> {
+): Promise<{ workflow: WorkflowResponse; pausedFallback: boolean }> {
   try {
-    return await requestJson<WorkflowResponse>('/api/v1/workflows', {
+    const created = await requestJson<WorkflowResponse>('/api/v1/workflows', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+    return { workflow: created, pausedFallback: false };
+  } catch (err) {
+    if (err instanceof PreflightHttpError) {
+      const onlyRuntimeInfraIssues = err.report.blocking_errors.every(
+        (issue) => issue.layer === 'health' || issue.layer === 'credentials',
+      );
+      if (onlyRuntimeInfraIssues && payload.enabled !== false) {
+        const draftCreated = await requestJson<WorkflowResponse>('/api/v1/workflows', {
+          method: 'POST',
+          body: JSON.stringify({ ...payload, enabled: false }),
+        });
+        return { workflow: draftCreated, pausedFallback: true };
+      }
+      throw err;
+    }
+    if (shouldFallbackToMockDb(err)) {
+      return {
+        workflow: mockDbCreateWorkflow(activeUserId(), payload),
+        pausedFallback: false,
+      };
+    }
+    throw err;
+  }
+}
+
+export async function preflightDraftRequest(
+  payload: WorkflowCreateRequest,
+): Promise<PreflightReport> {
+  try {
+    return await requestJson<PreflightReport>('/api/v1/workflows/preflight?verify_live=false', {
       method: 'POST',
       body: JSON.stringify(payload),
     });
   } catch (err) {
-    if (!(err instanceof EndpointPendingError) && err instanceof TypeError === false) {
-      throw err;
+    if (shouldFallbackToMockDb(err)) {
+      return { ok: true, blocking_errors: [], warnings: [] };
     }
-    const now = new Date().toISOString();
-    return {
-      id: crypto.randomUUID(),
-      user_id: DEFAULT_USER.id,
-      name: payload.name,
-      description: payload.description ?? '',
-      enabled: payload.enabled ?? true,
-      pinnedHome: true,
-      trigger: payload.trigger,
-      condition: payload.condition ?? null,
-      reactions: payload.reactions,
-      created_at: now,
-      updated_at: now,
-    };
+    throw err;
+  }
+}
+
+export async function dryRunWorkflowRequest(
+  workflowId: string,
+): Promise<WorkflowRunResponse> {
+  try {
+    return await requestJson<WorkflowRunResponse>(
+      `/api/v1/workflows/${workflowId}/dry-run`,
+      {
+        method: 'POST',
+        body: JSON.stringify({}),
+      },
+    );
+  } catch (err) {
+    if (shouldFallbackToMockDb(err)) {
+      return mockDbSimulateRun(activeUserId(), workflowId);
+    }
+    throw err;
   }
 }
 
@@ -179,28 +379,42 @@ export async function toggleWorkflowRequest(
     return await requestJson<WorkflowResponse>(`/api/v1/workflows/${workflow.id}/toggle`, {
       method: 'POST',
     });
-  } catch {
-    return {
-      ...workflow,
-      enabled: !workflow.enabled,
-      updated_at: new Date().toISOString(),
-    };
+  } catch (err) {
+    if (shouldFallbackToMockDb(err)) {
+      return mockDbToggleWorkflow(activeUserId(), workflow.id);
+    }
+    throw err;
   }
 }
 
 export async function deleteWorkflowRequest(workflowId: string): Promise<void> {
   try {
     await requestJson(`/api/v1/workflows/${workflowId}`, { method: 'DELETE' });
-  } catch {
-    return;
+  } catch (err) {
+    if (shouldFallbackToMockDb(err)) {
+      mockDbDeleteWorkflow(activeUserId(), workflowId);
+      return;
+    }
+    throw err;
   }
+}
+
+export async function resetBackendSeedRequest(): Promise<Record<string, number>> {
+  return resetMockDatabase();
 }
 
 export async function fetchServicesStatus(): Promise<ServiceConnectionStatus[]> {
   try {
-    return await requestJson<ServiceConnectionStatus[]>('/api/v1/services');
-  } catch {
-    return INITIAL_SERVICES;
+    const items = await requestJson<ServiceConnectionStatus[]>('/api/v1/services');
+    return items.map((srv) => ({
+      ...srv,
+      description: srv.description ?? SERVICE_DESCRIPTIONS[srv.service],
+    }));
+  } catch (err) {
+    if (!shouldFallbackToMockDb(err)) {
+      throw err;
+    }
+    return mockDbListServices(activeUserId());
   }
 }
 
@@ -210,14 +424,11 @@ export async function toggleServiceConnection(
   if (current.connected) {
     try {
       await requestJson(`/api/v1/services/${current.service}`, { method: 'DELETE' });
-    } catch {
-      // Bascule locale lorsque l'endpoint renvoie 501 ou hors-ligne
+      return { ...current, connected: false, account_hint: 'Non connecté' };
+    } catch (err) {
+      if (!shouldFallbackToMockDb(err)) throw err;
+      return mockDbSetServiceConnection(activeUserId(), current.service, false);
     }
-    return {
-      ...current,
-      connected: false,
-      account_hint: 'Non connecté',
-    };
   }
 
   try {
@@ -227,15 +438,11 @@ export async function toggleServiceConnection(
     if (auth.authorization_url.startsWith('http')) {
       window.open(auth.authorization_url, '_blank', 'noopener,noreferrer');
     }
-  } catch {
-    // Bascule locale lorsque l'endpoint renvoie 501 ou hors-ligne
+    return { ...current, connected: true, account_hint: 'Connecté' };
+  } catch (err) {
+    if (!shouldFallbackToMockDb(err)) throw err;
+    return mockDbSetServiceConnection(activeUserId(), current.service, true);
   }
-
-  return {
-    ...current,
-    connected: true,
-    account_hint: 'alex@solar.epitech.eu',
-  };
 }
 
 export async function loginUser(
@@ -251,18 +458,35 @@ export async function loginUser(
     setStoredUser(profile);
     return { user: profile, simulated: false };
   } catch (err) {
-    if (!(err instanceof EndpointPendingError) && err instanceof TypeError === false) {
+    if (!shouldFallbackToMockDb(err)) {
       throw err;
     }
-    setStoredToken('demo-jwt-area');
-    const localName = payload.email.split('@')[0] || 'Alex';
-    const fallbackUser: UserProfileResponse = {
-      ...DEFAULT_USER,
-      name: localName.charAt(0).toUpperCase() + localName.slice(1),
-      email: payload.email,
-    };
-    setStoredUser(fallbackUser);
-    return { user: fallbackUser, simulated: true };
+    const profile = mockDbLogin(payload);
+    setStoredToken(`mock-jwt-${profile.id}`);
+    setStoredUser(profile);
+    return { user: profile, simulated: true };
+  }
+}
+
+export async function loginOidcUser(
+  provider: 'github' | 'google',
+): Promise<UserProfileResponse> {
+  try {
+    const tokens = await requestJson<TokenResponse>(
+      `/api/v1/auth/oidc/${provider}?code=dev&state=solar`,
+    );
+    setStoredToken(tokens.access_token);
+    const profile = await requestJson<UserProfileResponse>('/api/v1/auth/me');
+    setStoredUser(profile);
+    return profile;
+  } catch (err) {
+    if (!shouldFallbackToMockDb(err)) {
+      throw err;
+    }
+    const profile = mockDbOidcLogin(provider);
+    setStoredToken(`mock-oidc-${provider}-${profile.id}`);
+    setStoredUser(profile);
+    return profile;
   }
 }
 
@@ -276,28 +500,22 @@ export async function registerUser(
     });
     return await loginUser({ email: payload.email, password: payload.password });
   } catch (err) {
-    if (!(err instanceof EndpointPendingError) && err instanceof TypeError === false) {
+    if (!shouldFallbackToMockDb(err)) {
       throw err;
     }
-    setStoredToken('demo-jwt-area');
-    const createdUser: UserProfileResponse = {
-      ...DEFAULT_USER,
-      id: crypto.randomUUID(),
-      name: payload.name,
-      email: payload.email,
-      locale: payload.locale ?? 'fr',
-      created_at: new Date().toISOString(),
-    };
-    setStoredUser(createdUser);
-    return { user: createdUser, simulated: true };
+    const profile = mockDbRegister(payload);
+    setStoredToken(`mock-jwt-${profile.id}`);
+    setStoredUser(profile);
+    return { user: profile, simulated: true };
   }
 }
 
 export async function deleteAccountRequest(): Promise<void> {
+  const uid = activeUserId();
   try {
     await requestJson('/api/v1/auth/me', { method: 'DELETE' });
   } catch {
-    // Nettoyage local assuré même si DELETE /me renvoie 501 ou hors-ligne
+    mockDbDeleteUser(uid);
   } finally {
     setStoredToken(null);
     setStoredUser(null);
