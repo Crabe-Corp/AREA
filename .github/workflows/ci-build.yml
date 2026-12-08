@@ -29,16 +29,8 @@ jobs:
       - name: Validate docker-compose.yml syntax
         run: docker compose config --quiet
 
-      - name: Build API, Discord and GitHub connector images
-        run: docker compose build api svc_discord svc_github
-
-      - name: Build Web image (if ./web/package.json exists)
-        run: |
-          if [ -f "web/package.json" ]; then
-            docker compose build client_web
-          else
-            echo "./web/package.json non encore présent — build client_web ignoré pour le moment."
-          fi
+      - name: Build API, connector and Web images
+        run: docker compose build api svc_discord svc_github client_web
 
       - name: Start stack & smoke test API
         run: |

@@ -83,41 +83,26 @@ jobs:
 
   test-web:
     runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: ./frontend/src/web
     steps:
       - name: Checkout repository
         uses: actions/checkout@v5
 
-      - name: Check if ./web/package.json exists
-        id: check_web
-        run: |
-          if [ -f "web/package.json" ]; then
-            echo "exists=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "exists=false" >> "$GITHUB_OUTPUT"
-            echo "./web/package.json non encore présent — tests Web ignorés pour le moment."
-          fi
-
       - name: Setup Node.js 22
-        if: steps.check_web.outputs.exists == 'true'
         uses: actions/setup-node@v4
         with:
           node-version: "22"
           cache: "npm"
-          cache-dependency-path: web/package-lock.json
+          cache-dependency-path: frontend/src/web/package-lock.json
 
-      - name: Install & Run Web Tests
-        if: steps.check_web.outputs.exists == 'true'
-        working-directory: ./web
+      - name: Install & Run Web Tests (Vitest)
         env:
           CI: "true"
         run: |
           npm ci
-          if node -e 'const p = require("./package.json"); process.exit(p.scripts && p.scripts.test ? 0 : 1)'; then
-            npm test
-          else
-            echo "Aucun script 'test' défini dans web/package.json — vérification via npm run build."
-            npm run build
-          fi
+          npm test
 
   test-mobile:
     runs-on: ubuntu-latest

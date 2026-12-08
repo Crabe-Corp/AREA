@@ -23,43 +23,36 @@ jobs:
           src: "./backend ./services/discord ./services/github"
           args: "check --output-format=github"
 
+      - name: Check Python formatting with Ruff
+        uses: astral-sh/ruff-action@v3
+        with:
+          version: "0.17.6"
+          src: "./backend ./services/discord ./services/github"
+          args: "format --check --diff"
+
   lint-web:
     runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: ./frontend/src/web
     steps:
       - name: Checkout repository
         uses: actions/checkout@v5
 
-      - name: Check if ./web exists
-        id: check_web
-        run: |
-          if [ -f "web/package.json" ]; then
-            echo "exists=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "exists=false" >> "$GITHUB_OUTPUT"
-            echo "Dossier ./web non encore présent — job ignoré pour le moment."
-          fi
-
       - name: Setup Node.js 22
-        if: steps.check_web.outputs.exists == 'true'
         uses: actions/setup-node@v4
         with:
           node-version: "22"
           cache: "npm"
-          cache-dependency-path: web/package-lock.json
+          cache-dependency-path: frontend/src/web/package-lock.json
 
-      - name: Install & Lint Web
-        if: steps.check_web.outputs.exists == 'true'
-        working-directory: ./web
+      - name: Install & Lint Web (tsc strict)
         run: |
           npm ci
-          if npm run | grep -q " lint"; then
-            npm run lint
-          else
-            npx tsc --noEmit
-          fi
+          npm run lint --if-present
+          npx tsc --noEmit
 
       - name: Verify CrabeAPI integration & compile Web (Vite guard)
-        working-directory: ./frontend/src/web
         run: |
           node -e '
             const fs = require("node:fs");
@@ -87,7 +80,6 @@ jobs:
               fail("vite.config.ts must keep enforceCrabeApiIntegration().");
             }
           '
-          npm ci
           npm run build
 
   lint-mobile:
@@ -103,7 +95,7 @@ jobs:
             echo "exists=true" >> "$GITHUB_OUTPUT"
           else
             echo "exists=false" >> "$GITHUB_OUTPUT"
-            echo "Dossier ./mobile non encore présent — job ignoré pour le moment."
+            echo "::notice title=Skipped::Dossier ./mobile non encore présent — job ignoré pour le moment."
           fi
 
       - name: Setup Flutter
@@ -133,7 +125,7 @@ jobs:
 
       - name: Lint Dockerfiles
         run: |
-          DOCKERFILES=$(find . -maxdepth 3 -iname "dockerfile*" -not -path "./poc/*" -not -path "./.git/*")
+          DOCKERFILES=$(find . -iname "dockerfile*" -not -path "./poc/*" -not -path "./.git/*" -not -path "*/node_modules/*")
           if [ -z "$DOCKERFILES" ]; then
             echo "Aucun Dockerfile trouvé hors poc/."
             exit 0
@@ -141,3 +133,10 @@ jobs:
           echo "Analyse des Dockerfiles :"
           echo "$DOCKERFILES"
           ./hadolint --failure-threshold error $DOCKERFILES
+
+  summary:
+    if: always()
+    needs: [lint-backend, lint-web, lint-mobile, lint-docker]
+    uses: ./.github/workflows/_summary.yml
+    with:
+      results: ${{ toJSON(needs) }}
