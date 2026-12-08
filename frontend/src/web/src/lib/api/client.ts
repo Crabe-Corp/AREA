@@ -695,7 +695,8 @@ export async function toggleServiceConnection(
     const auth = await requestJson<OAuthAuthorizeResponse>(
       `/api/v1/services/${current.service}/authorize`,
     );
-    window.sessionStorage.setItem(
+    // localStorage: the callback lands in the noopener tab, which does not share sessionStorage.
+    window.localStorage.setItem(
       OAUTH_PENDING_KEY,
       JSON.stringify({ kind: 'service', target: current.service, state: auth.state }),
     );
@@ -781,20 +782,23 @@ export async function consumeOAuthCallbackFromUrl(): Promise<{
 } | null> {
   const params = new URLSearchParams(window.location.search);
   const code = params.get('code');
-  const state = params.get('state') ?? 'solar';
+  const state = params.get('state');
   if (!code) return null;
 
-  let pending: { kind?: string; target?: string } | null = null;
+  let pending: { kind?: string; target?: string; state?: string } | null = null;
   try {
-    const raw = window.sessionStorage.getItem(OAUTH_PENDING_KEY);
-    if (raw) pending = JSON.parse(raw) as { kind?: string; target?: string };
+    const raw = window.localStorage.getItem(OAUTH_PENDING_KEY);
+    if (raw) pending = JSON.parse(raw) as { kind?: string; target?: string; state?: string };
   } catch {
     pending = null;
   } finally {
-    window.sessionStorage.removeItem(OAUTH_PENDING_KEY);
+    window.localStorage.removeItem(OAUTH_PENDING_KEY);
   }
 
   window.history.replaceState(null, '', window.location.pathname);
+
+  // CSRF guard: only accept a callback for a flow this browser started.
+  if (!state || !pending?.state || pending.state !== state) return null;
 
   const dict = getDictionary();
   const explicitProvider = params.get('provider');
