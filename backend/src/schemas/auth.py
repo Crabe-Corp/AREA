@@ -1,7 +1,7 @@
 from datetime import datetime
 from uuid import UUID
 
-from pydantic import BaseModel, EmailStr, Field
+from pydantic import BaseModel, ConfigDict, EmailStr, Field
 
 
 class RegisterRequest(BaseModel):
@@ -11,6 +11,18 @@ class RegisterRequest(BaseModel):
     email: EmailStr = Field(..., examples=["lucas@epitech.eu"])
     password: str = Field(..., min_length=8, max_length=128)
     locale: str = Field(default="fr", pattern="^(fr|en)$")
+
+
+class VerifyEmailRequest(BaseModel):
+    """Email verification token payload (MVP-07)."""
+
+    token: str = Field(..., min_length=16)
+
+
+class ResendVerificationRequest(BaseModel):
+    """Request a new email verification link (MVP-07)."""
+
+    email: EmailStr = Field(..., examples=["lucas@epitech.eu"])
 
 
 class LoginRequest(BaseModel):
@@ -26,6 +38,12 @@ class RefreshRequest(BaseModel):
     refresh_token: str = Field(..., min_length=16)
 
 
+class LogoutRequest(BaseModel):
+    """Session revocation payload (MVP-07)."""
+
+    refresh_token: str = Field(..., min_length=16)
+
+
 class TokenResponse(BaseModel):
     """JWT access + refresh token pair."""
 
@@ -37,6 +55,8 @@ class TokenResponse(BaseModel):
 
 class UserProfileResponse(BaseModel):
     """Authenticated user profile."""
+
+    model_config = ConfigDict(from_attributes=True)
 
     id: UUID
     name: str
