@@ -141,8 +141,9 @@ class PreflightHttpError extends Error {
   }
 }
 
+// Only "endpoint not implemented yet" (501) or no network: a real 5xx must surface, or writes land in the mock and vanish.
 function shouldFallbackToMockDb(err: unknown): boolean {
-  return err instanceof BackendUnavailableError || err instanceof TypeError;
+  return (err instanceof BackendUnavailableError && err.status === 501) || err instanceof TypeError;
 }
 
 async function tryRefreshAccessToken(): Promise<boolean> {
