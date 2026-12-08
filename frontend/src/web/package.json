@@ -10,9 +10,11 @@
     "preview": "vite preview --port 3000"
   },
   "dependencies": {
+    "@types/three": "^0.187.0",
     "@xyflow/react": "^13.0.3",
     "react": "^19.1.0",
-    "react-dom": "^19.1.0"
+    "react-dom": "^19.1.0",
+    "three": "^0.187.0"
   },
   "devDependencies": {
     "@types/react": "^19.1.0",

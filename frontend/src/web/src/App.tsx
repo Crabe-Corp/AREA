@@ -84,6 +84,9 @@ const LoginPage = lazy(() =>
 const RegisterPage = lazy(() =>
   import('./features/auth/RegisterPage').then((m) => ({ default: m.RegisterPage })),
 );
+const SunBackground = lazy(() =>
+  import('./components/ui/SunBackground').then((m) => ({ default: m.SunBackground })),
+);
 
 const NAV_TAB_IDS: Exclude<NavTab, 'settings'>[] = [
   'accueil',
@@ -507,18 +510,25 @@ export default function App() {
   }
 
   const isStudio = route === 'builder';
+  const isHome = route === 'accueil';
   const headerMeta =
     route !== 'accueil' && route !== 'builder' ? dict.routes.headers[route] : null;
 
   return (
-    <div className="app-shell">
+    <div className={`app-shell ${isHome ? 'is-home-sun' : ''}`}>
       <a href="#main-content" className="skip-link">
         {dict.nav.skipToContent}
       </a>
 
-      <div className={`orbit-backdrop ${orbitClass}`} aria-hidden="true">
-        <OrbitBackdropSvg />
-      </div>
+      {isHome ? (
+        <Suspense fallback={null}>
+          <SunBackground theme={theme} reducedMotion={a11y.reducedMotion} />
+        </Suspense>
+      ) : (
+        <div className={`orbit-backdrop ${orbitClass}`} aria-hidden="true">
+          <OrbitBackdropSvg />
+        </div>
+      )}
 
       <aside className="sidebar" aria-label={dict.nav.sidebarAria}>
         <div className="brand-row">
