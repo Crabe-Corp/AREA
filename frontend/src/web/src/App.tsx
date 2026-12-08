@@ -9,6 +9,8 @@ import {
   ThemeIcon,
 } from './components/ui/Icons';
 import { StatusBadge } from './components/ui/StatusBadge';
+import { SunControls } from './components/ui/SunControls';
+import { DEFAULT_SUN_CONFIG, type SunConfig } from './components/ui/SunBackground';
 import {
   getFallbackServiceCatalog,
   getInitialLogs,
@@ -149,6 +151,19 @@ export default function App() {
   const [logs, setLogs] = useState<ExecutionLogResponse[]>(() => getInitialLogs(locale));
   const [showNotifications, setShowNotifications] = useState(false);
   const [editingWorkflow, setEditingWorkflow] = useState<WorkflowResponse | null>(null);
+  const [sunConfig, setSunConfig] = useState<SunConfig>(() => {
+    try {
+      const raw = window.localStorage.getItem('solar_sun_config');
+      if (raw) return { ...DEFAULT_SUN_CONFIG, ...(JSON.parse(raw) as Partial<SunConfig>) };
+    } catch {
+      // config invalide ignorée
+    }
+    return DEFAULT_SUN_CONFIG;
+  });
+
+  useEffect(() => {
+    window.localStorage.setItem('solar_sun_config', JSON.stringify(sunConfig));
+  }, [sunConfig]);
 
   const catalog = useMemo(
     () => localizeServiceCatalog(rawCatalog, locale),
@@ -522,7 +537,11 @@ export default function App() {
 
       {isHome ? (
         <Suspense fallback={null}>
-          <SunBackground theme={theme} reducedMotion={a11y.reducedMotion} />
+          <SunBackground
+            theme={theme}
+            reducedMotion={a11y.reducedMotion}
+            config={sunConfig}
+          />
         </Suspense>
       ) : (
         <div className={`orbit-backdrop ${orbitClass}`} aria-hidden="true">
@@ -626,6 +645,7 @@ export default function App() {
               </div>
 
               <div className="header-actions">
+                {isHome && <SunControls config={sunConfig} onChange={setSunConfig} />}
                 <LanguageSwitchButton />
 
                 <button

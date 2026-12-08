@@ -2,38 +2,87 @@ import { useEffect, useRef } from 'react';
 import * as THREE from 'three';
 import type { ThemeMode } from '../../types/api';
 
-interface SunPalette {
-  dark: string;
-  mid: string;
-  bright: string;
-  hot: string;
-  corona: string;
-  ember: string;
-  glow: number;
-  starOpacity: number;
+export type SunPresetKey = 'classic' | 'blueGiant' | 'redDwarf' | 'eclipse';
+
+export interface SunPresetSpec {
+  id: SunPresetKey;
+  colors: {
+    dark: string;
+    mid: string;
+    bright: string;
+    hot: string;
+    corona: string;
+    ember: string;
+  };
+  eclipse: number;
+  defaultGlow: number;
 }
 
-const THEME_PALETTES: Record<ThemeMode, SunPalette> = {
-  dark: {
-    dark: '#2b0803',
-    mid: '#d43f00',
-    bright: '#ff9d1c',
-    hot: '#fff6cc',
-    corona: '#ff781f',
-    ember: '#ffb74d',
-    glow: 0.92,
-    starOpacity: 1.0,
+export const SUN_PRESETS: Record<SunPresetKey, SunPresetSpec> = {
+  classic: {
+    id: 'classic',
+    colors: {
+      dark: '#3b0702',
+      mid: '#d93800',
+      bright: '#ff9d1c',
+      hot: '#fff6cc',
+      corona: '#ff6a00',
+      ember: '#ffb74d',
+    },
+    eclipse: 0.0,
+    defaultGlow: 1.0,
   },
-  light: {
-    dark: '#7c2d12',
-    mid: '#ea580c',
-    bright: '#f59e0b',
-    hot: '#fffbeb',
-    corona: '#fb923c',
-    ember: '#f59e0b',
-    glow: 0.58,
-    starOpacity: 0.15,
+  blueGiant: {
+    id: 'blueGiant',
+    colors: {
+      dark: '#040d2b',
+      mid: '#0c4ab8',
+      bright: '#38bdf8',
+      hot: '#f0f9ff',
+      corona: '#3b82f6',
+      ember: '#7dd3fc',
+    },
+    eclipse: 0.0,
+    defaultGlow: 1.15,
   },
+  redDwarf: {
+    id: 'redDwarf',
+    colors: {
+      dark: '#1a0202',
+      mid: '#7f1108',
+      bright: '#e11d48',
+      hot: '#fda4af',
+      corona: '#dc2626',
+      ember: '#fb7185',
+    },
+    eclipse: 0.0,
+    defaultGlow: 0.9,
+  },
+  eclipse: {
+    id: 'eclipse',
+    colors: {
+      dark: '#020205',
+      mid: '#090910',
+      bright: '#f59e0b',
+      hot: '#ffffff',
+      corona: '#fbbf24',
+      ember: '#fde68a',
+    },
+    eclipse: 1.0,
+    defaultGlow: 1.35,
+  },
+};
+
+export interface SunConfig {
+  preset: SunPresetKey;
+  rotationSpeed: number;
+  glowIntensity: number;
+}
+
+export const DEFAULT_SUN_CONFIG: SunConfig = {
+  preset: 'classic',
+  rotationSpeed: 1.0,
+  glowIntensity: 1.0,
 };
 
 const SIMPLEX_NOISE_3D = /* glsl */ `
@@ -123,7 +172,7 @@ ${SIMPLEX_NOISE_3D}
 
 void main() {
   vPosition = position;
-  float displacement = snoise(position * 1.8 + vec3(uTime * 0.18)) * 0.03;
+  float displacement = snoise(position * 1.8 + vec3(uTime * 0.18)) * 0.032;
   vec3 displacedPosition = position + normal * displacement;
 
   vec4 mvPosition = modelViewMatrix * vec4(displacedPosition, 1.0);
@@ -140,6 +189,7 @@ uniform vec3 uColorDark;
 uniform vec3 uColorMid;
 uniform vec3 uColorBright;
 uniform vec3 uColorHot;
+uniform float uEclipse;
 uniform float uGlowIntensity;
 
 varying vec3 vNormal;
@@ -176,9 +226,18 @@ void main() {
   vec3 viewDir = normalize(vViewPosition);
   float ndotv = clamp(dot(normalize(vNormal), viewDir), 0.0, 1.0);
   float fresnel = pow(1.0 - ndotv, 2.8);
-  color += mix(uColorBright, uColorHot, 0.6) * fresnel * (0.85 * uGlowIntensity);
 
-  gl_FragColor = vec4(color, 0.94);
+  if (uEclipse > 0.01) {
+    float rim = pow(1.0 - ndotv, 4.2);
+    float innerDark = smoothstep(0.08, 0.32, ndotv);
+    vec3 eclipseBody = mix(uColorBright * 1.4, vec3(0.008, 0.008, 0.015), innerDark);
+    vec3 eclipseRim = mix(uColorBright, uColorHot, rim) * rim * (2.6 * uGlowIntensity);
+    color = mix(color, eclipseBody + eclipseRim, uEclipse);
+  } else {
+    color += mix(uColorBright, uColorHot, 0.6) * fresnel * (0.85 * uGlowIntensity);
+  }
+
+  gl_FragColor = vec4(color, 1.0);
 }
 `;
 
@@ -210,7 +269,7 @@ void main() {
   float pulse = 0.94 + 0.06 * sin(uTime * 1.4);
 
   vec3 col = mix(uCoronaColor, uHotColor, glow * 0.55);
-  float alpha = glow * 0.9 * uGlowIntensity * pulse;
+  float alpha = glow * 0.95 * uGlowIntensity * pulse;
 
   gl_FragColor = vec4(col * alpha, alpha);
 }
@@ -244,8 +303,8 @@ void main() {
   float rayNoise2 = snoise(vec3(cos(angle) * 6.0, sin(angle) * 6.0, -uTime * 0.22));
   float rays = 0.72 + 0.28 * (rayNoise1 * 0.65 + rayNoise2 * 0.35);
 
-  float innerGlow = exp(-dist * 3.8) * 1.1;
-  float outerHalo = pow(max(0.0, 1.0 - dist), 3.2) * rays * 0.8;
+  float innerGlow = exp(-dist * 3.8) * 1.15;
+  float outerHalo = pow(max(0.0, 1.0 - dist), 3.2) * rays * 0.85;
   float pulse = 0.95 + 0.05 * sin(uTime * 1.1);
 
   float intensity = (innerGlow + outerHalo) * uGlowIntensity * pulse;
@@ -323,13 +382,14 @@ void main() {
   float d = length(gl_PointCoord - vec2(0.5));
   if (d > 0.5) discard;
   float glow = pow(1.0 - d * 2.0, 2.5);
-  gl_FragColor = vec4(uEmberColor * 1.35, glow * vAlpha * min(uGlowIntensity, 1.1));
+  gl_FragColor = vec4(uEmberColor * 1.4, glow * vAlpha * min(uGlowIntensity, 1.3));
 }
 `;
 
 interface SunBackgroundProps {
   theme: ThemeMode;
   reducedMotion: boolean;
+  config: SunConfig;
 }
 
 interface PaletteTargets {
@@ -339,32 +399,32 @@ interface PaletteTargets {
   hot: THREE.Color;
   corona: THREE.Color;
   ember: THREE.Color;
-  glow: number;
+  eclipse: number;
   starOpacity: number;
 }
 
-export function SunBackground({ theme, reducedMotion }: SunBackgroundProps) {
+export function SunBackground({ theme, reducedMotion, config }: SunBackgroundProps) {
   const containerRef = useRef<HTMLDivElement>(null);
-  const motionRef = useRef(reducedMotion);
+  const stateRef = useRef({ reducedMotion, config });
   const targetsRef = useRef<PaletteTargets | null>(null);
 
   useEffect(() => {
-    motionRef.current = reducedMotion;
-  }, [reducedMotion]);
+    stateRef.current = { reducedMotion, config };
+  }, [reducedMotion, config]);
 
   useEffect(() => {
     if (!targetsRef.current) return;
-    const pal = THEME_PALETTES[theme];
+    const presetSpec = SUN_PRESETS[config.preset] ?? SUN_PRESETS.classic;
     const t = targetsRef.current;
-    t.dark.set(pal.dark);
-    t.mid.set(pal.mid);
-    t.bright.set(pal.bright);
-    t.hot.set(pal.hot);
-    t.corona.set(pal.corona);
-    t.ember.set(pal.ember);
-    t.glow = pal.glow;
-    t.starOpacity = pal.starOpacity;
-  }, [theme]);
+    t.dark.set(presetSpec.colors.dark);
+    t.mid.set(presetSpec.colors.mid);
+    t.bright.set(presetSpec.colors.bright);
+    t.hot.set(presetSpec.colors.hot);
+    t.corona.set(presetSpec.colors.corona);
+    t.ember.set(presetSpec.colors.ember);
+    t.eclipse = presetSpec.eclipse;
+    t.starOpacity = theme === 'dark' ? 1.0 : 0.08;
+  }, [config.preset, theme]);
 
   useEffect(() => {
     const container = containerRef.current;
@@ -379,7 +439,7 @@ export function SunBackground({ theme, reducedMotion }: SunBackgroundProps) {
       const height = container.clientHeight || window.innerHeight;
 
       const camera = new THREE.PerspectiveCamera(45, width / height, 0.1, 200);
-      camera.position.set(0, 0, 9.2);
+      camera.position.set(0, 0, 8.6);
 
       renderer = new THREE.WebGLRenderer({
         antialias: true,
@@ -392,34 +452,35 @@ export function SunBackground({ theme, reducedMotion }: SunBackgroundProps) {
       renderer.setClearColor(0x000000, 0);
       container.appendChild(renderer.domElement);
 
-      const initialPalette = THEME_PALETTES[theme];
+      const initialPreset = SUN_PRESETS[config.preset] ?? SUN_PRESETS.classic;
       const sunGroup = new THREE.Group();
+      sunGroup.scale.setScalar(1.88);
       scene.add(sunGroup);
 
-      const sunGeo = new THREE.SphereGeometry(2.05, 80, 80);
+      const sunGeo = new THREE.SphereGeometry(2.15, 96, 96);
       const sunUniforms = {
         uTime: { value: 0 },
-        uColorDark: { value: new THREE.Color(initialPalette.dark) },
-        uColorMid: { value: new THREE.Color(initialPalette.mid) },
-        uColorBright: { value: new THREE.Color(initialPalette.bright) },
-        uColorHot: { value: new THREE.Color(initialPalette.hot) },
-        uGlowIntensity: { value: initialPalette.glow },
+        uColorDark: { value: new THREE.Color(initialPreset.colors.dark) },
+        uColorMid: { value: new THREE.Color(initialPreset.colors.mid) },
+        uColorBright: { value: new THREE.Color(initialPreset.colors.bright) },
+        uColorHot: { value: new THREE.Color(initialPreset.colors.hot) },
+        uEclipse: { value: initialPreset.eclipse },
+        uGlowIntensity: { value: config.glowIntensity },
       };
       const sunMat = new THREE.ShaderMaterial({
         vertexShader: SUN_CORE_VERTEX,
         fragmentShader: SUN_CORE_FRAGMENT,
         uniforms: sunUniforms,
-        transparent: true,
       });
       const sunMesh = new THREE.Mesh(sunGeo, sunMat);
       sunGroup.add(sunMesh);
 
-      const atmoGeo = new THREE.SphereGeometry(2.45, 56, 56);
+      const atmoGeo = new THREE.SphereGeometry(2.55, 64, 64);
       const atmoUniforms = {
         uTime: { value: 0 },
-        uCoronaColor: { value: new THREE.Color(initialPalette.corona) },
-        uHotColor: { value: new THREE.Color(initialPalette.hot) },
-        uGlowIntensity: { value: initialPalette.glow },
+        uCoronaColor: { value: new THREE.Color(initialPreset.colors.corona) },
+        uHotColor: { value: new THREE.Color(initialPreset.colors.hot) },
+        uGlowIntensity: { value: config.glowIntensity },
       };
       const atmoMat = new THREE.ShaderMaterial({
         vertexShader: ATMOSPHERE_VERTEX,
@@ -433,12 +494,12 @@ export function SunBackground({ theme, reducedMotion }: SunBackgroundProps) {
       const atmoMesh = new THREE.Mesh(atmoGeo, atmoMat);
       sunGroup.add(atmoMesh);
 
-      const coronaGeo = new THREE.PlaneGeometry(11.4, 11.4);
+      const coronaGeo = new THREE.PlaneGeometry(11.8, 11.8);
       const coronaUniforms = {
         uTime: { value: 0 },
-        uCoronaColor: { value: new THREE.Color(initialPalette.corona) },
-        uHotColor: { value: new THREE.Color(initialPalette.hot) },
-        uGlowIntensity: { value: initialPalette.glow },
+        uCoronaColor: { value: new THREE.Color(initialPreset.colors.corona) },
+        uHotColor: { value: new THREE.Color(initialPreset.colors.hot) },
+        uGlowIntensity: { value: config.glowIntensity },
       };
       const coronaMat = new THREE.ShaderMaterial({
         vertexShader: CORONA_BILLBOARD_VERTEX,
@@ -451,7 +512,7 @@ export function SunBackground({ theme, reducedMotion }: SunBackgroundProps) {
       const coronaMesh = new THREE.Mesh(coronaGeo, coronaMat);
       sunGroup.add(coronaMesh);
 
-      const starCount = 1600;
+      const starCount = 2200;
       const starPositions = new Float32Array(starCount * 3);
       const starSizes = new Float32Array(starCount);
       const starPhases = new Float32Array(starCount);
@@ -461,6 +522,7 @@ export function SunBackground({ theme, reducedMotion }: SunBackgroundProps) {
         new THREE.Color('#ffffff'),
         new THREE.Color('#cfe4ff'),
         new THREE.Color('#ffe9c4'),
+        new THREE.Color('#ffd2a1'),
         new THREE.Color('#b5d0ff'),
       ];
 
@@ -473,7 +535,7 @@ export function SunBackground({ theme, reducedMotion }: SunBackgroundProps) {
         starPositions[i * 3 + 1] = radius * Math.sin(phi) * Math.sin(theta);
         starPositions[i * 3 + 2] = radius * Math.cos(phi);
 
-        starSizes[i] = 0.6 + Math.pow(Math.random(), 2.5) * 2.2;
+        starSizes[i] = 0.6 + Math.pow(Math.random(), 2.5) * 2.4;
         starPhases[i] = Math.random() * Math.PI * 2;
 
         const c = starPalette[Math.floor(Math.random() * starPalette.length)];
@@ -491,7 +553,7 @@ export function SunBackground({ theme, reducedMotion }: SunBackgroundProps) {
       const starUniforms = {
         uTime: { value: 0 },
         uPixelRatio: { value: pixelRatio },
-        uStarOpacity: { value: initialPalette.starOpacity },
+        uStarOpacity: { value: theme === 'dark' ? 1.0 : 0.08 },
       };
       const starMat = new THREE.ShaderMaterial({
         vertexShader: STARFIELD_VERTEX,
@@ -504,13 +566,13 @@ export function SunBackground({ theme, reducedMotion }: SunBackgroundProps) {
       const starPoints = new THREE.Points(starGeo, starMat);
       scene.add(starPoints);
 
-      const emberCount = 220;
+      const emberCount = 300;
       const emberPositions = new Float32Array(emberCount * 3);
       const emberSizes = new Float32Array(emberCount);
       const emberPhases = new Float32Array(emberCount);
 
       for (let i = 0; i < emberCount; i++) {
-        const r = 2.5 + Math.random() * 4.0;
+        const r = 2.6 + Math.random() * 4.2;
         const theta = Math.random() * Math.PI * 2;
         const phi = Math.acos(2 * Math.random() - 1);
 
@@ -518,7 +580,7 @@ export function SunBackground({ theme, reducedMotion }: SunBackgroundProps) {
         emberPositions[i * 3 + 1] = r * Math.sin(phi) * Math.sin(theta);
         emberPositions[i * 3 + 2] = r * Math.cos(phi);
 
-        emberSizes[i] = 0.8 + Math.random() * 1.8;
+        emberSizes[i] = 0.8 + Math.random() * 2.0;
         emberPhases[i] = Math.random() * Math.PI * 2;
       }
 
@@ -530,8 +592,8 @@ export function SunBackground({ theme, reducedMotion }: SunBackgroundProps) {
       const emberUniforms = {
         uTime: { value: 0 },
         uPixelRatio: { value: pixelRatio },
-        uEmberColor: { value: new THREE.Color(initialPalette.ember) },
-        uGlowIntensity: { value: initialPalette.glow },
+        uEmberColor: { value: new THREE.Color(initialPreset.colors.ember) },
+        uGlowIntensity: { value: config.glowIntensity },
       };
       const emberMat = new THREE.ShaderMaterial({
         vertexShader: EMBERS_VERTEX,
@@ -545,20 +607,20 @@ export function SunBackground({ theme, reducedMotion }: SunBackgroundProps) {
       sunGroup.add(emberPoints);
 
       targetsRef.current = {
-        dark: new THREE.Color(initialPalette.dark),
-        mid: new THREE.Color(initialPalette.mid),
-        bright: new THREE.Color(initialPalette.bright),
-        hot: new THREE.Color(initialPalette.hot),
-        corona: new THREE.Color(initialPalette.corona),
-        ember: new THREE.Color(initialPalette.ember),
-        glow: initialPalette.glow,
-        starOpacity: initialPalette.starOpacity,
+        dark: new THREE.Color(initialPreset.colors.dark),
+        mid: new THREE.Color(initialPreset.colors.mid),
+        bright: new THREE.Color(initialPreset.colors.bright),
+        hot: new THREE.Color(initialPreset.colors.hot),
+        corona: new THREE.Color(initialPreset.colors.corona),
+        ember: new THREE.Color(initialPreset.colors.ember),
+        eclipse: initialPreset.eclipse,
+        starOpacity: theme === 'dark' ? 1.0 : 0.08,
       };
 
       const pointer = { x: 0, y: 0, targetX: 0, targetY: 0 };
 
       const handlePointerMove = (e: PointerEvent | TouchEvent) => {
-        if (motionRef.current) return;
+        if (stateRef.current.reducedMotion) return;
         const clientX = 'touches' in e ? e.touches[0]?.clientX ?? 0 : e.clientX;
         const clientY = 'touches' in e ? e.touches[0]?.clientY ?? 0 : e.clientY;
         pointer.targetX = (clientX / window.innerWidth - 0.5) * 2;
@@ -573,12 +635,12 @@ export function SunBackground({ theme, reducedMotion }: SunBackgroundProps) {
         const w = container.clientWidth || window.innerWidth;
         const h = container.clientHeight || window.innerHeight;
         camera.aspect = w / h;
-        camera.position.z = w < 640 ? 11.2 : 9.4;
+        camera.position.z = w < 640 ? 10.4 : 8.6;
         camera.updateProjectionMatrix();
 
-        // Déplace subtilement le soleil vers la droite sur grand écran pour encadrer les cartes d'accueil
-        sunGroup.position.x = w >= 900 ? 1.55 : 0;
-        sunGroup.position.y = w >= 900 ? 0.35 : 0.6;
+        // Cale l'astre massif sur le bord gauche pour qu'il soit partiellement rogné hors écran
+        sunGroup.position.x = w >= 900 ? -4.9 : -3.4;
+        sunGroup.position.y = -0.15;
 
         const pr = Math.min(window.devicePixelRatio || 1, 2);
         renderer.setPixelRatio(pr);
@@ -597,10 +659,10 @@ export function SunBackground({ theme, reducedMotion }: SunBackgroundProps) {
         animationFrameId = requestAnimationFrame(animate);
         const delta = Math.min(clock.getDelta(), 0.05);
         const totalTime = clock.getElapsedTime();
-        const isReduced = motionRef.current;
+        const { reducedMotion: isReduced, config: liveConfig } = stateRef.current;
 
         if (!isReduced) {
-          elapsedSunTime += delta * 0.85;
+          elapsedSunTime += delta * (0.4 + liveConfig.rotationSpeed * 0.6);
         }
 
         const lerpFactor = Math.min(delta * 4.0, 1.0);
@@ -610,22 +672,17 @@ export function SunBackground({ theme, reducedMotion }: SunBackgroundProps) {
           sunUniforms.uColorMid.value.lerp(targets.mid, lerpFactor);
           sunUniforms.uColorBright.value.lerp(targets.bright, lerpFactor);
           sunUniforms.uColorHot.value.lerp(targets.hot, lerpFactor);
-          sunUniforms.uGlowIntensity.value = THREE.MathUtils.lerp(
-            sunUniforms.uGlowIntensity.value,
-            targets.glow,
+          sunUniforms.uEclipse.value = THREE.MathUtils.lerp(
+            sunUniforms.uEclipse.value,
+            targets.eclipse,
             lerpFactor,
           );
 
           atmoUniforms.uCoronaColor.value.lerp(targets.corona, lerpFactor);
           atmoUniforms.uHotColor.value.lerp(targets.hot, lerpFactor);
-          atmoUniforms.uGlowIntensity.value = sunUniforms.uGlowIntensity.value;
-
           coronaUniforms.uCoronaColor.value.lerp(targets.corona, lerpFactor);
           coronaUniforms.uHotColor.value.lerp(targets.hot, lerpFactor);
-          coronaUniforms.uGlowIntensity.value = sunUniforms.uGlowIntensity.value;
-
           emberUniforms.uEmberColor.value.lerp(targets.ember, lerpFactor);
-          emberUniforms.uGlowIntensity.value = sunUniforms.uGlowIntensity.value;
           starUniforms.uStarOpacity.value = THREE.MathUtils.lerp(
             starUniforms.uStarOpacity.value,
             targets.starOpacity,
@@ -634,24 +691,28 @@ export function SunBackground({ theme, reducedMotion }: SunBackgroundProps) {
         }
 
         sunUniforms.uTime.value = elapsedSunTime;
+        sunUniforms.uGlowIntensity.value = liveConfig.glowIntensity;
         atmoUniforms.uTime.value = isReduced ? 0 : totalTime;
+        atmoUniforms.uGlowIntensity.value = liveConfig.glowIntensity;
         coronaUniforms.uTime.value = elapsedSunTime;
+        coronaUniforms.uGlowIntensity.value = liveConfig.glowIntensity;
         starUniforms.uTime.value = isReduced ? 0 : totalTime;
         emberUniforms.uTime.value = elapsedSunTime;
+        emberUniforms.uGlowIntensity.value = liveConfig.glowIntensity;
 
         if (!isReduced) {
-          sunMesh.rotation.y += delta * 0.12;
-          sunMesh.rotation.x += delta * 0.02;
-          emberPoints.rotation.y -= delta * 0.05;
-          starPoints.rotation.y += delta * 0.01;
-          starPoints.rotation.x += delta * 0.003;
+          sunMesh.rotation.y += delta * 0.14 * liveConfig.rotationSpeed;
+          sunMesh.rotation.x += delta * 0.025 * liveConfig.rotationSpeed;
+          emberPoints.rotation.y -= delta * 0.06 * liveConfig.rotationSpeed;
+          starPoints.rotation.y += delta * 0.012;
+          starPoints.rotation.x += delta * 0.004;
 
-          pointer.x += (pointer.targetX - pointer.x) * 0.04;
-          pointer.y += (pointer.targetY - pointer.y) * 0.04;
+          pointer.x += (pointer.targetX - pointer.x) * 0.045;
+          pointer.y += (pointer.targetY - pointer.y) * 0.045;
         }
 
-        camera.position.x = isReduced ? 0 : pointer.x * 0.65;
-        camera.position.y = isReduced ? 0 : pointer.y * 0.42;
+        camera.position.x = isReduced ? 0 : pointer.x * 0.72;
+        camera.position.y = isReduced ? 0 : pointer.y * 0.45;
         camera.lookAt(0, 0, 0);
 
         coronaMesh.quaternion.copy(camera.quaternion);
