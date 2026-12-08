@@ -83,6 +83,13 @@ services:
       - DATABASE_URL=postgresql://${POSTGRES_USER:?POSTGRES_USER doit être défini dans .env}:${POSTGRES_PASSWORD:?POSTGRES_PASSWORD doit être défini dans .env}@postgres:5432/${POSTGRES_DB:?POSTGRES_DB doit être défini dans .env}
       - REDIS_URL=redis://redis:6379
       - JWT_SECRET=${JWT_SECRET:?JWT_SECRET doit être défini dans .env}
+      - SMTP_HOST=${SMTP_HOST:-mailpit}
+      - SMTP_PORT=${SMTP_PORT:-1025}
+      - SMTP_USE_TLS=${SMTP_USE_TLS:-false}
+      - SMTP_FROM=${SMTP_FROM:-no-reply@area.local}
+      - SMTP_USER=${SMTP_USER:-}
+      - SMTP_PASSWORD=${SMTP_PASSWORD:-}
+      - APP_BASE_URL=${APP_BASE_URL:-http://localhost:8081}
       - SVC_DISCORD_URL=http://svc_discord:8000
       - SVC_GITHUB_URL=http://svc_github:8000
       - INTERNAL_SERVICE_SECRET=${INTERNAL_SERVICE_SECRET:?INTERNAL_SERVICE_SECRET doit être défini dans .env}
@@ -94,6 +101,8 @@ services:
         condition: service_healthy
       redis:
         condition: service_healthy
+      mailpit:
+        condition: service_started
       svc_discord:
         condition: service_healthy
       svc_github:
@@ -150,6 +159,17 @@ services:
       start_period: 5s
 
   # ----------------------------------------------------------------------------
+  # 7. Serveur SMTP de dev (Mailpit — capture les emails de confirmation sur :8025)
+  # ----------------------------------------------------------------------------
+  mailpit:
+    image: axllent/mailpit:v1.22.3
+    container_name: mercury-mailpit
+    restart: unless-stopped
+    ports:
+      - "${MAILPIT_UI_PORT:-8025}:8025"
+    networks:
+      - TauCeti_network
+  
   # 7. Microservice Connecteur Discord (isolé sur Epsilon_network, stateless)
   # Les tokens Discord sont configurés par chaque utilisateur, jamais en .env.
   # ----------------------------------------------------------------------------
