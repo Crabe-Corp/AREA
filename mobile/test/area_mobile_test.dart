@@ -1,5 +1,6 @@
 import 'package:area_mobile/app.dart';
 import 'package:area_mobile/screens/login_screen.dart';
+import 'package:area_mobile/theme/solar_theme.dart';
 import 'package:area_mobile/widgets/compact_toggle.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -97,10 +98,62 @@ void main() {
     await tester.tap(find.text('Réglages'));
     await tester.pumpAndSettle();
 
+    await tester.drag(find.byType(Scrollable).last, const Offset(0, -350));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('English (EN)'));
     await tester.pumpAndSettle();
 
     expect(find.text('Settings'), findsWidgets);
+    await tester.scrollUntilVisible(
+      find.text('Sign out of this session'),
+      200,
+      scrollable: find.byType(Scrollable).last,
+    );
     expect(find.text('Sign out of this session'), findsOneWidget);
+  });
+
+  testWidgets('8 planet themes are selectable in Settings and update palette',
+      (WidgetTester tester) async {
+    final state = AreaAppState(startAuthenticated: true);
+    await tester.pumpWidget(AreaApp(initialState: state));
+
+    await tester.tap(find.text('Réglages'));
+    await tester.pumpAndSettle();
+
+    for (final name in [
+      'Mercure',
+      'Vénus',
+      'Terre',
+      'Mars',
+      'Jupiter',
+      'Saturne',
+      'Uranus',
+      'Neptune',
+    ]) {
+      expect(find.text(name), findsOneWidget);
+    }
+
+    await tester.tap(find.text('Mars'));
+    await tester.pumpAndSettle();
+    expect(state.palette, SolarPalette.mars);
+  });
+
+  testWidgets('WorkflowsScreen groups workflows by trigger service',
+      (WidgetTester tester) async {
+    final state = AreaAppState(startAuthenticated: true);
+    await tester.pumpWidget(AreaApp(initialState: state));
+
+    await tester.tap(find.text('Workflows'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Grouper par service'), findsOneWidget);
+    expect(find.text('Jenkins'), findsOneWidget);
+    expect(find.text('Google Workspace'), findsOneWidget);
+    await tester.scrollUntilVisible(
+      find.text('GitHub'),
+      200,
+      scrollable: find.byType(Scrollable).last,
+    );
+    expect(find.text('GitHub'), findsOneWidget);
   });
 }
