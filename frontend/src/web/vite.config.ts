@@ -67,7 +67,6 @@ export default defineConfig(({ mode }) => {
       port: 3000,
       proxy: {
         '/api': { target: apiTarget, changeOrigin: true },
-        '/about.json': { target: apiTarget, changeOrigin: true },
         '/about': { target: apiTarget, changeOrigin: true },
         '/health': { target: apiTarget, changeOrigin: true },
         '/openapi.json': { target: apiTarget, changeOrigin: true },
