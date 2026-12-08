@@ -71,7 +71,7 @@ jobs:
             echo "exists=true" >> "$GITHUB_OUTPUT"
           else
             echo "exists=false" >> "$GITHUB_OUTPUT"
-            echo "./mobile/pubspec.yaml non encore présent — build APK ignoré pour le moment."
+            echo "::notice title=Skipped::./mobile/pubspec.yaml non encore présent — build APK ignoré pour le moment."
           fi
 
       - name: Build & run Flutter APK builder container
@@ -102,3 +102,10 @@ jobs:
       - name: Cleanup mobile containers & volumes
         if: always() && steps.check_mobile.outputs.exists == 'true'
         run: docker compose --profile mobile down -v
+
+  summary:
+    if: always()
+    needs: [check-docker-build, check-apk-compilation]
+    uses: ./.github/workflows/_summary.yml
+    with:
+      results: ${{ toJSON(needs) }}
