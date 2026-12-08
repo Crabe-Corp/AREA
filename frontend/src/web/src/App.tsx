@@ -10,7 +10,7 @@ import {
 } from './components/ui/Icons';
 import { StatusBadge } from './components/ui/StatusBadge';
 import { SunControls } from './components/ui/SunControls';
-import { DEFAULT_SUN_CONFIG, type SunConfig } from './components/ui/SunBackground';
+import { DEFAULT_SUN_CONFIG, type SunConfig } from './components/ui/sunPresets';
 import {
   getFallbackServiceCatalog,
   getInitialLogs,

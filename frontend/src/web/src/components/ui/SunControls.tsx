@@ -5,7 +5,7 @@ import {
   SUN_PRESETS,
   type SunConfig,
   type SunPresetKey,
-} from './SunBackground';
+} from './sunPresets';
 
 interface SunControlsProps {
   config: SunConfig;
