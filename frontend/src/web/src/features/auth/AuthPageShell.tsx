@@ -12,6 +12,7 @@ interface AuthPageShellProps {
   theme: ThemeMode;
   isAuthenticated: boolean;
   error: string | null;
+  info?: string | null;
   errorRef: RefObject<HTMLDivElement | null>;
   onToggleTheme: () => void;
   onNavigate: (route: AppRoute) => void;
@@ -27,6 +28,7 @@ export function AuthPageShell({
   theme,
   isAuthenticated,
   error,
+  info,
   errorRef,
   onToggleTheme,
   onNavigate,
@@ -104,6 +106,12 @@ export function AuthPageShell({
           {error && (
             <div ref={errorRef} tabIndex={-1} role="alert" className="error-summary">
               {error}
+            </div>
+          )}
+
+          {info && (
+            <div role="status" className="form-hint" style={{ marginBottom: 12 }}>
+              {info}
             </div>
           )}
 
