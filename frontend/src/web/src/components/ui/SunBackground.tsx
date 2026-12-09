@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react';
 import * as THREE from 'three';
+import { registerCrabeStage } from '../../lib/crabeapi/crabeStageBridge';
 import type { ThemeMode } from '../../types/api';
 import { resolveSunPalette, type SunConfig } from './sunPresets';
 
@@ -559,6 +560,25 @@ export function SunBackground({ theme, reducedMotion, config }: SunBackgroundPro
 
       const clock = new THREE.Clock();
       let elapsedSunTime = 0;
+      let frameHook: ((delta: number, elapsed: number) => void) | null = null;
+      let cameraOverride = false;
+
+      const unregisterStage = registerCrabeStage({
+        THREE,
+        scene,
+        camera,
+        renderer,
+        sunGroup,
+        sunMesh,
+        coronaMesh,
+        setFrameHook: (hook) => {
+          frameHook = hook;
+        },
+        setCameraOverride: (enabled) => {
+          cameraOverride = enabled;
+          if (!enabled) handleResize();
+        },
+      });
 
       const animate = () => {
         animationFrameId = requestAnimationFrame(animate);
@@ -614,7 +634,11 @@ export function SunBackground({ theme, reducedMotion, config }: SunBackgroundPro
           starPoints.rotation.x += delta * 0.004;
         }
 
-        camera.lookAt(0, 0, 0);
+        if (!cameraOverride) {
+          camera.lookAt(0, 0, 0);
+        }
+
+        frameHook?.(delta, totalTime);
 
         coronaMesh.quaternion.copy(camera.quaternion);
         renderer?.render(scene, camera);
@@ -623,6 +647,7 @@ export function SunBackground({ theme, reducedMotion, config }: SunBackgroundPro
       animate();
 
       return () => {
+        unregisterStage();
         cancelAnimationFrame(animationFrameId);
         window.removeEventListener('resize', handleResize);
 
