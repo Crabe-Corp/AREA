@@ -6,12 +6,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
-  testWidgets('Server config navigates to Login and signs into MainShell',
+  testWidgets('Server config navigates to Login and Demo mode opens MainShell',
       (WidgetTester tester) async {
     await tester.pumpWidget(const AreaApp());
 
     expect(find.text('Serveur d’application'), findsOneWidget);
     expect(find.text('Enregistrer et continuer'), findsOneWidget);
+    expect(find.text('Mode démo (données mockées)'), findsOneWidget);
 
     await tester.tap(find.text('Enregistrer et continuer'));
     await tester.pumpAndSettle();
@@ -19,7 +20,10 @@ void main() {
     expect(find.text('Connexion'), findsOneWidget);
     expect(find.text('Continuer avec GitHub'), findsOneWidget);
 
-    await tester.tap(find.text('Continuer avec GitHub'));
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Mode démo (données mockées)'));
     await tester.pumpAndSettle();
 
     expect(find.text('Mes workflows'), findsOneWidget);

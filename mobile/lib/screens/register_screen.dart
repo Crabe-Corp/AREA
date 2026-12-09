@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 
 import '../app.dart';
+import '../services/area_api_client.dart';
 import '../theme/solar_theme.dart';
 
-/// Screen 03 — Local Account Registration with Password Policy & i18n Locale Choice (MVP-07).
 class RegisterScreen extends StatefulWidget {
   const RegisterScreen({super.key});
 
@@ -12,9 +12,9 @@ class RegisterScreen extends StatefulWidget {
 }
 
 class _RegisterScreenState extends State<RegisterScreen> {
-  final _nameCtrl = TextEditingController(text: 'Grégoire Fageot');
-  final _emailCtrl = TextEditingController(text: 'gregoire.fageot@epitech.eu');
-  final _passCtrl = TextEditingController(text: 'SolarArea2026!');
+  final _nameCtrl = TextEditingController();
+  final _emailCtrl = TextEditingController();
+  final _passCtrl = TextEditingController();
   bool _obscure = true;
 
   @override
@@ -27,22 +27,78 @@ class _RegisterScreenState extends State<RegisterScreen> {
 
   Future<void> _submit() async {
     final state = AreaAppScope.of(context);
+    final s = state.strings;
+    final email = _emailCtrl.text.trim();
+    final name = _nameCtrl.text.trim();
+    final password = _passCtrl.text;
+
     try {
       await state.apiClient.register(
-        name: _nameCtrl.text.trim(),
-        email: _emailCtrl.text.trim(),
-        password: _passCtrl.text,
+        name: name,
+        email: email,
+        password: password,
         locale: state.locale,
       );
+      if (!mounted) return;
+      await _showVerificationDialog(
+        email: email,
+        password: password,
+        isFr: s.isFr,
+      );
+      return;
+    } on ApiClientException catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(e.message)),
+      );
+      return;
+    } on RateLimitException catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(e.message)),
+      );
+      return;
     } catch (_) {
-      // Fallback for offline/stub demo preview
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            s.isFr
+                ? 'Serveur injoignable. Utilisez le mode démo depuis l’écran serveur.'
+                : 'Server unreachable. Use demo mode from the server screen.',
+          ),
+        ),
+      );
     }
-    if (!mounted) return;
-    state.signInSuccess(
-      name: _nameCtrl.text.trim(),
-      email: _emailCtrl.text.trim(),
+  }
+
+  Future<void> _showVerificationDialog({
+    required String email,
+    required String password,
+    required bool isFr,
+  }) async {
+    final state = AreaAppScope.of(context);
+    final verified = await showDialog<bool>(
+      context: context,
+      barrierDismissible: false,
+      builder: (_) => _VerificationDialog(
+        isFr: isFr,
+        onVerify: state.apiClient.verifyEmail,
+      ),
     );
-    Navigator.of(context).popUntil((r) => r.isFirst);
+    if (!mounted) return;
+
+    if (verified == true) {
+      try {
+        await state.apiClient.login(email: email, password: password);
+        if (!mounted) return;
+        final name = _nameCtrl.text.trim();
+        Navigator.of(context).popUntil((r) => r.isFirst);
+        state.signInSuccess(name: name, email: email);
+        return;
+      } catch (_) {}
+    }
+    Navigator.of(context).pop();
   }
 
   @override
@@ -199,6 +255,96 @@ class _RegisterScreenState extends State<RegisterScreen> {
           ),
         ),
       ),
+    );
+  }
+}
+
+class _VerificationDialog extends StatefulWidget {
+  const _VerificationDialog({
+    required this.isFr,
+    required this.onVerify,
+  });
+
+  final bool isFr;
+  final Future<bool> Function(String token) onVerify;
+
+  @override
+  State<_VerificationDialog> createState() => _VerificationDialogState();
+}
+
+class _VerificationDialogState extends State<_VerificationDialog> {
+  final _tokenCtrl = TextEditingController();
+  bool _submitting = false;
+  String? _errorText;
+
+  @override
+  void dispose() {
+    _tokenCtrl.dispose();
+    super.dispose();
+  }
+
+  Future<void> _verify() async {
+    final raw = _tokenCtrl.text.trim();
+    if (raw.isEmpty || _submitting) return;
+    setState(() {
+      _submitting = true;
+      _errorText = null;
+    });
+    final parsedToken = Uri.tryParse(raw)?.queryParameters['token'] ?? raw;
+    final ok = await widget.onVerify(parsedToken);
+    if (!mounted) return;
+    if (ok) {
+      Navigator.of(context).pop(true);
+    } else {
+      setState(() {
+        _submitting = false;
+        _errorText = widget.isFr
+            ? 'Token invalide ou expiré'
+            : 'Invalid or expired token';
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: Text(
+        widget.isFr ? 'Vérification requise' : 'Verification required',
+      ),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            widget.isFr
+                ? 'Compte créé ! Récupère le token dans Mailpit (http://localhost:8025) ou colle le lien de l’email.'
+                : 'Account created! Grab the token from Mailpit (http://localhost:8025) or paste the email link.',
+          ),
+          const SizedBox(height: 12),
+          TextField(
+            controller: _tokenCtrl,
+            decoration: InputDecoration(
+              labelText: widget.isFr
+                  ? 'Token ou lien de vérification'
+                  : 'Verification token or link',
+              errorText: _errorText,
+            ),
+          ),
+        ],
+      ),
+      actions: [
+        TextButton(
+          onPressed:
+              _submitting ? null : () => Navigator.of(context).pop(false),
+          child: Text(widget.isFr ? 'Aller à la connexion' : 'Go to login'),
+        ),
+        FilledButton(
+          onPressed: _submitting ? null : _verify,
+          child: Text(
+            widget.isFr ? 'Valider & connecter' : 'Verify & sign in',
+          ),
+        ),
+      ],
     );
   }
 }

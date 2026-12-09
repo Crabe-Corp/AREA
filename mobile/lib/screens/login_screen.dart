@@ -9,7 +9,6 @@ import '../widgets/solar_orbit_mark.dart';
 import 'register_screen.dart';
 import 'server_config_screen.dart';
 
-/// Screens 02 & 04 — Local Auth, OIDC PKCE SSO (GitHub/Google), and SEC-AUTH HTTP 429 Countdown.
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key, this.initialRetryAfterSeconds = 0});
 
@@ -20,8 +19,8 @@ class LoginScreen extends StatefulWidget {
 }
 
 class _LoginScreenState extends State<LoginScreen> {
-  final _emailCtrl = TextEditingController(text: 'gregoire.fageot@epitech.eu');
-  final _passCtrl = TextEditingController(text: 'SolarArea2026!');
+  final _emailCtrl = TextEditingController();
+  final _passCtrl = TextEditingController();
   bool _obscure = true;
   bool _submitting = false;
   int _retryAfter = 0;
@@ -70,25 +69,68 @@ class _LoginScreenState extends State<LoginScreen> {
         password: _passCtrl.text,
       );
       if (!mounted) return;
-      state.signInSuccess(email: _emailCtrl.text.trim());
+      final email = _emailCtrl.text.trim();
       Navigator.of(context).popUntil((r) => r.isFirst);
+      state.signInSuccess(email: email);
     } on RateLimitException catch (e) {
       if (!mounted) return;
       _startCooldown(e.retryAfterSeconds);
-    } catch (_) {
-      // Backend stub may return 501 or be offline in demo mode: sign in cleanly for local preview
+    } on ApiClientException catch (e) {
       if (!mounted) return;
-      state.signInSuccess(email: _emailCtrl.text.trim());
-      Navigator.of(context).popUntil((r) => r.isFirst);
+      final msg = e.statusCode == 403
+          ? (state.strings.isFr
+              ? 'Email non vérifié — valide le lien reçu (Mailpit http://localhost:8025).'
+              : 'Email not verified — validate the link first.')
+          : (e.statusCode == 401
+              ? (state.strings.isFr
+                  ? 'Email ou mot de passe incorrect.'
+                  : 'Invalid email or password.')
+              : e.message);
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            state.strings.isFr
+                ? 'Serveur injoignable. Utilisez le mode démo depuis l’écran serveur.'
+                : 'Server unreachable. Use demo mode from the server screen.',
+          ),
+        ),
+      );
     } finally {
       if (mounted) setState(() => _submitting = false);
     }
   }
 
-  void _handleOidc(String provider) {
+  Future<void> _handleOidc(String provider) async {
     final state = AreaAppScope.of(context);
-    state.signInSuccess(email: _emailCtrl.text.trim());
-    Navigator.of(context).popUntil((r) => r.isFirst);
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      await state.apiClient.oidcLogin(provider);
+      if (!mounted) return;
+      Navigator.of(context).popUntil((r) => r.isFirst);
+      state.signInSuccess(email: _emailCtrl.text.trim());
+    } on ApiClientException catch (e) {
+      if (!mounted) return;
+      final msg = e.statusCode == 501
+          ? (state.strings.isFr
+              ? 'OIDC ($provider) non implémenté côté serveur (HTTP 501).'
+              : 'OIDC ($provider) not implemented on server (HTTP 501).')
+          : e.message;
+      messenger.showSnackBar(SnackBar(content: Text(msg)));
+    } catch (_) {
+      if (!mounted) return;
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text(
+            state.strings.isFr
+                ? 'Serveur injoignable pour OIDC ($provider).'
+                : 'Server unreachable for OIDC ($provider).',
+          ),
+        ),
+      );
+    }
   }
 
   @override
@@ -121,7 +163,6 @@ class _LoginScreenState extends State<LoginScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              // Active server pill
               InkWell(
                 borderRadius: BorderRadius.circular(10),
                 onTap: () {
@@ -251,6 +292,7 @@ class _LoginScreenState extends State<LoginScreen> {
                 controller: _emailCtrl,
                 keyboardType: TextInputType.emailAddress,
                 decoration: InputDecoration(
+                  hintText: 'nom@exemple.com',
                   prefixIcon: Icon(Icons.mail_outline_rounded,
                       size: 18, color: solar.secondaryText),
                 ),
@@ -269,6 +311,7 @@ class _LoginScreenState extends State<LoginScreen> {
                 controller: _passCtrl,
                 obscureText: _obscure,
                 decoration: InputDecoration(
+                  hintText: '••••••••',
                   prefixIcon: Icon(Icons.lock_outline_rounded,
                       size: 18, color: solar.secondaryText),
                   suffixIcon: IconButton(
@@ -319,7 +362,7 @@ class _LoginScreenState extends State<LoginScreen> {
                   side: BorderSide(color: cs.outline.withValues(alpha: 0.25)),
                 ),
                 onPressed: () => _handleOidc('github'),
-                icon: Icon(Icons.code_rounded, size: 18, color: solar.accent),
+                icon: _GitHubLogo(size: 18, color: cs.onSurface),
                 label: Text(s.continueGithub),
               ),
               const SizedBox(height: 10),
@@ -328,7 +371,7 @@ class _LoginScreenState extends State<LoginScreen> {
                   side: BorderSide(color: cs.outline.withValues(alpha: 0.25)),
                 ),
                 onPressed: () => _handleOidc('google'),
-                icon: Icon(Icons.public_rounded, size: 18, color: solar.accent),
+                icon: const _GoogleLogo(size: 18),
                 label: Text(s.continueGoogle),
               ),
               const SizedBox(height: 12),
@@ -369,4 +412,131 @@ class _LoginScreenState extends State<LoginScreen> {
       ),
     );
   }
+}
+
+class _GitHubLogo extends StatelessWidget {
+  const _GitHubLogo({required this.size, required this.color});
+
+  final double size;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    return CustomPaint(
+      size: Size.square(size),
+      painter: _GitHubLogoPainter(color),
+    );
+  }
+}
+
+class _GitHubLogoPainter extends CustomPainter {
+  _GitHubLogoPainter(this.color);
+
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final sx = size.width / 24.0;
+    final sy = size.height / 24.0;
+    canvas.save();
+    canvas.scale(sx, sy);
+
+    final paint = Paint()
+      ..color = color
+      ..style = PaintingStyle.fill;
+
+    final path = Path()
+      ..moveTo(12, 0.5)
+      ..cubicTo(5.37, 0.5, 0, 5.87, 0, 12.5)
+      ..cubicTo(0, 17.8, 3.44, 22.3, 8.21, 23.89)
+      ..cubicTo(8.81, 24.0, 9.03, 23.63, 9.03, 23.31)
+      ..cubicTo(9.03, 23.02, 9.02, 22.27, 9.02, 21.27)
+      ..cubicTo(5.67, 22.0, 4.97, 19.66, 4.97, 19.66)
+      ..cubicTo(4.42, 18.27, 3.63, 17.9, 3.63, 17.9)
+      ..cubicTo(2.54, 17.16, 3.71, 17.17, 3.71, 17.17)
+      ..cubicTo(4.92, 17.26, 5.56, 18.41, 5.56, 18.41)
+      ..cubicTo(6.63, 20.25, 8.38, 19.72, 9.07, 19.41)
+      ..cubicTo(9.18, 18.63, 9.49, 18.1, 9.83, 17.8)
+      ..cubicTo(7.16, 17.5, 4.35, 16.46, 4.35, 11.84)
+      ..cubicTo(4.35, 10.52, 4.82, 9.45, 5.59, 8.6)
+      ..cubicTo(5.47, 8.3, 5.05, 7.07, 5.71, 5.41)
+      ..cubicTo(5.71, 5.41, 6.72, 5.09, 9.01, 6.64)
+      ..cubicTo(9.97, 6.37, 10.99, 6.24, 12.01, 6.23)
+      ..cubicTo(13.03, 6.24, 14.05, 6.37, 15.01, 6.64)
+      ..cubicTo(17.3, 5.09, 18.3, 5.41, 18.3, 5.41)
+      ..cubicTo(18.96, 7.07, 18.54, 8.3, 18.42, 8.6)
+      ..cubicTo(19.19, 9.45, 19.66, 10.52, 19.66, 11.84)
+      ..cubicTo(19.66, 16.47, 16.84, 17.49, 14.16, 17.79)
+      ..cubicTo(14.59, 18.16, 14.98, 18.89, 14.98, 20.01)
+      ..cubicTo(14.98, 21.62, 14.97, 22.91, 14.97, 23.31)
+      ..cubicTo(14.97, 23.63, 15.18, 24.01, 15.8, 23.89)
+      ..cubicTo(20.56, 22.3, 24, 17.8, 24, 12.5)
+      ..cubicTo(24, 5.87, 18.63, 0.5, 12, 0.5)
+      ..close();
+
+    canvas.drawPath(path, paint);
+    canvas.restore();
+  }
+
+  @override
+  bool shouldRepaint(covariant _GitHubLogoPainter oldDelegate) =>
+      oldDelegate.color != color;
+}
+
+class _GoogleLogo extends StatelessWidget {
+  const _GoogleLogo({required this.size});
+
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    return CustomPaint(
+      size: Size.square(size),
+      painter: _GoogleLogoPainter(),
+    );
+  }
+}
+
+class _GoogleLogoPainter extends CustomPainter {
+  @override
+  void paint(Canvas canvas, Size size) {
+    final stroke = size.width * 0.21;
+    final rect = Rect.fromCircle(
+      center: Offset(size.width / 2, size.height / 2),
+      radius: (size.width - stroke) / 2,
+    );
+
+    final paint = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = stroke
+      ..strokeCap = StrokeCap.butt;
+
+    paint.color = const Color(0xFFEA4335);
+    canvas.drawArc(rect, -2.55, 1.85, false, paint);
+
+    paint.color = const Color(0xFFFBBC05);
+    canvas.drawArc(rect, 2.55, 1.18, false, paint);
+
+    paint.color = const Color(0xFF34A853);
+    canvas.drawArc(rect, 0.68, 1.87, false, paint);
+
+    paint.color = const Color(0xFF4285F4);
+    canvas.drawArc(rect, -0.04, 0.76, false, paint);
+
+    final barPaint = Paint()
+      ..color = const Color(0xFF4285F4)
+      ..style = PaintingStyle.fill;
+    canvas.drawRect(
+      Rect.fromLTWH(
+        size.width * 0.5,
+        size.height * 0.41,
+        size.width * 0.46,
+        stroke * 0.92,
+      ),
+      barPaint,
+    );
+  }
+
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }

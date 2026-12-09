@@ -7,7 +7,6 @@ import '../theme/solar_theme.dart';
 import '../widgets/solar_orbit_mark.dart';
 import 'login_screen.dart';
 
-/// Screen 01 — Dynamic Application Server URL Configuration (MVP-19).
 class ServerConfigScreen extends StatefulWidget {
   const ServerConfigScreen({super.key, this.popOnSave = false});
 
@@ -176,6 +175,22 @@ class _ServerConfigScreenState extends State<ServerConfigScreen> {
                 onPressed: _continue,
                 child: Text(s.saveAndContinue),
               ),
+              if (!widget.popOnSave) ...[
+                const SizedBox(height: 10),
+                OutlinedButton.icon(
+                  style: OutlinedButton.styleFrom(
+                    side: BorderSide(color: cs.outline.withValues(alpha: 0.25)),
+                  ),
+                  onPressed: state.enableDemoMode,
+                  icon: Icon(Icons.science_outlined,
+                      size: 18, color: solar.accent),
+                  label: Text(
+                    s.isFr
+                        ? 'Mode démo (données mockées)'
+                        : 'Demo mode (mock data)',
+                  ),
+                ),
+              ],
             ],
           ),
         ),
