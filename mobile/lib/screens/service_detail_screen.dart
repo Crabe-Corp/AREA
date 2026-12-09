@@ -3,7 +3,6 @@ import 'package:flutter/material.dart';
 import '../app.dart';
 import '../theme/solar_theme.dart';
 
-/// Screen 10 — Service Detail & OAuth2 Delegation Sheet (/about.json + /api/v1/services/{service}).
 class ServiceDetailScreen extends StatelessWidget {
   const ServiceDetailScreen({super.key, required this.serviceId});
 
@@ -85,8 +84,45 @@ class ServiceDetailScreen extends StatelessWidget {
                   )
                 else
                   FilledButton(
-                    onPressed: () =>
-                        state.toggleServiceConnection(svc.id, true),
+                    onPressed: () async {
+                      final messenger = ScaffoldMessenger.of(context);
+                      if (!state.isDemoMode && state.servicesNotImplemented) {
+                        messenger.showSnackBar(
+                          SnackBar(
+                            content: Text(
+                              s.isFr
+                                  ? 'Connexion OAuth2 non implémentée côté serveur (HTTP 501).'
+                                  : 'OAuth2 connection not implemented on server (HTTP 501).',
+                            ),
+                          ),
+                        );
+                        return;
+                      }
+                      if (state.apiClient.hasSession) {
+                        try {
+                          final url = await state
+                              .requestServiceAuthorizationUrl(svc.id);
+                          if (url != null && url.isNotEmpty) {
+                            messenger.showSnackBar(
+                              SnackBar(
+                                content: Text(
+                                  s.isFr
+                                      ? 'OAuth prêt : $url'
+                                      : 'OAuth ready: $url',
+                                ),
+                              ),
+                            );
+                            return;
+                          }
+                        } catch (e) {
+                          messenger.showSnackBar(
+                            SnackBar(content: Text('OAuth error: $e')),
+                          );
+                          return;
+                        }
+                      }
+                      state.toggleServiceConnection(svc.id, true);
+                    },
                     child: Text(s.connectCta),
                   ),
               ],

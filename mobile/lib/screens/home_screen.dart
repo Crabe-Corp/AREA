@@ -10,8 +10,6 @@ import '../widgets/solar_orbit_mark.dart';
 import 'execution_log_screen.dart';
 import 'workflow_detail_screen.dart';
 
-/// Home screen (Accueil) — light, airy overview with 2-palette live preview
-/// (Rose Poudré vs Beige & Terracotta), 2 pinned compact workflows, and 2 recent runs.
 class HomeScreen extends StatelessWidget {
   const HomeScreen({super.key, required this.onOpenActivityTab});
 
@@ -49,158 +47,163 @@ class _HomeReadyBody extends StatelessWidget {
     final solar = context.solar;
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
-    // Keep Home light: show only 2 pinned workflows & 2 recent runs
     final pinnedWorkflows = state.workflows.take(2).toList();
     final recentLogs = state.logs.take(2).toList();
+    final totalRuns = state.isDemoMode ? 12 : state.logs.length;
+    final okRuns = state.isDemoMode
+        ? 10
+        : state.logs.where((l) => l.status == RunStatus.ok).length;
+    final errRuns = state.isDemoMode
+        ? 1
+        : state.logs.where((l) => l.status == RunStatus.error).length;
 
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(24, 12, 24, 110),
-      children: [
-        // Airy Hero Summary Card (soft tinted surface instead of heavy solid block)
-        Container(
-          padding: const EdgeInsets.all(18),
-          decoration: BoxDecoration(
-            color: solar.accentContainer,
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(
-              color: solar.accent.withValues(alpha: isDark ? 0.45 : 0.28),
+    return RefreshIndicator(
+      onRefresh: state.syncWithBackend,
+      child: ListView(
+        padding: const EdgeInsets.fromLTRB(24, 12, 24, 110),
+        children: [
+          Container(
+            padding: const EdgeInsets.all(18),
+            decoration: BoxDecoration(
+              color: solar.accentContainer,
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(
+                color: solar.accent.withValues(alpha: isDark ? 0.45 : 0.28),
+              ),
+            ),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        s.todayHeader,
+                        style: TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w700,
+                          letterSpacing: 0.6,
+                          color: solar.accent,
+                        ),
+                      ),
+                      const SizedBox(height: 6),
+                      Text(
+                        '$totalRuns ${s.executionsWord}',
+                        style: TextStyle(
+                          fontSize: 26,
+                          fontWeight: FontWeight.w700,
+                          color: cs.onSurface,
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 6,
+                        children: [
+                          _MiniStatChip(
+                            label: s.isFr
+                                ? '${state.activeWorkflowCount} actifs'
+                                : '${state.activeWorkflowCount} active',
+                            tone: cs.primary,
+                            bg: cs.surface,
+                          ),
+                          _MiniStatChip(
+                            label: s.isFr ? '$okRuns réussies' : '$okRuns ok',
+                            tone: solar.success,
+                            bg: cs.surface,
+                          ),
+                          _MiniStatChip(
+                            label: s.isFr
+                                ? '$errRuns ${errRuns > 1 ? 'erreurs' : 'erreur'}'
+                                : '$errRuns ${errRuns > 1 ? 'errors' : 'error'}',
+                            tone: solar.error,
+                            bg: cs.surface,
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 12),
+                SolarOrbitMark(color: solar.accent, size: 54),
+              ],
             ),
           ),
-          child: Row(
+          const SizedBox(height: 24),
+          Row(
             children: [
               Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      s.todayHeader,
-                      style: TextStyle(
-                        fontSize: 11,
-                        fontWeight: FontWeight.w700,
-                        letterSpacing: 0.6,
-                        color: solar.accent,
-                      ),
-                    ),
-                    const SizedBox(height: 6),
-                    Text(
-                      '12 ${s.executionsWord}',
-                      style: TextStyle(
-                        fontSize: 26,
-                        fontWeight: FontWeight.w700,
-                        color: cs.onSurface,
-                      ),
-                    ),
-                    const SizedBox(height: 12),
-                    Wrap(
-                      spacing: 8,
-                      runSpacing: 6,
-                      children: [
-                        _MiniStatChip(
-                          label: s.isFr
-                              ? '${state.activeWorkflowCount} actifs'
-                              : '${state.activeWorkflowCount} active',
-                          tone: cs.primary,
-                          bg: cs.surface,
-                        ),
-                        _MiniStatChip(
-                          label: s.isFr ? '10 réussies' : '10 ok',
-                          tone: solar.success,
-                          bg: cs.surface,
-                        ),
-                        _MiniStatChip(
-                          label: s.isFr ? '1 erreur' : '1 error',
-                          tone: solar.error,
-                          bg: cs.surface,
-                        ),
-                      ],
-                    ),
-                  ],
+                child: Text(
+                  s.myWorkflows,
+                  style: TextStyle(
+                    fontSize: 19,
+                    fontWeight: FontWeight.w600,
+                    color: cs.onSurface,
+                  ),
                 ),
               ),
-              const SizedBox(width: 12),
-              SolarOrbitMark(color: solar.accent, size: 54),
+              Text(
+                '${state.activeWorkflowCount}/${state.workflows.length}',
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                  color: solar.accent,
+                ),
+              ),
             ],
           ),
-        ),
-        const SizedBox(height: 24),
-
-        // Mes workflows (lightweight compact rows; full details live in Workflows tab)
-        Row(
-          children: [
-            Expanded(
-              child: Text(
-                s.myWorkflows,
-                style: TextStyle(
-                  fontSize: 19,
-                  fontWeight: FontWeight.w600,
-                  color: cs.onSurface,
-                ),
-              ),
+          const SizedBox(height: 12),
+          for (final wf in pinnedWorkflows) ...[
+            _CompactHomeWorkflowTile(
+              workflow: wf,
+              strings: s,
+              onToggle: (v) => state.toggleWorkflow(wf.id, v),
+              onTap: () {
+                Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => WorkflowDetailScreen(workflowId: wf.id),
+                  ),
+                );
+              },
             ),
-            Text(
-              '${state.activeWorkflowCount}/${state.workflows.length}',
-              style: TextStyle(
-                fontSize: 12,
-                fontWeight: FontWeight.w600,
-                color: solar.accent,
-              ),
-            ),
+            const SizedBox(height: 10),
           ],
-        ),
-        const SizedBox(height: 12),
-        for (final wf in pinnedWorkflows) ...[
-          _CompactHomeWorkflowTile(
-            workflow: wf,
-            strings: s,
-            onToggle: (v) => state.toggleWorkflow(wf.id, v),
-            onTap: () {
-              Navigator.of(context).push(
-                MaterialPageRoute<void>(
-                  builder: (_) => WorkflowDetailScreen(workflowId: wf.id),
-                ),
-              );
-            },
-          ),
-          const SizedBox(height: 10),
-        ],
-
-        const SizedBox(height: 16),
-
-        // Activité récente (2 boxed cards + See all)
-        Row(
-          children: [
-            Expanded(
-              child: Text(
-                s.recentActivity,
-                style: TextStyle(
-                  fontSize: 19,
-                  fontWeight: FontWeight.w600,
-                  color: cs.onSurface,
+          const SizedBox(height: 16),
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  s.recentActivity,
+                  style: TextStyle(
+                    fontSize: 19,
+                    fontWeight: FontWeight.w600,
+                    color: cs.onSurface,
+                  ),
                 ),
               ),
-            ),
-            TextButton(
-              onPressed: onOpenActivityTab,
-              child: Text(s.seeAll),
-            ),
-          ],
-        ),
-        const SizedBox(height: 6),
-        for (final log in recentLogs) ...[
-          ActivityCard(
-            entry: log,
-            strings: s,
-            onTap: () {
-              Navigator.of(context).push(
-                MaterialPageRoute<void>(
-                  builder: (_) => ExecutionLogScreen(entry: log),
-                ),
-              );
-            },
+              TextButton(
+                onPressed: onOpenActivityTab,
+                child: Text(s.seeAll),
+              ),
+            ],
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: 6),
+          for (final log in recentLogs) ...[
+            ActivityCard(
+              entry: log,
+              strings: s,
+              onTap: () {
+                Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => ExecutionLogScreen(entry: log),
+                  ),
+                );
+              },
+            ),
+            const SizedBox(height: 8),
+          ],
         ],
-      ],
+      ),
     );
   }
 }

@@ -6,7 +6,6 @@ import '../widgets/activity_card.dart';
 import '../widgets/compact_toggle.dart';
 import 'execution_log_screen.dart';
 
-/// Screen 06 — Workflow Detail (1 Trigger + 1 Condition + 4 REActions Read-Only Pipeline).
 class WorkflowDetailScreen extends StatelessWidget {
   const WorkflowDetailScreen({super.key, required this.workflowId});
 
@@ -43,7 +42,6 @@ class WorkflowDetailScreen extends StatelessWidget {
       body: ListView(
         padding: const EdgeInsets.fromLTRB(24, 8, 24, 32),
         children: [
-          // Stats strip
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
             decoration: BoxDecoration(
@@ -151,6 +149,64 @@ class WorkflowDetailScreen extends StatelessWidget {
             ),
             const SizedBox(height: 8),
           ],
+          const SizedBox(height: 8),
+          Row(
+            children: [
+              Expanded(
+                child: OutlinedButton(
+                  onPressed: () async {
+                    final messenger = ScaffoldMessenger.of(context);
+                    try {
+                      final res = await state.runWorkflow(wf.id, dryRun: true);
+                      messenger.showSnackBar(
+                        SnackBar(
+                          content: Text(
+                            res != null
+                                ? 'Dry-run : ${res.status.name.toUpperCase()} (${res.durationMs} ms)'
+                                : (s.isFr
+                                    ? 'Mode démo : simulation locale OK'
+                                    : 'Demo mode: local dry-run OK'),
+                          ),
+                        ),
+                      );
+                    } catch (e) {
+                      messenger.showSnackBar(
+                        SnackBar(content: Text('Dry-run error: $e')),
+                      );
+                    }
+                  },
+                  child: Text(s.isFr ? 'Tester' : 'Dry-run'),
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: FilledButton(
+                  onPressed: () async {
+                    final messenger = ScaffoldMessenger.of(context);
+                    try {
+                      final res = await state.runWorkflow(wf.id);
+                      messenger.showSnackBar(
+                        SnackBar(
+                          content: Text(
+                            res != null
+                                ? '${s.isFr ? 'Exécution' : 'Run'} : ${res.status.name.toUpperCase()} (${res.durationMs} ms)'
+                                : (s.isFr
+                                    ? 'Mode démo : exécution simulée'
+                                    : 'Demo mode: simulated run'),
+                          ),
+                        ),
+                      );
+                    } catch (e) {
+                      messenger.showSnackBar(
+                        SnackBar(content: Text('Run error: $e')),
+                      );
+                    }
+                  },
+                  child: Text(s.isFr ? 'Exécuter' : 'Execute'),
+                ),
+              ),
+            ],
+          ),
           if (wfLogs.isNotEmpty) ...[
             const SizedBox(height: 12),
             Text(
