@@ -18,21 +18,13 @@ RunStatus parseBackendRunStatus(String? raw) {
 }
 
 String _displayServiceName(String raw) {
-  switch (raw.toLowerCase()) {
-    case 'github':
-      return 'GitHub';
-    case 'discord':
-      return 'Discord';
-    case 'notion':
-      return 'Notion';
-    case 'jenkins':
-      return 'Jenkins';
-    case 'google':
-      return 'Google';
-    default:
-      if (raw.isEmpty) return raw;
-      return raw[0].toUpperCase() + raw.substring(1);
-  }
+  final trimmed = raw.trim();
+  if (trimmed.isEmpty) return trimmed;
+  return trimmed
+      .split(RegExp(r'[_-]+'))
+      .where((part) => part.isNotEmpty)
+      .map((part) => part[0].toUpperCase() + part.substring(1))
+      .join(' ');
 }
 
 String _formatHhMm(DateTime dt) {
