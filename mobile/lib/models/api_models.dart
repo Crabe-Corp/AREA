@@ -1,6 +1,57 @@
-// Dart models strictly aligned with backend/src/schemas/* (OpenAPI v3 contract).
-
 enum RunStatus { ok, running, error }
+
+RunStatus parseBackendRunStatus(String? raw) {
+  switch (raw?.toLowerCase()) {
+    case 'success':
+    case 'ok':
+      return RunStatus.ok;
+    case 'pending':
+    case 'running':
+    case 'deferred':
+      return RunStatus.running;
+    case 'failed':
+    case 'skipped':
+    case 'error':
+    default:
+      return RunStatus.error;
+  }
+}
+
+String _displayServiceName(String raw) {
+  switch (raw.toLowerCase()) {
+    case 'github':
+      return 'GitHub';
+    case 'discord':
+      return 'Discord';
+    case 'notion':
+      return 'Notion';
+    case 'jenkins':
+      return 'Jenkins';
+    case 'google':
+      return 'Google';
+    default:
+      if (raw.isEmpty) return raw;
+      return raw[0].toUpperCase() + raw.substring(1);
+  }
+}
+
+String _formatHhMm(DateTime dt) {
+  final local = dt.toLocal();
+  final h = local.hour.toString().padLeft(2, '0');
+  final m = local.minute.toString().padLeft(2, '0');
+  return '$h:$m';
+}
+
+String _formatIsoLocal(DateTime dt) {
+  final local = dt.toLocal();
+  final y = local.year.toString().padLeft(4, '0');
+  final mo = local.month.toString().padLeft(2, '0');
+  final d = local.day.toString().padLeft(2, '0');
+  final h = local.hour.toString().padLeft(2, '0');
+  final m = local.minute.toString().padLeft(2, '0');
+  final s = local.second.toString().padLeft(2, '0');
+  return '$y-$mo-$d $h:$m:$s';
+}
 
 class UserProfile {
   const UserProfile({
@@ -59,7 +110,7 @@ class ServiceCapability {
     required this.keysSummary,
   });
 
-  final String kind; // ACTION | REACTION
+  final String kind;
   final String name;
   final String description;
   final String keysSummary;
@@ -92,7 +143,37 @@ class ServiceConnection {
   int get reactionsCount =>
       capabilities.where((c) => c.kind == 'REACTION').length;
 
-  ServiceConnection copyWith({bool? connected}) {
+  factory ServiceConnection.fromBackendJson(
+    Map<String, dynamic> json, {
+    List<ServiceCapability> capabilities = const [],
+  }) {
+    final serviceId = json['service']?.toString() ?? '';
+    final authType = json['auth_type']?.toString() ?? 'oauth2';
+    final connected = json['connected'] == true;
+    final scopes =
+        (json['scopes'] as List? ?? const []).map((e) => e.toString()).toList();
+    final expiresRaw = json['expires_at']?.toString();
+    final expiresLabel = expiresRaw != null && expiresRaw.isNotEmpty
+        ? 'Expire le ${expiresRaw.split('T').first}'
+        : (connected ? 'Jeton actif' : 'Non connecté');
+    return ServiceConnection(
+      id: serviceId,
+      displayName:
+          json['display_name']?.toString() ?? _displayServiceName(serviceId),
+      authType: authType,
+      authLabel: authType == 'oauth2' ? 'OAuth2' : authType.toUpperCase(),
+      connected: connected,
+      scopes: scopes,
+      accountHint: connected ? '@$serviceId' : 'Aucun compte lié',
+      expiresLabel: expiresLabel,
+      capabilities: capabilities,
+    );
+  }
+
+  ServiceConnection copyWith({
+    bool? connected,
+    List<ServiceCapability>? capabilities,
+  }) {
     return ServiceConnection(
       id: id,
       displayName: displayName,
@@ -102,7 +183,7 @@ class ServiceConnection {
       scopes: scopes,
       accountHint: accountHint,
       expiresLabel: expiresLabel,
-      capabilities: capabilities,
+      capabilities: capabilities ?? this.capabilities,
     );
   }
 }
@@ -118,7 +199,7 @@ class WorkflowNodeStep {
   final String badge;
   final String serviceAndAction;
   final String description;
-  final String kind; // trigger | condition | reaction
+  final String kind;
 }
 
 class AreaWorkflow {
@@ -150,7 +231,14 @@ class AreaWorkflow {
   final int avgDurationMs;
   final List<WorkflowNodeStep> steps;
 
-  AreaWorkflow copyWith({bool? enabled}) {
+  AreaWorkflow copyWith({
+    bool? enabled,
+    RunStatus? lastStatus,
+    String? lastRunLabel,
+    int? totalRuns,
+    int? successRatePercent,
+    int? avgDurationMs,
+  }) {
     return AreaWorkflow(
       id: id,
       name: name,
@@ -158,11 +246,100 @@ class AreaWorkflow {
       routeSummary: routeSummary,
       conditionSummary: conditionSummary,
       enabled: enabled ?? this.enabled,
-      lastStatus: lastStatus,
-      lastRunLabel: lastRunLabel,
-      totalRuns: totalRuns,
-      successRatePercent: successRatePercent,
-      avgDurationMs: avgDurationMs,
+      lastStatus: lastStatus ?? this.lastStatus,
+      lastRunLabel: lastRunLabel ?? this.lastRunLabel,
+      totalRuns: totalRuns ?? this.totalRuns,
+      successRatePercent: successRatePercent ?? this.successRatePercent,
+      avgDurationMs: avgDurationMs ?? this.avgDurationMs,
+      steps: steps,
+    );
+  }
+
+  factory AreaWorkflow.fromBackendJson(Map<String, dynamic> json) {
+    final trigger = (json['trigger'] as Map<String, dynamic>?) ?? const {};
+    final condition = json['condition'] as Map<String, dynamic>?;
+    final reactions = (json['reactions'] as List? ?? const [])
+        .whereType<Map<String, dynamic>>()
+        .toList();
+
+    final triggerSvcRaw = trigger['service']?.toString() ?? 'area';
+    final triggerSvc = _displayServiceName(triggerSvcRaw);
+    final triggerAction = trigger['action']?.toString() ?? 'event';
+    final triggerCfg = (trigger['config'] as Map<String, dynamic>?) ?? const {};
+
+    final thenReactions = condition != null
+        ? (condition['then_reactions'] as List? ?? const [])
+            .whereType<Map<String, dynamic>>()
+            .toList()
+        : const <Map<String, dynamic>>[];
+    final elseReactions = condition != null
+        ? (condition['else_reactions'] as List? ?? const [])
+            .whereType<Map<String, dynamic>>()
+            .toList()
+        : const <Map<String, dynamic>>[];
+    final allReactions = [...reactions, ...thenReactions, ...elseReactions];
+
+    final steps = <WorkflowNodeStep>[
+      WorkflowNodeStep(
+        badge: 'TRIGGER',
+        serviceAndAction: '$triggerSvc · $triggerAction',
+        description: triggerCfg.isEmpty
+            ? 'Déclencheur $triggerSvcRaw'
+            : triggerCfg.entries.map((e) => '${e.key}: ${e.value}').join(' · '),
+        kind: 'trigger',
+      ),
+    ];
+
+    String? conditionSummary;
+    if (condition != null) {
+      final field = condition['field']?.toString() ?? '';
+      final op = condition['operator']?.toString() ?? 'eq';
+      final val = condition['value'];
+      conditionSummary = val != null ? 'IF $field $op $val' : 'IF $field $op';
+      steps.add(WorkflowNodeStep(
+        badge: 'CONDITION',
+        serviceAndAction: conditionSummary,
+        description:
+            'THEN: ${thenReactions.length} · ELSE: ${elseReactions.length}',
+        kind: 'condition',
+      ));
+    }
+
+    for (var i = 0; i < allReactions.length; i++) {
+      final r = allReactions[i];
+      final rSvc = _displayServiceName(r['service']?.toString() ?? 'service');
+      final rAct = r['reaction']?.toString() ?? 'run';
+      final rCfg = (r['config'] as Map<String, dynamic>?) ?? const {};
+      steps.add(WorkflowNodeStep(
+        badge: 'REACTION ${i + 1}',
+        serviceAndAction: '$rSvc · $rAct',
+        description: rCfg.isEmpty
+            ? 'Réaction $rSvc'
+            : rCfg.entries.map((e) => '${e.key}: ${e.value}').join(' · '),
+        kind: 'reaction',
+      ));
+    }
+
+    final firstReactionSvc = allReactions.isNotEmpty
+        ? _displayServiceName(allReactions.first['service']?.toString() ?? '')
+        : '';
+    final routeSummary = allReactions.length <= 1 && firstReactionSvc.isNotEmpty
+        ? '$triggerSvc · $triggerAction → $firstReactionSvc'
+        : '$triggerSvc · $triggerAction → ${allReactions.length} réactions';
+
+    final updatedAt = DateTime.tryParse(json['updated_at']?.toString() ?? '');
+    return AreaWorkflow(
+      id: json['id']?.toString() ?? '',
+      name: json['name']?.toString() ?? 'Workflow',
+      triggerService: triggerSvc,
+      routeSummary: routeSummary,
+      conditionSummary: conditionSummary,
+      enabled: json['enabled'] == true,
+      lastStatus: RunStatus.ok,
+      lastRunLabel: updatedAt != null ? _formatHhMm(updatedAt) : '—',
+      totalRuns: 0,
+      successRatePercent: 100,
+      avgDurationMs: 0,
       steps: steps,
     );
   }
@@ -210,6 +387,65 @@ class ExecutionLogEntry {
   final String triggerPayloadJson;
   final List<ExecutionStepTrace> stepResults;
   final String? errorMessage;
+
+  factory ExecutionLogEntry.fromBackendJson(
+    Map<String, dynamic> json, {
+    required String workflowName,
+    required String triggerSource,
+  }) {
+    final status = parseBackendRunStatus(json['status']?.toString());
+    final durationMs = (json['duration_ms'] as num?)?.toInt() ?? 0;
+    final executedAt =
+        DateTime.tryParse(json['executed_at']?.toString() ?? '') ??
+            DateTime.now();
+    final rawSteps = (json['step_results'] as List? ?? const [])
+        .whereType<Map<String, dynamic>>()
+        .toList();
+    final stepTraces = rawSteps.map((s) {
+      final svc = s['service']?.toString();
+      final act = s['reaction']?.toString() ?? s['node_type']?.toString() ?? '';
+      final stepTitle = svc != null && svc.isNotEmpty
+          ? '${_displayServiceName(svc)} · $act'
+          : (s['step_id']?.toString() ?? 'Step');
+      final stepDetail =
+          s['error_message']?.toString() ?? s['status']?.toString() ?? '';
+      return ExecutionStepTrace(
+        title: stepTitle,
+        detail: stepDetail,
+        status: parseBackendRunStatus(s['status']?.toString()),
+        durationMs: (s['duration_ms'] as num?)?.toInt() ?? 0,
+      );
+    }).toList();
+
+    final errCode = json['error_code']?.toString();
+    final errMsg = json['error_message']?.toString();
+    final combinedErr = [
+      if (errCode != null && errCode.isNotEmpty) errCode,
+      if (errMsg != null && errMsg.isNotEmpty) errMsg,
+    ].join(' — ');
+
+    final payload = json['trigger_payload'];
+    final payloadText = payload is Map && payload.isNotEmpty
+        ? payload.entries.map((e) => '${e.key}: ${e.value}').join(', ')
+        : '{}';
+
+    return ExecutionLogEntry(
+      id: (json['id'] as num?)?.toInt() ?? 0,
+      workflowId: json['area_id']?.toString() ?? '',
+      workflowName: workflowName,
+      subtitle: combinedErr.isNotEmpty
+          ? combinedErr
+          : '${(json['steps_count'] as num?)?.toInt() ?? stepTraces.length} étapes',
+      status: status,
+      timeLabel: _formatHhMm(executedAt),
+      timestampFull: _formatIsoLocal(executedAt),
+      durationMs: durationMs,
+      triggerSource: triggerSource,
+      triggerPayloadJson: payloadText,
+      stepResults: stepTraces,
+      errorMessage: combinedErr.isNotEmpty ? combinedErr : null,
+    );
+  }
 }
 
 class AppNotificationItem {
@@ -258,6 +494,176 @@ class ServerDiagnostic {
   final int latencyMs;
   final int servicesCount;
   final String message;
+}
+
+class AboutServiceCatalog {
+  const AboutServiceCatalog({
+    required this.name,
+    required this.capabilities,
+  });
+
+  final String name;
+  final List<ServiceCapability> capabilities;
+
+  factory AboutServiceCatalog.fromJson(Map<String, dynamic> json) {
+    final actions = (json['actions'] as List? ?? const [])
+        .whereType<Map<String, dynamic>>()
+        .map((a) => ServiceCapability(
+              kind: 'ACTION',
+              name: a['name']?.toString() ?? '',
+              description: a['description']?.toString() ?? '',
+              keysSummary: '',
+            ));
+    final reactions = (json['reactions'] as List? ?? const [])
+        .whereType<Map<String, dynamic>>()
+        .map((r) => ServiceCapability(
+              kind: 'REACTION',
+              name: r['name']?.toString() ?? '',
+              description: r['description']?.toString() ?? '',
+              keysSummary: '',
+            ));
+    return AboutServiceCatalog(
+      name: json['name']?.toString() ?? '',
+      capabilities: [...actions, ...reactions],
+    );
+  }
+}
+
+class OAuthAuthorizeInfo {
+  const OAuthAuthorizeInfo({
+    required this.authorizationUrl,
+    required this.state,
+  });
+
+  final String authorizationUrl;
+  final String state;
+
+  factory OAuthAuthorizeInfo.fromJson(Map<String, dynamic> json) {
+    return OAuthAuthorizeInfo(
+      authorizationUrl: json['authorization_url']?.toString() ?? '',
+      state: json['state']?.toString() ?? '',
+    );
+  }
+}
+
+class WorkflowRunResult {
+  const WorkflowRunResult({
+    required this.areaId,
+    required this.logId,
+    required this.dryRun,
+    required this.status,
+    required this.stepsCount,
+    required this.durationMs,
+    this.errorCode,
+    this.errorMessage,
+  });
+
+  final String areaId;
+  final int? logId;
+  final bool dryRun;
+  final RunStatus status;
+  final int stepsCount;
+  final int durationMs;
+  final String? errorCode;
+  final String? errorMessage;
+
+  factory WorkflowRunResult.fromJson(Map<String, dynamic> json) {
+    return WorkflowRunResult(
+      areaId: json['area_id']?.toString() ?? '',
+      logId: (json['log_id'] as num?)?.toInt(),
+      dryRun: json['dry_run'] == true,
+      status: parseBackendRunStatus(json['status']?.toString()),
+      stepsCount: (json['steps_count'] as num?)?.toInt() ?? 0,
+      durationMs: (json['duration_ms'] as num?)?.toInt() ?? 0,
+      errorCode: json['error_code']?.toString(),
+      errorMessage: json['error_message']?.toString(),
+    );
+  }
+}
+
+class PreflightDiagnostic {
+  const PreflightDiagnostic({
+    required this.ok,
+    required this.blockingErrors,
+    required this.warnings,
+  });
+
+  final bool ok;
+  final List<String> blockingErrors;
+  final List<String> warnings;
+
+  factory PreflightDiagnostic.fromJson(Map<String, dynamic> json) {
+    final errors = (json['blocking_errors'] as List? ?? const [])
+        .whereType<Map<String, dynamic>>()
+        .map((e) => e['message']?.toString() ?? e['code']?.toString() ?? '')
+        .where((s) => s.isNotEmpty)
+        .toList();
+    final warns = (json['warnings'] as List? ?? const [])
+        .whereType<Map<String, dynamic>>()
+        .map((e) => e['message']?.toString() ?? e['code']?.toString() ?? '')
+        .where((s) => s.isNotEmpty)
+        .toList();
+    return PreflightDiagnostic(
+      ok: json['ok'] == true,
+      blockingErrors: errors,
+      warnings: warns,
+    );
+  }
+}
+
+class HookInfo {
+  const HookInfo({
+    required this.id,
+    required this.areaId,
+    required this.triggerType,
+    required this.pollIntervalSec,
+    required this.enabled,
+    this.lastErrorCode,
+    this.webhookUrl,
+  });
+
+  final String id;
+  final String areaId;
+  final String triggerType;
+  final int pollIntervalSec;
+  final bool enabled;
+  final String? lastErrorCode;
+  final String? webhookUrl;
+
+  factory HookInfo.fromJson(Map<String, dynamic> json) {
+    return HookInfo(
+      id: json['id']?.toString() ?? '',
+      areaId: json['area_id']?.toString() ?? '',
+      triggerType: json['trigger_type']?.toString() ?? 'poll',
+      pollIntervalSec: (json['poll_interval_sec'] as num?)?.toInt() ?? 60,
+      enabled: json['enabled'] == true,
+      lastErrorCode: json['last_error_code']?.toString(),
+      webhookUrl: json['webhook_url']?.toString(),
+    );
+  }
+}
+
+class HookPollResult {
+  const HookPollResult({
+    required this.hookId,
+    required this.status,
+    required this.eventsFetched,
+    required this.eventsDispatched,
+  });
+
+  final String hookId;
+  final String status;
+  final int eventsFetched;
+  final int eventsDispatched;
+
+  factory HookPollResult.fromJson(Map<String, dynamic> json) {
+    return HookPollResult(
+      hookId: json['hook_id']?.toString() ?? '',
+      status: json['status']?.toString() ?? 'ok',
+      eventsFetched: (json['events_fetched'] as num?)?.toInt() ?? 0,
+      eventsDispatched: (json['events_dispatched'] as num?)?.toInt() ?? 0,
+    );
+  }
 }
 
 class DemoFixtures {
