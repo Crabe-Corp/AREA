@@ -2,21 +2,14 @@ from typing import Annotated
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Header, HTTPException, Request
-from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.clients.connectors import ConnectorClient, get_connector_client
-from src.db.session import get_db
 from src.dependencies.auth import get_credential_provider
 from src.engine.policies import ICredentialProvider, IExecutionLogSink
-from src.engine.runner import WorkflowRunner
 from src.hooks.config import HookSettings, get_hook_settings
-from src.hooks.crypto import WebhookSecretCipher
-from src.hooks.deduplicator import HybridEventDeduplicator
-from src.hooks.dispatcher import InlineWorkflowDispatcher
-from src.hooks.redis_client import get_redis_client
+from src.hooks.runtime import build_hook_pipeline, get_hook_log_sink, get_hook_repository
 from src.hooks.webhook_service import WebhookError, WebhookIngestionService
-from src.repositories.hook_repository import IHookRepository, PostgresHookRepository
-from src.repositories.workflow_repository import PostgresWorkflowRepository
+from src.repositories.hook_repository import IHookRepository
 from src.schemas.common import ErrorResponse
 from src.schemas.hooks import WebhookAckResponse
 
@@ -32,46 +25,27 @@ router = APIRouter(
 )
 
 
-async def get_webhook_hook_repository(
-    session: Annotated[AsyncSession, Depends(get_db)],
-) -> IHookRepository:
-    """Return PostgreSQL hook repository for webhook ingestion."""
-    return PostgresHookRepository(session)
-
-
-async def get_webhook_log_sink(
-    session: Annotated[AsyncSession, Depends(get_db)],
-) -> IExecutionLogSink:
-    """Return PostgreSQL execution log sink for webhook-triggered runs."""
-    return PostgresWorkflowRepository(session)
-
-
 async def get_webhook_ingestion_service(
-    repository: Annotated[IHookRepository, Depends(get_webhook_hook_repository)],
-    log_sink: Annotated[IExecutionLogSink, Depends(get_webhook_log_sink)],
+    repository: Annotated[IHookRepository, Depends(get_hook_repository)],
+    log_sink: Annotated[IExecutionLogSink, Depends(get_hook_log_sink)],
     connectors: Annotated[ConnectorClient, Depends(get_connector_client)],
     credentials: Annotated[ICredentialProvider, Depends(get_credential_provider)],
     settings: Annotated[HookSettings, Depends(get_hook_settings)],
 ) -> WebhookIngestionService:
     """Assemble WebhookIngestionService with deduplicator, HMAC cipher, and dispatcher."""
-    redis_client = get_redis_client(settings)
-    deduplicator = HybridEventDeduplicator(
-        event_store=repository,
-        redis_client=redis_client,
-        ttl_sec=settings.hooks_dedup_ttl_sec,
+    pipeline = build_hook_pipeline(
+        repository=repository,
+        log_sink=log_sink,
+        connectors=connectors,
+        credentials=credentials,
+        settings=settings,
     )
-    runner = WorkflowRunner(
-        connector_gateway=connectors,
-        credential_provider=credentials,
-    )
-    dispatcher = InlineWorkflowDispatcher(runner=runner, log_sink=log_sink)
-    cipher = WebhookSecretCipher(settings.effective_encryption_key_material)
     return WebhookIngestionService(
         hook_repository=repository,
         connector_gateway=connectors,
-        deduplicator=deduplicator,
-        dispatcher=dispatcher,
-        cipher=cipher,
+        deduplicator=pipeline.deduplicator,
+        dispatcher=pipeline.dispatcher,
+        cipher=pipeline.cipher,
         max_body_bytes=settings.hooks_max_webhook_body_bytes,
     )
 

@@ -739,5 +739,18 @@
       "prShared": "PR #18 shared in Discord",
       "invoiceArchived": "December Invoice #OVH-8841 archived"
     }
+  },
+  "sun": {
+    "openControlsAria": "Customize 3D sun",
+    "panelTitle": "3D Sun",
+    "presets": {
+      "classic": "Classic Sun",
+      "blueGiant": "Blue Giant",
+      "redDwarf": "Red Dwarf",
+      "eclipse": "Total Eclipse"
+    },
+    "rotationSpeed": "Rotation speed",
+    "glowIntensity": "Corona glow",
+    "resetBtn": "Reset"
   }
 }
