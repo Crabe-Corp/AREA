@@ -1,6 +1,6 @@
-import { useRef, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { useI18n } from '../../i18n';
-import { loginOidcUser, loginUser } from '../../lib/api/client';
+import { loginOidcUser, loginUser, verifyEmailRequest } from '../../lib/api/client';
 import type { AppRoute, ThemeMode, UserProfileResponse } from '../../types/api';
 import { AuthPageShell } from './AuthPageShell';
 
@@ -101,6 +101,7 @@ export function LoginPage({
       theme={theme}
       isAuthenticated={Boolean(currentUser)}
       error={error}
+      info={info}
       errorRef={errorRef}
       onToggleTheme={onToggleTheme}
       onNavigate={onNavigate}

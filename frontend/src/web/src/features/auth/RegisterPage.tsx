@@ -97,6 +97,7 @@ export function RegisterPage({
       theme={theme}
       isAuthenticated={Boolean(currentUser)}
       error={error}
+      info={info}
       errorRef={errorRef}
       onToggleTheme={onToggleTheme}
       onNavigate={onNavigate}

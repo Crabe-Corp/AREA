@@ -342,7 +342,7 @@ export function SunBackground({ theme, reducedMotion, config }: SunBackgroundPro
     t.ember.set(colors.ember);
     t.eclipse = eclipse;
     t.starOpacity = theme === 'dark' ? 1.0 : 0.08;
-  }, [config.preset, config.customColor, config.customColors, theme]);
+  }, [config, theme]);
 
   useEffect(() => {
     const container = containerRef.current;
