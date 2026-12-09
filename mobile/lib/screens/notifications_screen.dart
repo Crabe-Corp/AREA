@@ -5,7 +5,6 @@ import '../models/api_models.dart';
 import '../theme/solar_theme.dart';
 import 'execution_log_screen.dart';
 
-/// Screen 11 — Notifications Center (accessible from header Bell icon).
 class NotificationsScreen extends StatefulWidget {
   const NotificationsScreen({super.key});
 
@@ -14,7 +13,7 @@ class NotificationsScreen extends StatefulWidget {
 }
 
 class _NotificationsScreenState extends State<NotificationsScreen> {
-  int _filter = 0; // 0 = all, 1 = unread, 2 = errors
+  int _filter = 0;
 
   @override
   Widget build(BuildContext context) {

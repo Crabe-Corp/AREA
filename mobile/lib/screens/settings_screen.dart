@@ -4,7 +4,6 @@ import '../app.dart';
 import '../theme/solar_theme.dart';
 import 'server_config_screen.dart';
 
-/// Settings, Profile (/auth/me), Server URL, 8-Planet Accent Themes, Display Mode, i18n (FR/EN), WCAG AA & Logout.
 class SettingsScreen extends StatelessWidget {
   const SettingsScreen({super.key});
 
@@ -19,7 +18,6 @@ class SettingsScreen extends StatelessWidget {
     return ListView(
       padding: const EdgeInsets.fromLTRB(24, 8, 24, 110),
       children: [
-        // User profile card (/api/v1/auth/me)
         Container(
           padding: const EdgeInsets.all(14),
           decoration: BoxDecoration(
@@ -65,8 +63,6 @@ class SettingsScreen extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 12),
-
-        // Server config card
         InkWell(
           borderRadius: BorderRadius.circular(14),
           onTap: () {
@@ -124,8 +120,6 @@ class SettingsScreen extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 12),
-
-        // 8-Planet Theme Picker
         Container(
           padding: const EdgeInsets.all(14),
           decoration: BoxDecoration(
@@ -184,8 +178,6 @@ class SettingsScreen extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 12),
-
-        // Display Mode & i18n card
         Container(
           padding: const EdgeInsets.all(14),
           decoration: BoxDecoration(
@@ -236,8 +228,6 @@ class SettingsScreen extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 16),
-
-        // Logout button
         OutlinedButton(
           style: OutlinedButton.styleFrom(
             backgroundColor:

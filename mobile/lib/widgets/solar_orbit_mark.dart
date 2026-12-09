@@ -2,7 +2,6 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
-/// Monochrome vector SOLAR Orbites emblem (1.8 dp outlined orbit + sun + planet).
 class SolarOrbitMark extends StatelessWidget {
   const SolarOrbitMark({
     super.key,
@@ -53,7 +52,6 @@ class _SolarOrbitPainter extends CustomPainter {
       ..color = color
       ..style = PaintingStyle.fill;
 
-    // Tilted elliptical orbit (-28 deg)
     canvas.save();
     canvas.translate(cx, cy);
     canvas.rotate(-28 * math.pi / 180);
@@ -64,7 +62,6 @@ class _SolarOrbitPainter extends CustomPainter {
     );
     canvas.drawOval(orbitRect, strokePaint);
 
-    // Planet dot on upper-right orbital edge
     canvas.drawCircle(
       Offset(size.width * 0.36, -size.height * 0.14),
       size.width * 0.068,
@@ -72,7 +69,6 @@ class _SolarOrbitPainter extends CustomPainter {
     );
     canvas.restore();
 
-    // Central sun ring
     canvas.drawCircle(Offset(cx, cy), size.width * 0.14, strokePaint);
   }
 

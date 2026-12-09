@@ -11,7 +11,6 @@ import 'services_screen.dart';
 import 'settings_screen.dart';
 import 'workflows_screen.dart';
 
-/// Root authenticated shell: top SOLAR Orbites header + scrollable tab view + sticky rounded floating 5-tab bar.
 class MainShell extends StatefulWidget {
   const MainShell({super.key, this.initialTab = 0});
 

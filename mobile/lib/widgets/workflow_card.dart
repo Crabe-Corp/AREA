@@ -5,7 +5,6 @@ import '../models/api_models.dart';
 import '../theme/solar_theme.dart';
 import 'compact_toggle.dart';
 
-/// Outlined workflow card with compact 40x22 toggle, route summary, and status footer.
 class WorkflowCard extends StatelessWidget {
   const WorkflowCard({
     super.key,

@@ -4,7 +4,6 @@ import '../app.dart';
 import '../models/api_models.dart';
 import '../theme/solar_theme.dart';
 
-/// Screen 07 — Execution Log Trace (trigger_payload JSONB + step_results + sanitized error_message).
 class ExecutionLogScreen extends StatelessWidget {
   const ExecutionLogScreen({super.key, required this.entry});
 

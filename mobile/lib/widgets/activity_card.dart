@@ -4,7 +4,6 @@ import '../l10n/app_strings.dart';
 import '../models/api_models.dart';
 import '../theme/solar_theme.dart';
 
-/// Outlined card ("case") for recent workflow execution activity.
 class ActivityCard extends StatelessWidget {
   const ActivityCard({
     super.key,

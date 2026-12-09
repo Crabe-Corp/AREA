@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 
 import '../theme/solar_theme.dart';
 
-/// Compact 40x22 visual toggle switch wrapped in a 48x48 WCAG 2.1 AA touch target.
 class CompactToggle extends StatelessWidget {
   const CompactToggle({
     super.key,
