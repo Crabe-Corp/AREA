@@ -1,4 +1,4 @@
-# Documentation Technique — Client Mobile AREA (Flutter)
+# Documentation Technique - Client Mobile AREA (Flutter)
 
 > **État actuel** : application mobile fonctionnelle sur émulateur et appareil Android, connectée aux endpoints opérationnels du backend FastAPI, avec séparation stricte entre **Mode Réel** et **Mode Démo** (données mockées).
 
@@ -13,8 +13,12 @@ L'application suit une architecture légère en 3 couches sous `mobile/lib/` :
 3. **Données & Réseau (`models/api_models.dart`, `services/area_api_client.dart`)** : client HTTP typé sur le contrat OpenAPI v3 avec renouvellement JWT automatique sur `401`.
 
 Schémas associés :
-- [Architecture applicative (draw.io)](schemas/mobile-architecture.drawio)
-- [Parcours utilisateur & navigation (draw.io)](schemas/mobile-navigation-flow.drawio)
+- [Architecture applicative (draw.io)](schemas/mobile-architecture.drawio) · [Aperçu PNG](schemas/mobile-architecture.drawio.png)
+- [Parcours utilisateur & navigation (draw.io)](schemas/mobile-navigation-flow.drawio) · [Aperçu PNG](schemas/mobile-navigation-flow.drawio.png)
+
+![Architecture Mobile Flutter](schemas/mobile-architecture.drawio.png)
+
+![Parcours Utilisateur Mobile](schemas/mobile-navigation-flow.drawio.png)
 
 ### Séparation stricte Mode Réel vs Mode Démo
 - **Par défaut (`isDemoMode = false`)** : l'application n'affiche **aucune donnée mockée**. Si un endpoint backend renvoie `501 Not Implemented`, l'écran concerné affiche explicitement l'état non implémenté (ou le catalogue `/about.json` disponible).
@@ -50,7 +54,7 @@ Schémas associés :
 
 ### Endpoints prêts côté client mais retournant `501 Not Implemented` côté backend
 - `GET /api/v1/auth/oidc/{provider}` (SSO GitHub / Google).
-- `GET /api/v1/services`, `GET /api/v1/services/{service}/authorize`, `DELETE /api/v1/services/{service}` (connexion OAuth2 par utilisateur — en attendant, le catalogue réel des services reste visible via `/about.json`).
+- `GET /api/v1/services`, `GET /api/v1/services/{service}/authorize`, `DELETE /api/v1/services/{service}` (connexion OAuth2 par utilisateur - en attendant, le catalogue réel des services reste visible via `/about.json`).
 
 ### Endpoints exclusivement serveur (non appelés par le mobile)
 - `GET /api/v1/services/{service}/callback` : redirection OAuth2 appelée par le fournisseur externe dans le navigateur.
@@ -71,7 +75,7 @@ Toutes les propositions de charte graphique explorées sur Figma ainsi que la ch
   - [`corporate_identity_solar_strates.pdf`](brand/corporate_identity_solar_strates.pdf)
   - [`corporate_identity_solar_eclipse.pdf`](brand/corporate_identity_solar_eclipse.pdf)
 - Charte finale retenue (code Flutter, non présente sur Figma) :
-  - [`corporate_identity_solar_final.pdf`](brand/corporate_identity_solar_final.pdf) — base bleue `#234B89` / `#A8C8FF` + **8 thèmes planétaires** (`Mercure`, `Vénus`, `Terre`, `Mars`, `Jupiter`, `Saturne`, `Uranus`, `Neptune`) en mode clair et sombre.
+  - [`corporate_identity_solar_final.pdf`](brand/corporate_identity_solar_final.pdf) - base bleue `#234B89` / `#A8C8FF` + **8 thèmes planétaires** (`Mercure`, `Vénus`, `Terre`, `Mars`, `Jupiter`, `Saturne`, `Uranus`, `Neptune`) en mode clair et sombre.
 
 ---
 

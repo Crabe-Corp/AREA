@@ -1,6 +1,6 @@
-# Choix Technique Mobile — Flutter vs Kotlin vs React Native
+# Choix Technique Mobile - Flutter vs Kotlin vs React Native
 
-> **Pôle Mobile (AREA)** — Synthèse issue du Hub Notion (*Rapport Techno & POC - Front-end*, *Architecture & Décisions Techniques*) et du PoC réalisé dans `poc/mobile/`.
+> **Pôle Mobile (AREA)** - Synthèse issue du Hub Notion (*Rapport Techno & POC - Front-end*, *Architecture & Décisions Techniques*) et du PoC réalisé dans `poc/mobile/`.
 
 ---
 
@@ -47,7 +47,7 @@
 4. **Accessibilité WCAG 2.1 AA vérifiable** : `Semantics` + TalkBack + `flutter_test` permettent de contrôler automatiquement les cibles ≥ 48 dp et les contrastes.
 
 ### Compromis acceptés et alternatives écartées
-- **Compromis acceptés** : annotation explicite `Semantics` sur les widgets custom, suivi des dépendances `pubspec.lock` (`SEC-DEPS`), et cible iOS conservée comme bonus (build iOS nécessitant macOS/Xcode).
+- **Compromis acceptés** : annotation explicite `Semantics` sur les widgets custom, suivi des dépendances `pubspec.lock` (`SEC-DEPS`).
 - **Alternatives écartées** :
   - **Kotlin natif** : meilleur outillage natif Android, mais coût d’un second client iOS rédhibitoire.
-  - **React Native** : solide sur le partage TS avec le Web, mais écarté faute d’expérience équipe et en raison d’un arbre de dépendances npm plus exposé.
+  - **React Native** : solide sur le partage TS avec le Web, mais écarté faute d’expérience équipe.
