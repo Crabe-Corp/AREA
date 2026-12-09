@@ -24,6 +24,7 @@ import {
   deleteWorkflowRequest,
   dryRunWorkflowRequest,
   executeWorkflowRequest,
+  fetchCurrentUser,
   fetchDiscoveryCatalog,
   fetchExecutionLogs,
   fetchServicesStatus,
@@ -170,10 +171,11 @@ export default function App() {
   }, [a11y]);
 
   const refreshServerData = useCallback(async () => {
-    const [disc, wfData, srvData] = await Promise.all([
+    const [disc, wfData, srvData, syncedUser] = await Promise.all([
       fetchDiscoveryCatalog(),
       fetchWorkflows(),
       fetchServicesStatus(),
+      fetchCurrentUser(),
     ]);
     const liveLogs = await fetchExecutionLogs(wfData.items, wfData.fromBackend);
     setRawCatalog(disc.services);
@@ -184,6 +186,13 @@ export default function App() {
     setWorkflows(wfData.items);
     setServices(srvData);
     setLogs(liveLogs);
+    setUser((prev) =>
+      prev?.id === syncedUser?.id &&
+      prev?.email === syncedUser?.email &&
+      prev?.is_verified === syncedUser?.is_verified
+        ? prev
+        : syncedUser,
+    );
   }, []);
 
   useEffect(() => {

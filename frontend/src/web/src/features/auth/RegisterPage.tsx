@@ -2,7 +2,11 @@ import { useRef, useState, type FormEvent } from 'react';
 import { AppFooter } from '../../components/ui/AppFooter';
 import { OrbitBrandMark, ThemeIcon } from '../../components/ui/Icons';
 import { LanguageSwitchButton, useI18n } from '../../i18n';
-import { loginOidcUser, registerUser } from '../../lib/api/client';
+import {
+  loginOidcUser,
+  registerUser,
+  resendVerificationRequest,
+} from '../../lib/api/client';
 import type { AppRoute, ThemeMode, UserProfileResponse } from '../../types/api';
 
 interface RegisterPageProps {
@@ -28,6 +32,7 @@ export function RegisterPage({
   const [error, setError] = useState<string | null>(null);
   const [info, setInfo] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [resending, setResending] = useState(false);
   const errorRef = useRef<HTMLDivElement>(null);
 
   async function handleSubmit(e: FormEvent) {
@@ -76,6 +81,7 @@ export function RegisterPage({
   }
 
   async function handleOidc(provider: 'github' | 'google') {
+    setError(null);
     setBusy(true);
     try {
       const ssoUser = await loginOidcUser(provider);
@@ -84,8 +90,25 @@ export function RegisterPage({
         fmt(dict.auth.register.oidcRegisteredNote, { provider: dict.auth.providers[provider] }),
       );
       onNavigate('accueil');
+    } catch (err) {
+      setError(err instanceof Error ? err.message : dict.auth.register.fallbackError);
+      requestAnimationFrame(() => errorRef.current?.focus());
     } finally {
       setBusy(false);
+    }
+  }
+
+  async function handleResendVerification() {
+    if (!email.trim().includes('@')) return;
+    setError(null);
+    setResending(true);
+    try {
+      await resendVerificationRequest(email);
+      setInfo(fmt(dict.auth.register.verificationResentNote, { email: email.trim() }));
+    } catch (err) {
+      setError(err instanceof Error ? err.message : dict.auth.register.fallbackError);
+    } finally {
+      setResending(false);
     }
   }
 
@@ -156,8 +179,18 @@ export function RegisterPage({
           <div className="divider-label">{dict.common.or}</div>
 
           {info && (
-            <div role="status" className="notice-banner">
-              {info}
+            <div role="status" className="notice-banner" style={{ flexDirection: 'column', alignItems: 'flex-start', gap: 6 }}>
+              <span>{info}</span>
+              <button
+                type="button"
+                className="inline-link"
+                disabled={resending}
+                onClick={() => void handleResendVerification()}
+              >
+                {resending
+                  ? dict.auth.register.resendingVerificationBtn
+                  : dict.auth.register.resendVerificationBtn}
+              </button>
             </div>
           )}
 

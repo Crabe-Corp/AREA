@@ -141,6 +141,10 @@
       "demoAccessBtn": "Demo access",
       "validationError": "Enter a valid email address and your password.",
       "fallbackError": "Unable to sign in.",
+      "emailVerifiedNote": "Email verified. You can now sign in.",
+      "resendVerificationBtn": "Resend verification email",
+      "resendingVerificationBtn": "Sending...",
+      "verificationResentNote": "A new verification link has been sent to {email}.",
       "sessionOpenedNote": "Session started for {name}",
       "oidcConnectedNote": "Signed in with {provider}",
       "demoConnectedNote": "Alex demo session connected"
@@ -166,6 +170,9 @@
       "termsError": "Accept the Terms to continue.",
       "fallbackError": "Unable to create account.",
       "checkEmailNote": "Account created. Open the link sent to {email} to verify it, then sign in.",
+      "resendVerificationBtn": "Resend verification email",
+      "resendingVerificationBtn": "Sending...",
+      "verificationResentNote": "A new verification link has been sent to {email}.",
       "accountCreatedNote": "Account created for {name}",
       "oidcRegisteredNote": "Registered with {provider}"
     }

@@ -2,7 +2,12 @@ import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { AppFooter } from '../../components/ui/AppFooter';
 import { OrbitBrandMark, ThemeIcon } from '../../components/ui/Icons';
 import { LanguageSwitchButton, useI18n } from '../../i18n';
-import { loginOidcUser, loginUser, verifyEmailRequest } from '../../lib/api/client';
+import {
+  loginOidcUser,
+  loginUser,
+  resendVerificationRequest,
+  verifyEmailRequest,
+} from '../../lib/api/client';
 import type { AppRoute, ThemeMode, UserProfileResponse } from '../../types/api';
 
 interface LoginPageProps {
@@ -25,6 +30,7 @@ export function LoginPage({
   const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [resending, setResending] = useState(false);
   const errorRef = useRef<HTMLDivElement>(null);
   const [info, setInfo] = useState<string | null>(null);
 
@@ -66,6 +72,7 @@ export function LoginPage({
   }
 
   async function handleOidc(provider: 'github' | 'google') {
+    setError(null);
     setBusy(true);
     try {
       const ssoUser = await loginOidcUser(provider);
@@ -74,12 +81,16 @@ export function LoginPage({
         fmt(dict.auth.login.oidcConnectedNote, { provider: dict.auth.providers[provider] }),
       );
       onNavigate('accueil');
+    } catch (err) {
+      setError(err instanceof Error ? err.message : dict.auth.login.fallbackError);
+      requestAnimationFrame(() => errorRef.current?.focus());
     } finally {
       setBusy(false);
     }
   }
 
   async function handleQuickDemo() {
+    setError(null);
     setBusy(true);
     try {
       const result = await loginUser({
@@ -88,8 +99,25 @@ export function LoginPage({
       });
       onAuthenticated(result.user, dict.auth.login.demoConnectedNote);
       onNavigate('accueil');
+    } catch (err) {
+      setError(err instanceof Error ? err.message : dict.auth.login.fallbackError);
+      requestAnimationFrame(() => errorRef.current?.focus());
     } finally {
       setBusy(false);
+    }
+  }
+
+  async function handleResendVerification() {
+    if (!email.trim().includes('@')) return;
+    setError(null);
+    setResending(true);
+    try {
+      await resendVerificationRequest(email);
+      setInfo(fmt(dict.auth.login.verificationResentNote, { email: email.trim() }));
+    } catch (err) {
+      setError(err instanceof Error ? err.message : dict.auth.login.fallbackError);
+    } finally {
+      setResending(false);
     }
   }
 
@@ -167,7 +195,20 @@ export function LoginPage({
 
           {error && (
             <div ref={errorRef} tabIndex={-1} role="alert" className="error-summary">
-              {error}
+              <div>{error}</div>
+              {/verif|vérif/i.test(error) && email.trim().includes('@') && (
+                <button
+                  type="button"
+                  className="inline-link"
+                  style={{ marginTop: 6 }}
+                  disabled={resending}
+                  onClick={() => void handleResendVerification()}
+                >
+                  {resending
+                    ? dict.auth.login.resendingVerificationBtn
+                    : dict.auth.login.resendVerificationBtn}
+                </button>
+              )}
             </div>
           )}
 
