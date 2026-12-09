@@ -51,9 +51,7 @@ class FakeGitHubWebhookGateway:
         config: dict[str, Any],
         timeout_sec: float | None = None,
     ) -> dict[str, Any]:
-        self.reaction_calls.append(
-            {"service": service_name, "reaction": reaction_name, "config": config}
-        )
+        self.reaction_calls.append({"service": service_name, "reaction": reaction_name, "config": config})
         return {"status": "success", "external_id": "msg-1", "output": {"message_id": "msg-1"}}
 
     async def parse_github_webhook(

@@ -25,6 +25,7 @@ export function RegisterPage({
   const [password, setPassword] = useState('');
   const [acceptedTerms, setAcceptedTerms] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [info, setInfo] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const errorRef = useRef<HTMLDivElement>(null);
 
@@ -56,6 +57,10 @@ export function RegisterPage({
         password,
         locale,
       });
+      if (!result.user) {
+        setInfo(fmt(dict.auth.register.checkEmailNote, { email: email.trim() }));
+        return;
+      }
       onAuthenticated(
         result.user,
         fmt(dict.auth.register.accountCreatedNote, { name: result.user.name }),

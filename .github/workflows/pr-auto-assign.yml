@@ -1,0 +1,88 @@
+name: Polaris
+run-name: ${{ github.actor }} using Polaris (auto-assign)
+
+# GitHub ignores CODEOWNERS on private repos of free orgs: this applies it by hand.
+on:
+  pull_request:
+    types: [opened, reopened, ready_for_review]
+
+permissions:
+  contents: read
+  pull-requests: write
+
+jobs:
+  auto-assign:
+    if: ${{ !github.event.pull_request.draft }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Assign author & request CODEOWNERS reviewers
+        uses: actions/github-script@v8
+        with:
+          script: |
+            const pr = context.payload.pull_request;
+            const { owner, repo } = context.repo;
+            const author = pr.user.login;
+
+            // CODEOWNERS pattern -> RegExp (anchored "/x", directory "x/", "*", "**/").
+            function toRegex(pattern) {
+              const anchored = pattern.startsWith('/');
+              let body = pattern.replace(/^\//, '');
+              const dir = body.endsWith('/');
+              body = body
+                .replace(/\/$/, '')
+                .replace(/[.+^${}()|[\]\\?]/g, '\\$&')
+                .replace(/\*\*\//g, '\u0000')
+                .replace(/\*/g, '[^/]*')
+                .replace(/\u0000/g, '(?:.*/)?');
+              return new RegExp((anchored ? '^' : '^(?:.*/)?') + body + (dir ? '/' : '(?:$|/)'));
+            }
+
+            // Read CODEOWNERS from the base branch, so a PR cannot pick its own reviewers.
+            const { data } = await github.rest.repos.getContent({
+              owner, repo, path: '.github/CODEOWNERS', ref: pr.base.ref,
+            });
+            const rules = Buffer.from(data.content, 'base64').toString()
+              .split('\n')
+              .map((l) => l.trim())
+              .filter((l) => l && !l.startsWith('#'))
+              .map((l) => {
+                const [pattern, ...owners] = l.split(/\s+/);
+                return { re: toRegex(pattern), owners: owners.map((o) => o.replace(/^@/, '')) };
+              });
+
+            const files = await github.paginate(github.rest.pulls.listFiles, {
+              owner, repo, pull_number: pr.number, per_page: 100,
+            });
+            const owners = new Set();
+            for (const { filename } of files) {
+              // Last matching rule wins, like GitHub.
+              const rule = rules.filter((r) => r.re.test(filename)).pop();
+              rule?.owners.forEach((o) => owners.add(o));
+            }
+            owners.delete(author);
+            core.info(`Base ${pr.base.ref}, ${rules.length} rules, ${files.length} files, owners: ${[...owners].join(', ') || 'none'}`);
+            const reviewers = [...owners].filter((o) => !o.includes('/'));
+            const teams = [...owners].filter((o) => o.includes('/')).map((o) => o.split('/')[1]);
+
+            if (pr.assignees.length === 0) {
+              await github.rest.issues.addAssignees({
+                owner, repo, issue_number: pr.number, assignees: [author],
+              });
+            }
+            if (reviewers.length || teams.length) {
+              const { data: res } = await github.rest.pulls.requestReviewers({
+                owner, repo, pull_number: pr.number, reviewers, team_reviewers: teams,
+              });
+              // GitHub silently drops some users instead of failing: make it visible.
+              const got = res.requested_reviewers.map((u) => u.login);
+              const dropped = reviewers.filter((r) => !got.includes(r));
+              if (dropped.length) core.warning(`GitHub ignored review request for: ${dropped.join(', ')}`);
+            }
+
+            await core.summary
+              .addHeading('Auto-assign', 3)
+              .addTable([
+                [{ data: 'Assignee', header: true }, { data: 'Reviewers requested', header: true }, { data: 'Files', header: true }],
+                [pr.assignees.length ? 'unchanged' : `@${author}`, [...owners].map((o) => `@${o}`).join(', ') || 'none', String(files.length)],
+              ])
+              .write();

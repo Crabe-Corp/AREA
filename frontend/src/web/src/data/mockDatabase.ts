@@ -547,7 +547,7 @@ export function mockDbRegister(payload: RegisterRequest): UserProfileResponse {
     id: crypto.randomUUID(),
     name: payload.name.trim(),
     email: cleanEmail,
-    password_plain: payload.password,
+    password_plain: null, // never keep a real password in localStorage; mock login accepts any password then
     role: 'user',
     locale: payload.locale === 'en' ? 'en' : 'fr',
     is_verified: true,

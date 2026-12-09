@@ -37,6 +37,7 @@ def test_internal_token_guard_and_credentials_verify(monkeypatch: pytest.MonkeyP
     monkeypatch.setenv("INTERNAL_SERVICE_SECRET", "epsilon-secret")
     get_settings.cache_clear()
     try:
+
         def handler(request: httpx.Request) -> httpx.Response:
             assert request.url.path == "/user"
             assert request.headers["Authorization"] == "Bearer gho_user_token"

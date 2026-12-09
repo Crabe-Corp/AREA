@@ -392,7 +392,7 @@ function StudioInner({
     const defaults = Object.values(first.defaultConfig ?? {});
     const src = resolveSource();
     const srcNode = nodes.find((n) => n.id === src.id);
-    const newId = `react-${Date.now().toString(36)}`;
+    const newId = `react-${crypto.randomUUID()}`; // Date.now() collided on two adds in the same ms
 
     const yOffset = src.handle === 'false' ? 85 : srcNode?.data.kind === 'condition' ? -60 : 0;
     const newNode: StudioNode = {
@@ -430,7 +430,7 @@ function StudioInner({
 
     const src = resolveSource();
     const srcNode = nodes.find((n) => n.id === src.id);
-    const newId = `cond-${Date.now().toString(36)}`;
+    const newId = `cond-${crypto.randomUUID()}`; // Date.now() collided on two adds in the same ms
 
     const condNode: StudioNode = {
       id: newId,

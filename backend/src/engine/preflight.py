@@ -109,9 +109,7 @@ class WorkflowPreflightService:
         if not micro_services:
             return service_health
 
-        results = await asyncio.gather(
-            *(self._check_microservice_health(svc_name) for svc_name, _ in micro_services)
-        )
+        results = await asyncio.gather(*(self._check_microservice_health(svc_name) for svc_name, _ in micro_services))
         for (svc_name, first_node_id), is_healthy in zip(micro_services, results, strict=True):
             service_health[svc_name] = is_healthy
             if is_healthy:
@@ -223,10 +221,7 @@ class WorkflowPreflightService:
                         severity="error",
                         node_id=first_node_id,
                         service=svc_name,
-                        message=(
-                            f"Credentials for service '{svc_name}' were rejected "
-                            f"(HTTP {exc.status_code})."
-                        ),
+                        message=(f"Credentials for service '{svc_name}' were rejected (HTTP {exc.status_code})."),
                         action_hint="reconnect_service",
                     ),
                     PreflightCheck(
@@ -263,10 +258,7 @@ class WorkflowPreflightService:
                         severity="error",
                         node_id=first_node_id,
                         service=svc_name,
-                        message=(
-                            f"Credentials for service '{svc_name}' were rejected "
-                            f"(HTTP {status_code})."
-                        ),
+                        message=(f"Credentials for service '{svc_name}' were rejected (HTTP {status_code})."),
                         action_hint="reconnect_service",
                     ),
                     PreflightCheck(
@@ -322,8 +314,7 @@ class WorkflowPreflightService:
                             node_id=first_node_id,
                             service=svc_name,
                             message=(
-                                f"Credentials for service '{svc_name}' are missing required scopes: "
-                                f"{missing_str}."
+                                f"Credentials for service '{svc_name}' are missing required scopes: {missing_str}."
                             ),
                             action_hint="reconnect_service",
                         ),

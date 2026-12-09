@@ -232,7 +232,7 @@ async def test_poller_respects_retry_after_and_exponential_backoff_preserving_cu
         polled_at=datetime(2026, 12, 8, 9, 59, 0, tzinfo=UTC),
         next_poll_at=datetime(2026, 12, 8, 9, 59, 30, tzinfo=UTC),
     )
-    ctx = (await hook_repo.get_by_id(ctx.hook_id))  # type: ignore[assignment]
+    ctx = await hook_repo.get_by_id(ctx.hook_id)  # type: ignore[assignment]
     assert ctx is not None
 
     connectors.poll_responses = [
