@@ -25,6 +25,18 @@ export function LoginPage({
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const errorRef = useRef<HTMLDivElement>(null);
+  const [info, setInfo] = useState<string | null>(null);
+
+  // Link from the verification email: /verify-email?token=...
+  useEffect(() => {
+    if (window.location.pathname !== '/verify-email') return;
+    const token = new URLSearchParams(window.location.search).get('token');
+    window.history.replaceState(null, '', '/login');
+    if (!token) return;
+    verifyEmailRequest(token)
+      .then(() => setInfo(dict.auth.login.emailVerifiedNote))
+      .catch((err: unknown) => setError(err instanceof Error ? err.message : String(err)));
+  }, [dict]);
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();

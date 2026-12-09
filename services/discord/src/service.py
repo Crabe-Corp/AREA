@@ -184,8 +184,7 @@ def _build_discord_message_payload(config: SendMessageReactionConfig) -> dict[st
 
 def _format_validation_error(exc: ValidationError) -> list[dict[str, Any]]:
     return [
-        {"loc": list(err["loc"]), "msg": err["msg"], "type": err["type"]}
-        for err in exc.errors(include_context=False)
+        {"loc": list(err["loc"]), "msg": err["msg"], "type": err["type"]} for err in exc.errors(include_context=False)
     ]
 
 

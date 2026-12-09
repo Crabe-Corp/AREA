@@ -1,0 +1,20 @@
+name: area_mobile
+description: "SOLAR · AREA Android Mobile Client (Epitech Tek3 — Flutter, WCAG 2.1 AA, OpenAPI v3)."
+publish_to: 'none'
+version: 1.0.0+1
+
+environment:
+  sdk: ">=3.6.0 <4.0.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+  http: ^1.3.0
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^5.0.0
+
+flutter:
+  uses-material-design: true

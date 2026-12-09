@@ -287,8 +287,7 @@ class WorkflowRunner:
                             resolved_config=sanitized_config,
                             error_code="UPSTREAM_RATE_LIMITED",
                             error_message=(
-                                f"Service '{node.service}' rate-limited step '{step_id}' "
-                                f"(Retry-After: {retry_after}s)."
+                                f"Service '{node.service}' rate-limited step '{step_id}' (Retry-After: {retry_after}s)."
                             ),
                             attempts=attempt,
                             retry_after=retry_after,
@@ -633,9 +632,7 @@ class WorkflowRunner:
         except TimeoutError:
             state.status = "failed"
             state.error_code = "RUN_TIMEOUT"
-            state.error_message = (
-                f"Workflow run exceeded global timeout of {self._timeout_policy.run_timeout_sec}s."
-            )
+            state.error_message = f"Workflow run exceeded global timeout of {self._timeout_policy.run_timeout_sec}s."
         else:
             if state.deferred:
                 state.status = "deferred"
@@ -646,9 +643,7 @@ class WorkflowRunner:
 
         sanitized_context = self._sanitize_output(state.context, state.seen_secrets)
         safe_error_message = (
-            _scrub_secrets(state.error_message, state.seen_secrets)
-            if state.error_message is not None
-            else None
+            _scrub_secrets(state.error_message, state.seen_secrets) if state.error_message is not None else None
         )
 
         return WorkflowRunResponse(

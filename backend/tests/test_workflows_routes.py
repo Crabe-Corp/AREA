@@ -276,9 +276,7 @@ def test_patch_active_workflow_adding_unauthenticated_service_blocked(route_env:
     assert patch_res.status_code == 422
     errors = patch_res.json()["blocking_errors"]
     assert any(
-        err["code"] == "CREDENTIAL_MISSING"
-        and err["service"] == "notion"
-        and err["action_hint"] == "connect_service"
+        err["code"] == "CREDENTIAL_MISSING" and err["service"] == "notion" and err["action_hint"] == "connect_service"
         for err in errors
     )
 
@@ -296,10 +294,7 @@ def test_anti_idor_user_b_receives_404_on_all_user_a_routes(route_env: dict[str,
     headers_b = {"X-User-Id": str(USER_B)}
     assert client.get("/api/v1/workflows", headers=headers_b).json() == []
     assert client.get(f"/api/v1/workflows/{wf_id}", headers=headers_b).status_code == 404
-    assert (
-        client.patch(f"/api/v1/workflows/{wf_id}", json={"name": "Hijacked"}, headers=headers_b).status_code
-        == 404
-    )
+    assert client.patch(f"/api/v1/workflows/{wf_id}", json={"name": "Hijacked"}, headers=headers_b).status_code == 404
     assert client.delete(f"/api/v1/workflows/{wf_id}", headers=headers_b).status_code == 404
     assert client.post(f"/api/v1/workflows/{wf_id}/toggle", headers=headers_b).status_code == 404
     assert client.post(f"/api/v1/workflows/{wf_id}/preflight", headers=headers_b).status_code == 404

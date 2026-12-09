@@ -41,6 +41,7 @@ def test_internal_token_guard_enforced(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("INTERNAL_SERVICE_SECRET", "super-internal-secret")
     get_settings.cache_clear()
     try:
+
         def handler(request: httpx.Request) -> httpx.Response:
             assert request.headers["Authorization"] == "Bot user-bot-token"
             return httpx.Response(200, json={"id": "999999999999999999", "username": "AreaBot"})

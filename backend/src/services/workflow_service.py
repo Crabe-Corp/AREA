@@ -122,15 +122,11 @@ class WorkflowService:
         try:
             merged = WorkflowCreateRequest(
                 name=payload.name if payload.name is not None else existing.name,
-                description=(
-                    payload.description if payload.description is not None else existing.description
-                ),
+                description=(payload.description if payload.description is not None else existing.description),
                 enabled=payload.enabled if payload.enabled is not None else existing.enabled,
                 trigger=payload.trigger if payload.trigger is not None else existing.trigger,
                 condition=merged_condition,
-                reactions=(
-                    payload.reactions if payload.reactions is not None else existing.reactions
-                ),
+                reactions=(payload.reactions if payload.reactions is not None else existing.reactions),
             )
         except ValidationError as exc:
             report = PreflightReport(
