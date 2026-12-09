@@ -6,7 +6,6 @@ import '../theme/solar_theme.dart';
 import '../widgets/workflow_card.dart';
 import 'workflow_detail_screen.dart';
 
-/// Workflows List with Search, Status Filters, and Group-by-Service organization.
 class WorkflowsScreen extends StatefulWidget {
   const WorkflowsScreen({super.key});
 
@@ -16,7 +15,7 @@ class WorkflowsScreen extends StatefulWidget {
 
 class _WorkflowsScreenState extends State<WorkflowsScreen> {
   String _query = '';
-  int _filter = 0; // 0 = all, 1 = active, 2 = paused
+  int _filter = 0;
   bool _groupByService = true;
 
   @override
@@ -43,7 +42,6 @@ class _WorkflowsScreenState extends State<WorkflowsScreen> {
       return true;
     }).toList();
 
-    // Group filtered workflows by triggerService in insertion order
     final grouped = <String, List<AreaWorkflow>>{};
     for (final wf in filtered) {
       grouped.putIfAbsent(wf.triggerService, () => []).add(wf);

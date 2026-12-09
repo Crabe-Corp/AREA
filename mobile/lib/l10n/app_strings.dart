@@ -1,4 +1,3 @@
-/// Bilingual FR / EN localization table (FIN-04) covering 100% of the mobile flow.
 class AppStrings {
   const AppStrings(this.locale);
 
@@ -6,14 +5,12 @@ class AppStrings {
 
   bool get isFr => locale == 'fr';
 
-  // Navigation
   String get navHome => isFr ? 'Accueil' : 'Home';
   String get navWorkflows => 'Workflows';
   String get navServices => 'Services';
   String get navActivity => isFr ? 'Activité' : 'Activity';
   String get navSettings => isFr ? 'Réglages' : 'Settings';
 
-  // Server config
   String get serverTitle =>
       isFr ? 'Serveur d’application' : 'Application server';
   String get serverSubtitle => isFr
@@ -37,7 +34,6 @@ class AppStrings {
       ? 'Serveur local injoignable · mode démo disponible'
       : 'Local server unreachable · demo mode available';
 
-  // Auth
   String get loginTitle => isFr ? 'Connexion' : 'Sign in';
   String get loginSubtitle => isFr
       ? 'Accédez au suivi et à l’activation de vos workflows AREA.'
@@ -74,7 +70,6 @@ class AppStrings {
   String get demoQuickAccess =>
       isFr ? 'Accès rapide démo (sans serveur)' : 'Quick demo access (offline)';
 
-  // Home
   String get todayHeader => isFr ? 'AUJOURD’HUI · 7 DÉC.' : 'TODAY · DEC 7';
   String get executionsWord => isFr ? 'exécutions' : 'runs';
   String get myWorkflows => isFr ? 'Mes workflows' : 'My workflows';
@@ -87,7 +82,6 @@ class AppStrings {
   String get failedLabel => isFr ? 'Erreur' : 'Failed';
   String get noCondition => isFr ? 'Sans condition' : 'No condition';
 
-  // States
   String get loadingTitle =>
       isFr ? 'Chargement des workflows' : 'Loading workflows';
   String get loadingSubtitle => isFr
@@ -104,7 +98,6 @@ class AppStrings {
       : 'Your connection was interrupted. Saved workflows remain available in read-only mode.';
   String get retry => isFr ? 'Réessayer' : 'Retry';
 
-  // Workflows & Details
   String get searchWorkflowHint => isFr
       ? 'Rechercher un workflow ou service…'
       : 'Search a workflow or service…';
@@ -125,14 +118,12 @@ class AppStrings {
       ? 'Trace étape par étape (step_results)'
       : 'Step-by-step trace (step_results)';
 
-  // Activity
   String get pendingReviewHeader => isFr
       ? 'VALIDATION EN ATTENTE (APPROBATION SUR WEB)'
       : 'PENDING REVIEW (APPROVAL ON WEB)';
   String get filterSucceeded => isFr ? 'Réussis' : 'Succeeded';
   String get filterErrors => isFr ? 'Erreurs' : 'Errors';
 
-  // Services
   String get servicesDiscoveryNote => isFr
       ? 'Catalogue découvert dynamiquement depuis GET /about.json'
       : 'Catalog dynamically discovered from GET /about.json';
@@ -145,13 +136,11 @@ class AppStrings {
       ? 'Composants découverts (/about.json)'
       : 'Discovered capabilities (/about.json)';
 
-  // Notifications
   String get notificationsTitle => 'Notifications';
   String get markAllRead => isFr ? 'Tout marquer lu' : 'Mark all read';
   String get unreadFilter => isFr ? 'Non lues' : 'Unread';
   String get alertsFilter => isFr ? 'Alertes' : 'Alerts';
 
-  // Settings
   String get themeTitle => isFr ? 'Thème d’affichage' : 'Display theme';
   String get planetThemeTitle => isFr
       ? 'Thème planète (Couleur secondaire)'

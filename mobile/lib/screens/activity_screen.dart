@@ -6,7 +6,6 @@ import '../theme/solar_theme.dart';
 import '../widgets/activity_card.dart';
 import 'execution_log_screen.dart';
 
-/// Screen 08 — Global Activity Feed & Pending Human Reviews (AI-REVIEW Web-only notice).
 class ActivityScreen extends StatefulWidget {
   const ActivityScreen({super.key});
 
@@ -15,7 +14,7 @@ class ActivityScreen extends StatefulWidget {
 }
 
 class _ActivityScreenState extends State<ActivityScreen> {
-  int _filter = 0; // 0=all, 1=ok, 2=running, 3=error
+  int _filter = 0;
 
   @override
   Widget build(BuildContext context) {
@@ -45,49 +44,58 @@ class _ActivityScreenState extends State<ActivityScreen> {
           ],
         ),
         const SizedBox(height: 12),
-        // AI-REVIEW mobile compliance: lists pending reviews, acting is Web-only
-        Container(
-          padding: const EdgeInsets.all(14),
-          decoration: BoxDecoration(
-            color: solar.accentContainer,
-            borderRadius: BorderRadius.circular(14),
-            border: Border.all(color: solar.accent.withValues(alpha: 0.45)),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                '◷ 1 ${s.pendingReviewHeader}',
-                style: TextStyle(
-                  fontSize: 11,
-                  fontWeight: FontWeight.w700,
-                  color: solar.accent,
+        if (state.isDemoMode) ...[
+          Container(
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(
+              color: solar.accentContainer,
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: solar.accent.withValues(alpha: 0.45)),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  '◷ 1 ${s.pendingReviewHeader}',
+                  style: TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w700,
+                    color: solar.accent,
+                  ),
                 ),
-              ),
-              const SizedBox(height: 5),
-              Text(
-                s.isFr
-                    ? 'Brouillon réponse support · Suspendu à 09:04 · Approuvez ou rejetez depuis le client Web.'
-                    : 'Support reply draft · Suspended at 09:04 · Approve or reject from the Web client.',
-                style: TextStyle(
-                  fontSize: 12,
-                  height: 1.4,
-                  color: cs.onSurface,
+                const SizedBox(height: 5),
+                Text(
+                  s.isFr
+                      ? 'Brouillon réponse support · Suspendu à 09:04 · Approuvez ou rejetez depuis le client Web.'
+                      : 'Support reply draft · Suspended at 09:04 · Approve or reject from the Web client.',
+                  style: TextStyle(
+                    fontSize: 12,
+                    height: 1.4,
+                    color: cs.onSurface,
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
-        ),
-        const SizedBox(height: 16),
-        Text(
-          s.isFr ? 'Aujourd’hui · 7 décembre' : 'Today · December 7',
-          style: TextStyle(
-            fontSize: 15,
-            fontWeight: FontWeight.w500,
-            color: cs.onSurface,
+          const SizedBox(height: 16),
+          Text(
+            s.isFr ? 'Aujourd’hui · 7 décembre' : 'Today · December 7',
+            style: TextStyle(
+              fontSize: 15,
+              fontWeight: FontWeight.w500,
+              color: cs.onSurface,
+            ),
           ),
-        ),
-        const SizedBox(height: 10),
+          const SizedBox(height: 10),
+        ] else if (filtered.isEmpty) ...[
+          const SizedBox(height: 16),
+          Text(
+            s.isFr
+                ? 'Aucune exécution enregistrée pour le moment.'
+                : 'No executions recorded yet.',
+            style: TextStyle(fontSize: 14, color: solar.secondaryText),
+          ),
+        ],
         for (final log in filtered) ...[
           ActivityCard(
             entry: log,

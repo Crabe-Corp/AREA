@@ -35,7 +35,6 @@ extension SolarPaletteInfo on SolarPalette {
       };
 }
 
-/// Semantic status + accent palette for SOLAR · Orbites (WCAG 2.1 AA).
 @immutable
 class SolarStatusColors extends ThemeExtension<SolarStatusColors> {
   const SolarStatusColors({

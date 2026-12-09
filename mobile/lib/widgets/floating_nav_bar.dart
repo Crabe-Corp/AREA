@@ -3,7 +3,6 @@ import 'package:flutter/material.dart';
 import '../l10n/app_strings.dart';
 import '../theme/solar_theme.dart';
 
-/// Sticky floating rounded navigation bar (cornerRadius: 18 dp, 5 WCAG AA tabs).
 class SolarFloatingNavBar extends StatelessWidget {
   const SolarFloatingNavBar({
     super.key,
