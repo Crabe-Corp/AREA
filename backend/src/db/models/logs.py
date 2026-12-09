@@ -44,15 +44,9 @@ class ExecutionLog(Base):
         nullable=True,
     )
     status: Mapped[str] = mapped_column(Text, nullable=False)
-    steps_count: Mapped[int] = mapped_column(
-        Integer, nullable=False, server_default=text("0")
-    )
+    steps_count: Mapped[int] = mapped_column(Integer, nullable=False, server_default=text("0"))
     trigger_payload: Mapped[dict[str, Any] | None] = mapped_column(JSONB, nullable=True)
-    step_results: Mapped[list[dict[str, Any]] | dict[str, Any] | None] = mapped_column(
-        JSONB, nullable=True
-    )
+    step_results: Mapped[list[dict[str, Any]] | dict[str, Any] | None] = mapped_column(JSONB, nullable=True)
     error_message: Mapped[str | None] = mapped_column(Text, nullable=True)
     duration_ms: Mapped[int | None] = mapped_column(Integer, nullable=True)
-    executed_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), nullable=False, server_default=text("now()")
-    )
+    executed_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=text("now()"))

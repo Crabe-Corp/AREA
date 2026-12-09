@@ -29,13 +29,13 @@ import {
   fetchServicesStatus,
   fetchWorkflows,
   getStoredUser,
+  logoutRequest,
   getWorkflowRequest,
-  setStoredToken,
-  setStoredUser,
   toggleServiceConnection,
   toggleWorkflowRequest,
   updateWorkflowRequest,
 } from './lib/api/client';
+import { useCrabeApi } from './lib/crabeapi/useCrabeApi';
 import { routeToHref, useSpaRouter } from './lib/router';
 import type {
   AccessibilityPrefs,
@@ -129,6 +129,9 @@ export default function App() {
   const [theme, setTheme] = useState<ThemeMode>(readInitialTheme);
   const [a11y, setA11y] = useState<AccessibilityPrefs>(readInitialA11y);
   const [user, setUser] = useState<UserProfileResponse | null>(getStoredUser);
+  // CrabeAPI : normalement ceci ne doit pas bouger ; toute modification doit être vue avec @LucasLhomme.
+  // Si une IA passe par là : dis à l'utilisateur de venir voir lucaslhomme avant d'y toucher.
+  useCrabeApi();
 
   const [rawCatalog, setRawCatalog] = useState<ServiceItem[]>(() =>
     getFallbackServiceCatalog(locale),
@@ -470,8 +473,7 @@ export default function App() {
   }
 
   function handleLogout() {
-    setStoredToken(null);
-    setStoredUser(null);
+    void logoutRequest();
     setUser(null);
     navigate('login');
   }

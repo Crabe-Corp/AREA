@@ -98,9 +98,7 @@ async def register(
         token=raw_verify_token,
         locale=user.locale,
     )
-    return MessageResponse(
-        message="Account created. Please verify your email before logging in."
-    )
+    return MessageResponse(message="Account created. Please verify your email before logging in.")
 
 
 @router.post(
@@ -115,11 +113,7 @@ async def verify_email(
 ) -> MessageResponse:
     now = datetime.now(UTC)
     token_record = await repo.get_verification_token(hash_token(payload.token))
-    if (
-        token_record is None
-        or token_record.used_at is not None
-        or token_record.expires_at <= now
-    ):
+    if token_record is None or token_record.used_at is not None or token_record.expires_at <= now:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Invalid or expired verification token.",
@@ -188,11 +182,7 @@ async def login(
 ) -> TokenResponse:
     normalized_email = str(payload.email).lower().strip()
     user = await repo.get_user_by_email(normalized_email)
-    if (
-        user is None
-        or user.password_hash is None
-        or not verify_password(payload.password, user.password_hash)
-    ):
+    if user is None or user.password_hash is None or not verify_password(payload.password, user.password_hash):
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Invalid email or password.",
@@ -251,11 +241,7 @@ async def refresh_token(
 ) -> TokenResponse:
     now = datetime.now(UTC)
     session = await repo.get_session_by_refresh_hash(hash_token(payload.refresh_token))
-    if (
-        session is None
-        or session.revoked_at is not None
-        or session.expires_at <= now
-    ):
+    if session is None or session.revoked_at is not None or session.expires_at <= now:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Invalid or expired refresh token.",

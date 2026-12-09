@@ -266,8 +266,7 @@ def test_preflight_layer5_missing_expired_revoked_and_invalid_401_without_token_
     )
     assert rep_missing.ok is False
     assert all(
-        e.code == "CREDENTIAL_MISSING" and e.action_hint == "connect_service"
-        for e in rep_missing.blocking_errors
+        e.code == "CREDENTIAL_MISSING" and e.action_hint == "connect_service" for e in rep_missing.blocking_errors
     )
 
     # 2. Expired
@@ -309,9 +308,7 @@ def test_preflight_layer5_missing_expired_revoked_and_invalid_401_without_token_
             "discord": {"valid": True},
         }
     )
-    svc_401 = WorkflowPreflightService(
-        gateway_401, FakeCredentialProvider(_valid_creds(github_token=secret_tok))
-    )
+    svc_401 = WorkflowPreflightService(gateway_401, FakeCredentialProvider(_valid_creds(github_token=secret_tok)))
     rep_401 = asyncio.run(
         svc_401.run_preflight(user_id=uuid4(), workflow=_valid_github_to_discord_workflow(), verify_live=True)
     )

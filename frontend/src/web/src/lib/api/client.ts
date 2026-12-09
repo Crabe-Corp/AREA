@@ -141,9 +141,19 @@ class PreflightHttpError extends Error {
   }
 }
 
-function shouldFallbackToMockDb(err: unknown): boolean {
-  return err instanceof BackendUnavailableError || err instanceof TypeError;
+// Preflight failed only on runtime infra (health/credentials): save the workflow paused instead of rejecting it.
+function isInfraOnly(err: PreflightHttpError): boolean {
+  return err.report.blocking_errors.every(
+    (issue) => issue.layer === 'health' || issue.layer === 'credentials',
+  );
 }
+
+// Only "endpoint not implemented yet" (501) or no network: a real 5xx must surface, or writes land in the mock and vanish.
+function shouldFallbackToMockDb(err: unknown): boolean {
+  return (err instanceof BackendUnavailableError && err.status === 501) || err instanceof TypeError;
+}
+
+let refreshInFlight: Promise<boolean> | null = null;
 
 async function tryRefreshAccessToken(): Promise<boolean> {
   const refreshToken = getStoredRefreshToken();
@@ -197,7 +207,11 @@ async function requestJson<T>(
     !path.startsWith('/api/v1/auth/login') &&
     !path.startsWith('/api/v1/auth/refresh')
   ) {
-    const refreshed = await tryRefreshAccessToken();
+    // Single-flight: the backend rotates refresh tokens, so parallel 401s must share one refresh.
+    refreshInFlight ??= tryRefreshAccessToken().finally(() => {
+      refreshInFlight = null;
+    });
+    const refreshed = await refreshInFlight;
     if (refreshed) {
       return requestJson<T>(path, init, false);
     }
@@ -377,19 +391,18 @@ export async function fetchExecutionLogs(
   const byId = new Map(workflows.map((w) => [w.id, w]));
 
   if (fromBackend && workflows.length > 0) {
-    try {
-      const batches = await Promise.all(
-        workflows.slice(0, 8).map((wf) =>
-          requestJson<ExecutionLogResponse[]>(`/api/v1/workflows/${wf.id}/logs?limit=5`),
-        ),
-      );
-      const merged = batches
-        .flat()
-        .sort((a, b) => Date.parse(b.executed_at) - Date.parse(a.executed_at));
-      return merged.slice(0, 20).map((row) => summarizeLog(row, byId));
-    } catch {
-      // Bascule sur la table execution_logs mockée
-    }
+    // shortcut: only the first 8 workflows' logs, upgrade to a user-wide logs endpoint when it exists.
+    const batches = await Promise.allSettled(
+      workflows.slice(0, 8).map((wf) =>
+        requestJson<ExecutionLogResponse[]>(`/api/v1/workflows/${wf.id}/logs?limit=5`),
+      ),
+    );
+    // One failing workflow (e.g. just deleted) must not replace real logs with mock ones.
+    return batches
+      .flatMap((b) => (b.status === 'fulfilled' ? b.value : []))
+      .sort((a, b) => Date.parse(b.executed_at) - Date.parse(a.executed_at))
+      .slice(0, 20)
+      .map((row) => summarizeLog(row, byId));
   }
 
   return mockDbListUserLogs(activeUserId()).map((row) => summarizeLog(row, byId));
@@ -406,10 +419,7 @@ export async function createWorkflowRequest(
     return { workflow: created, pausedFallback: false };
   } catch (err) {
     if (err instanceof PreflightHttpError) {
-      const onlyRuntimeInfraIssues = err.report.blocking_errors.every(
-        (issue) => issue.layer === 'health' || issue.layer === 'credentials',
-      );
-      if (onlyRuntimeInfraIssues && payload.enabled !== false) {
+      if (isInfraOnly(err) && payload.enabled !== false) {
         const draftCreated = await requestJson<WorkflowResponse>('/api/v1/workflows', {
           method: 'POST',
           body: JSON.stringify({ ...payload, enabled: false }),
@@ -451,10 +461,7 @@ export async function updateWorkflowRequest(
     return { workflow: updated, pausedFallback: false };
   } catch (err) {
     if (err instanceof PreflightHttpError) {
-      const onlyRuntimeInfraIssues = err.report.blocking_errors.every(
-        (issue) => issue.layer === 'health' || issue.layer === 'credentials',
-      );
-      if (onlyRuntimeInfraIssues && payload.enabled !== false) {
+      if (isInfraOnly(err) && payload.enabled !== false) {
         const paused = await requestJson<WorkflowResponse>(`/api/v1/workflows/${workflowId}`, {
           method: 'PATCH',
           body: JSON.stringify({ ...payload, enabled: false }),
@@ -695,7 +702,8 @@ export async function toggleServiceConnection(
     const auth = await requestJson<OAuthAuthorizeResponse>(
       `/api/v1/services/${current.service}/authorize`,
     );
-    window.sessionStorage.setItem(
+    // localStorage: the callback lands in the noopener tab, which does not share sessionStorage.
+    window.localStorage.setItem(
       OAUTH_PENDING_KEY,
       JSON.stringify({ kind: 'service', target: current.service, state: auth.state }),
     );
@@ -781,20 +789,23 @@ export async function consumeOAuthCallbackFromUrl(): Promise<{
 } | null> {
   const params = new URLSearchParams(window.location.search);
   const code = params.get('code');
-  const state = params.get('state') ?? 'solar';
+  const state = params.get('state');
   if (!code) return null;
 
-  let pending: { kind?: string; target?: string } | null = null;
+  let pending: { kind?: string; target?: string; state?: string } | null = null;
   try {
-    const raw = window.sessionStorage.getItem(OAUTH_PENDING_KEY);
-    if (raw) pending = JSON.parse(raw) as { kind?: string; target?: string };
+    const raw = window.localStorage.getItem(OAUTH_PENDING_KEY);
+    if (raw) pending = JSON.parse(raw) as { kind?: string; target?: string; state?: string };
   } catch {
     pending = null;
   } finally {
-    window.sessionStorage.removeItem(OAUTH_PENDING_KEY);
+    window.localStorage.removeItem(OAUTH_PENDING_KEY);
   }
 
   window.history.replaceState(null, '', window.location.pathname);
+
+  // CSRF guard: only accept a callback for a flow this browser started.
+  if (!state || !pending?.state || pending.state !== state) return null;
 
   const dict = getDictionary();
   const explicitProvider = params.get('provider');
@@ -814,15 +825,23 @@ export async function consumeOAuthCallbackFromUrl(): Promise<{
   return { note: formatMessage(dict.api.oauthSyncedNote, { service }) };
 }
 
+export async function verifyEmailRequest(token: string): Promise<void> {
+  await requestJson('/api/v1/auth/verify', {
+    method: 'POST',
+    body: JSON.stringify({ token }),
+  });
+}
+
 export async function registerUser(
   payload: RegisterRequest,
-): Promise<{ user: UserProfileResponse; simulated: boolean }> {
+): Promise<{ user: UserProfileResponse | null; simulated: boolean }> {
   try {
     await requestJson('/api/v1/auth/register', {
       method: 'POST',
       body: JSON.stringify(payload),
     });
-    return await loginUser({ email: payload.email, password: payload.password });
+    // The backend refuses login until the email is verified: no session yet.
+    return { user: null, simulated: false };
   } catch (err) {
     if (!shouldFallbackToMockDb(err)) {
       throw err;
@@ -834,14 +853,26 @@ export async function registerUser(
   }
 }
 
+export async function logoutRequest(): Promise<void> {
+  const refreshToken = getStoredRefreshToken();
+  setStoredToken(null);
+  setStoredUser(null);
+  if (!refreshToken || refreshToken.startsWith('mock-')) return;
+  // Best effort: the local session is already gone, a failed revoke must not block logout.
+  await requestJson('/api/v1/auth/logout', {
+    method: 'POST',
+    body: JSON.stringify({ refresh_token: refreshToken }),
+  }, false).catch(() => undefined);
+}
+
 export async function deleteAccountRequest(): Promise<void> {
   const uid = activeUserId();
   try {
     await requestJson('/api/v1/auth/me', { method: 'DELETE' });
-  } catch {
+  } catch (err) {
+    if (!shouldFallbackToMockDb(err)) throw err;
     mockDbDeleteUser(uid);
-  } finally {
-    setStoredToken(null);
-    setStoredUser(null);
   }
+  setStoredToken(null);
+  setStoredUser(null);
 }

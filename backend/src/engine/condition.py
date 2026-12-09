@@ -63,9 +63,7 @@ def _evaluate_contains(actual: Any, expected: Any) -> bool:
         return any(_values_equal(item, expected) for item in actual)
     if isinstance(actual, dict):
         return any(_values_equal(key, expected) for key in actual)
-    raise ConditionEvaluationError(
-        f"Operator 'contains' requires a string or collection, got {type(actual).__name__}."
-    )
+    raise ConditionEvaluationError(f"Operator 'contains' requires a string or collection, got {type(actual).__name__}.")
 
 
 def _to_finite_float(value: Any, label: str) -> float:
@@ -81,9 +79,7 @@ def _to_finite_float(value: Any, label: str) -> float:
             f"Numeric comparison failed to convert {label} value {value!r} to float."
         ) from exc
     if math.isnan(numeric) or math.isinf(numeric):
-        raise ConditionEvaluationError(
-            f"Numeric comparison requires a finite number for {label}, got {value!r}."
-        )
+        raise ConditionEvaluationError(f"Numeric comparison requires a finite number for {label}, got {value!r}.")
     return numeric
 
 

@@ -282,9 +282,7 @@ class PostgresHookRepository:
         await self._session.commit()
 
     async def update_last_event_hash(self, hook_id: UUID, *, last_event_hash: str) -> None:
-        await self._session.execute(
-            update(Hook).where(Hook.id == hook_id).values(last_event_hash=last_event_hash)
-        )
+        await self._session.execute(update(Hook).where(Hook.id == hook_id).values(last_event_hash=last_event_hash))
         await self._session.commit()
 
     async def configure_hook(
@@ -373,9 +371,7 @@ class PostgresHookRepository:
 
     async def attach_execution_log(self, hook_event_id: int, execution_log_id: int) -> None:
         await self._session.execute(
-            update(HookEvent)
-            .where(HookEvent.id == hook_event_id)
-            .values(execution_log_id=execution_log_id)
+            update(HookEvent).where(HookEvent.id == hook_event_id).values(execution_log_id=execution_log_id)
         )
         await self._session.commit()
 

@@ -26,6 +26,7 @@ export function RegisterPage({
   const [password, setPassword] = useState('');
   const [acceptedTerms, setAcceptedTerms] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [info, setInfo] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const errorRef = useRef<HTMLDivElement>(null);
 
@@ -57,6 +58,10 @@ export function RegisterPage({
         password,
         locale,
       });
+      if (!result.user) {
+        setInfo(fmt(dict.auth.register.checkEmailNote, { email: email.trim() }));
+        return;
+      }
       onAuthenticated(
         result.user,
         fmt(dict.auth.register.accountCreatedNote, { name: result.user.name }),
@@ -149,6 +154,12 @@ export function RegisterPage({
           </div>
 
           <div className="divider-label">{dict.common.or}</div>
+
+          {info && (
+            <div role="status" className="notice-banner">
+              {info}
+            </div>
+          )}
 
           {error && (
             <div ref={errorRef} tabIndex={-1} role="alert" className="error-summary">

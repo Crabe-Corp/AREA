@@ -1,22 +1,69 @@
 # ==============================================================================
 # CODEOWNERS — Attribution automatique des reviewers par domaine (AREA Tek3)
+# Basé sur la répartition Notion (doc/equipe.md & doc/backlog.md)
 # ==============================================================================
 
-# Infra, CI/CD, Docker & Reverse Proxy
-/.github/               @jobirck
-/docker-compose.yml     @jobirck
-/reverse-proxy/         @jobirck
-/.env.example           @jobirck
-**/Dockerfile           @jobirck
+# Infra, CI/CD, Docker & Reverse Proxy (Joseph)
+/.github/                                       @jobirck
+/docker-compose.yml                             @jobirck
+/reverse-proxy/                                 @jobirck
+/.env.example                                   @jobirck
+**/Dockerfile                                   @jobirck
 
-# Back-end (API FastAPI, BDD, Auth, Moteur, Connecteurs)
-/backend/               @LucasLhomme @jobirck
+# Back-end par défaut (Lucas & Joseph)
+/backend/                                       @LucasLhomme @jobirck
 
-# Front-end Web (React + Vite)
-/web/                   @jawedlahrouri
+# Back-end — BDD, Migrations & Health (Joseph : MVP-06, SYS-HEALTH)
+/backend/src/db/                                @jobirck
+/backend/alembic/                               @jobirck
+/backend/src/routes/health.py                   @jobirck
+/backend/tests/test_db_schema.py                @jobirck
 
-# Client Mobile Android (Flutter)
-/mobile/                @graigware
+# Back-end — Auth, Sessions & Sécurité Auth (Joseph & Grégoire aka xollwui : MVP-07/08, SEC-AUTH/GDPR)
+/backend/src/auth/                              @jobirck @graigware
+/backend/src/dependencies/auth.py               @jobirck @graigware
+/backend/src/routes/auth.py                     @jobirck @graigware
+/backend/tests/test_auth.py                     @jobirck @graigware
 
-# Documentation projet
-/doc/                   @LucasLhomme @jobirck @jawedlahrouri @graigware
+# Back-end — Moteur, Hooks, OpenAPI/About & Connecteurs (Lucas : MVP-01/04/10/11/12/13, ENG-EXT/ASYNC)
+/backend/src/main.py                            @LucasLhomme
+/backend/src/engine/                            @LucasLhomme
+/backend/src/hooks/                             @LucasLhomme
+/backend/src/clients/                           @LucasLhomme
+/backend/src/services/                          @LucasLhomme
+/backend/src/repositories/                      @LucasLhomme
+/backend/src/schemas/                           @LucasLhomme
+/backend/src/logger/                            @LucasLhomme
+/backend/src/routes/about.py                    @LucasLhomme
+/backend/src/routes/workflows.py                @LucasLhomme
+/backend/src/routes/hooks.py                    @LucasLhomme
+/backend/src/routes/webhooks.py                 @LucasLhomme
+/backend/src/routes/services.py                 @LucasLhomme
+/backend/tests/test_openapi_contract.py         @LucasLhomme
+/backend/tests/test_mvp10_engine.py             @LucasLhomme
+/backend/tests/test_workflow_conditions.py      @LucasLhomme
+/backend/tests/test_workflow_preflight.py       @LucasLhomme
+/backend/tests/test_workflow_runner.py          @LucasLhomme
+/backend/tests/test_workflows_routes.py         @LucasLhomme
+/backend/tests/test_hook_deduplicator.py        @LucasLhomme
+/backend/tests/test_hook_poller.py              @LucasLhomme
+/backend/tests/test_hooks_routes.py             @LucasLhomme
+/backend/tests/test_webhooks_routes.py          @LucasLhomme
+/backend/tests/test_discord_connector_integration.py @LucasLhomme
+/backend/tests/test_github_connector_integration.py  @LucasLhomme
+/services/                                      @LucasLhomme
+
+# Front-end Web (Jawed : MVP-17, MVP-18)
+/frontend/                                      @jawedlahrouri
+
+# Client Mobile Android (Grégoire aka xollwui : MVP-19)
+/mobile/                                        @graigware
+
+# Documentation projet (équipe + responsables Notion)
+/doc/                                           @LucasLhomme @jobirck @jawedlahrouri @graigware
+/README.md                                      @LucasLhomme
+/doc/README.md                                  @LucasLhomme
+/doc/backlog.md                                 @LucasLhomme
+/doc/equipe.md                                  @LucasLhomme
+/doc/services.md                                @LucasLhomme
+/doc/milestone-3/dossier-security-evidence.md   @graigware

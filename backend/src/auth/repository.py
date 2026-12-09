@@ -60,9 +60,7 @@ class AuthRepository:
         token_hash: str,
     ) -> EmailVerificationToken | None:
         result = await self._db.execute(
-            select(EmailVerificationToken).where(
-                EmailVerificationToken.token_hash == token_hash
-            )
+            select(EmailVerificationToken).where(EmailVerificationToken.token_hash == token_hash)
         )
         return result.scalar_one_or_none()
 
@@ -126,11 +124,7 @@ class AuthRepository:
         self,
         refresh_token_hash: str,
     ) -> UserSession | None:
-        result = await self._db.execute(
-            select(UserSession).where(
-                UserSession.refresh_token_hash == refresh_token_hash
-            )
-        )
+        result = await self._db.execute(select(UserSession).where(UserSession.refresh_token_hash == refresh_token_hash))
         return result.scalar_one_or_none()
 
     async def rotate_session(

@@ -417,12 +417,7 @@ def _validate_static_params(
                         )
                     )
 
-    if (
-        service == "schedule"
-        and action_or_reaction == "cron"
-        and "cron" in config
-        and "cron" not in missing_fields
-    ):
+    if service == "schedule" and action_or_reaction == "cron" and "cron" in config and "cron" not in missing_fields:
         cron_val = config["cron"]
         if (
             cron_val is not None
@@ -552,30 +547,20 @@ def _check_potential_loops(
     ]
     if workflow.condition is not None:
         all_reactions.extend(
-            (f"condition.then_reactions[{idx}]", r)
-            for idx, r in enumerate(workflow.condition.then_reactions)
+            (f"condition.then_reactions[{idx}]", r) for idx, r in enumerate(workflow.condition.then_reactions)
         )
         all_reactions.extend(
-            (f"condition.else_reactions[{idx}]", r)
-            for idx, r in enumerate(workflow.condition.else_reactions)
+            (f"condition.else_reactions[{idx}]", r) for idx, r in enumerate(workflow.condition.else_reactions)
         )
 
-    if (
-        trigger.service == "discord"
-        and trigger.action == "new_message"
-        and trigger.config.get("ignore_bots") is False
-    ):
+    if trigger.service == "discord" and trigger.action == "new_message" and trigger.config.get("ignore_bots") is False:
         t_chan = trigger.config.get("channel_id")
         if t_chan is not None and not _is_dynamic_value(t_chan) and str(t_chan).strip():
             t_chan_str = str(t_chan).strip()
             for loc, reaction in all_reactions:
                 if reaction.service == "discord" and reaction.reaction == "send_message":
                     r_chan = reaction.config.get("channel_id")
-                    if (
-                        r_chan is not None
-                        and not _is_dynamic_value(r_chan)
-                        and str(r_chan).strip() == t_chan_str
-                    ):
+                    if r_chan is not None and not _is_dynamic_value(r_chan) and str(r_chan).strip() == t_chan_str:
                         warnings.append(
                             WorkflowIssue(
                                 code="POTENTIAL_LOOP_WARNING",
@@ -678,17 +663,13 @@ def validate_workflow_detailed(
 
     # Validate node IDs (format, reserved 'trigger', uniqueness across all branches)
     seen_ids: set[str] = set()
-    all_nodes: list[tuple[str, ReactionSpec]] = [
-        (f"reactions[{idx}]", r) for idx, r in enumerate(normalized.reactions)
-    ]
+    all_nodes: list[tuple[str, ReactionSpec]] = [(f"reactions[{idx}]", r) for idx, r in enumerate(normalized.reactions)]
     if normalized.condition is not None:
         all_nodes.extend(
-            (f"condition.then_reactions[{idx}]", r)
-            for idx, r in enumerate(normalized.condition.then_reactions)
+            (f"condition.then_reactions[{idx}]", r) for idx, r in enumerate(normalized.condition.then_reactions)
         )
         all_nodes.extend(
-            (f"condition.else_reactions[{idx}]", r)
-            for idx, r in enumerate(normalized.condition.else_reactions)
+            (f"condition.else_reactions[{idx}]", r) for idx, r in enumerate(normalized.condition.else_reactions)
         )
 
     for loc, node in all_nodes:

@@ -162,11 +162,7 @@ def _extract_error_code(step_results: list[dict[str, Any]] | None) -> ErrorCode 
 def _strip_run_meta(step_results: list[dict[str, Any]] | None) -> list[dict[str, Any]]:
     if not step_results:
         return []
-    return [
-        entry
-        for entry in step_results
-        if not (isinstance(entry, dict) and entry.get("node_type") == "run_meta")
-    ]
+    return [entry for entry in step_results if not (isinstance(entry, dict) and entry.get("node_type") == "run_meta")]
 
 
 def _cap_error_message(error_message: str | None) -> str | None:
@@ -259,9 +255,7 @@ class PostgresWorkflowRepository:
         await self._session.execute(stmt)
 
     async def _sync_hook(self, area: Area, trigger: TriggerSpec, *, reset_cursor: bool = False) -> None:
-        existing_hooks = list(
-            await self._session.scalars(select(Hook).where(Hook.area_id == area.id))
-        )
+        existing_hooks = list(await self._session.scalars(select(Hook).where(Hook.area_id == area.id)))
         service_id = await self.ensure_service(trigger.service)
         trigger_type, poll_interval_sec = _resolve_hook_params(trigger)
 
@@ -291,15 +285,11 @@ class PostgresWorkflowRepository:
             )
 
     async def list_by_user(self, user_id: UUID) -> list[WorkflowResponse]:
-        rows = await self._session.scalars(
-            select(Area).where(Area.user_id == user_id).order_by(desc(Area.created_at))
-        )
+        rows = await self._session.scalars(select(Area).where(Area.user_id == user_id).order_by(desc(Area.created_at)))
         return [_area_to_response(row) for row in rows]
 
     async def get_by_id(self, user_id: UUID, area_id: UUID) -> WorkflowResponse | None:
-        row = await self._session.scalar(
-            select(Area).where(Area.id == area_id, Area.user_id == user_id)
-        )
+        row = await self._session.scalar(select(Area).where(Area.id == area_id, Area.user_id == user_id))
         return _area_to_response(row) if row is not None else None
 
     async def create(self, user_id: UUID, workflow: WorkflowCreateRequest) -> WorkflowResponse:
@@ -311,9 +301,7 @@ class PostgresWorkflowRepository:
             description=workflow.description,
             enabled=workflow.enabled,
             trigger=workflow.trigger.model_dump(mode="json"),
-            condition=(
-                workflow.condition.model_dump(mode="json") if workflow.condition is not None else None
-            ),
+            condition=(workflow.condition.model_dump(mode="json") if workflow.condition is not None else None),
             reactions=[reaction.model_dump(mode="json") for reaction in workflow.reactions],
             created_at=now,
             updated_at=now,
@@ -331,9 +319,7 @@ class PostgresWorkflowRepository:
         area_id: UUID,
         workflow: WorkflowCreateRequest,
     ) -> WorkflowResponse | None:
-        area = await self._session.scalar(
-            select(Area).where(Area.id == area_id, Area.user_id == user_id)
-        )
+        area = await self._session.scalar(select(Area).where(Area.id == area_id, Area.user_id == user_id))
         if area is None:
             return None
 
@@ -343,9 +329,7 @@ class PostgresWorkflowRepository:
         area.description = workflow.description
         area.enabled = workflow.enabled
         area.trigger = new_trigger
-        area.condition = (
-            workflow.condition.model_dump(mode="json") if workflow.condition is not None else None
-        )
+        area.condition = workflow.condition.model_dump(mode="json") if workflow.condition is not None else None
         area.reactions = [reaction.model_dump(mode="json") for reaction in workflow.reactions]
         area.updated_at = datetime.now(UTC)
 
@@ -355,9 +339,7 @@ class PostgresWorkflowRepository:
         return _area_to_response(area)
 
     async def delete(self, user_id: UUID, area_id: UUID) -> bool:
-        area = await self._session.scalar(
-            select(Area).where(Area.id == area_id, Area.user_id == user_id)
-        )
+        area = await self._session.scalar(select(Area).where(Area.id == area_id, Area.user_id == user_id))
         if area is None:
             return False
         await self._session.delete(area)
@@ -370,17 +352,13 @@ class PostgresWorkflowRepository:
         area_id: UUID,
         enabled: bool,
     ) -> WorkflowResponse | None:
-        area = await self._session.scalar(
-            select(Area).where(Area.id == area_id, Area.user_id == user_id)
-        )
+        area = await self._session.scalar(select(Area).where(Area.id == area_id, Area.user_id == user_id))
         if area is None:
             return None
 
         area.enabled = enabled
         area.updated_at = datetime.now(UTC)
-        await self._session.execute(
-            update(Hook).where(Hook.area_id == area.id).values(enabled=enabled)
-        )
+        await self._session.execute(update(Hook).where(Hook.area_id == area.id).values(enabled=enabled))
         await self._session.commit()
         await self._session.refresh(area)
         return _area_to_response(area)
@@ -431,9 +409,7 @@ class PostgresWorkflowRepository:
         limit: int = 20,
         before_id: int | None = None,
     ) -> list[ExecutionLogResponse] | None:
-        owned_id = await self._session.scalar(
-            select(Area.id).where(Area.id == area_id, Area.user_id == user_id)
-        )
+        owned_id = await self._session.scalar(select(Area.id).where(Area.id == area_id, Area.user_id == user_id))
         if owned_id is None:
             return None
 
@@ -441,9 +417,7 @@ class PostgresWorkflowRepository:
         stmt = select(ExecutionLog).where(ExecutionLog.area_id == area_id)
         if before_id is not None:
             stmt = stmt.where(ExecutionLog.id < before_id)
-        stmt = stmt.order_by(desc(ExecutionLog.executed_at), desc(ExecutionLog.id)).limit(
-            clamped_limit
-        )
+        stmt = stmt.order_by(desc(ExecutionLog.executed_at), desc(ExecutionLog.id)).limit(clamped_limit)
         rows = await self._session.scalars(stmt)
         return [_log_to_response(row) for row in rows]
 
@@ -614,11 +588,7 @@ class InMemoryWorkflowRepository:
             return None
 
         clamped_limit = _clamp_limit(limit)
-        matching = [
-            row
-            for row in self._logs
-            if row.area_id == area_id and (before_id is None or row.id < before_id)
-        ]
+        matching = [row for row in self._logs if row.area_id == area_id and (before_id is None or row.id < before_id)]
         matching.sort(key=lambda row: (row.executed_at, row.id), reverse=True)
         sliced = matching[:clamped_limit]
         return [

@@ -29,16 +29,8 @@ jobs:
       - name: Validate docker-compose.yml syntax
         run: docker compose config --quiet
 
-      - name: Build API, Discord and GitHub connector images
-        run: docker compose build api svc_discord svc_github
-
-      - name: Build Web image (if ./web/package.json exists)
-        run: |
-          if [ -f "web/package.json" ]; then
-            docker compose build client_web
-          else
-            echo "./web/package.json non encore présent — build client_web ignoré pour le moment."
-          fi
+      - name: Build API, connector and Web images
+        run: docker compose build api svc_discord svc_github client_web
 
       - name: Start stack & smoke test API
         run: |
@@ -79,7 +71,7 @@ jobs:
             echo "exists=true" >> "$GITHUB_OUTPUT"
           else
             echo "exists=false" >> "$GITHUB_OUTPUT"
-            echo "./mobile/pubspec.yaml non encore présent — build APK ignoré pour le moment."
+            echo "::notice title=Skipped::./mobile/pubspec.yaml non encore présent — build APK ignoré pour le moment."
           fi
 
       - name: Build & run Flutter APK builder container
@@ -110,3 +102,10 @@ jobs:
       - name: Cleanup mobile containers & volumes
         if: always() && steps.check_mobile.outputs.exists == 'true'
         run: docker compose --profile mobile down -v
+
+  summary:
+    if: always()
+    needs: [check-docker-build, check-apk-compilation]
+    uses: ./.github/workflows/_summary.yml
+    with:
+      results: ${{ toJSON(needs) }}

@@ -128,9 +128,7 @@ def upgrade() -> None:
             nullable=False,
             server_default=sa.text("now()"),
         ),
-        sa.CheckConstraint(
-            "provider IN ('google', 'github')", name="ck_oidc_accounts_oidc_accounts_provider_check"
-        ),
+        sa.CheckConstraint("provider IN ('google', 'github')", name="ck_oidc_accounts_oidc_accounts_provider_check"),
         sa.UniqueConstraint("provider", "provider_user_id", name="uq_oidc_provider_sub"),
     )
 
@@ -159,9 +157,7 @@ def upgrade() -> None:
             nullable=False,
             server_default=sa.text("now()"),
         ),
-        sa.CheckConstraint(
-            "auth_type IN ('oauth2', 'api_key')", name="ck_services_services_auth_type_check"
-        ),
+        sa.CheckConstraint("auth_type IN ('oauth2', 'api_key')", name="ck_services_services_auth_type_check"),
     )
 
     op.create_table(
@@ -275,9 +271,7 @@ def upgrade() -> None:
             nullable=False,
             server_default=sa.text("now()"),
         ),
-        sa.CheckConstraint(
-            "trigger_type IN ('poll', 'webhook')", name="ck_hooks_hooks_trigger_type_check"
-        ),
+        sa.CheckConstraint("trigger_type IN ('poll', 'webhook')", name="ck_hooks_hooks_trigger_type_check"),
     )
     op.create_index("idx_hooks_poll", "hooks", ["enabled", "last_polled_at"])
 
