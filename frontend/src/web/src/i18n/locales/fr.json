@@ -141,6 +141,10 @@
       "demoAccessBtn": "Accès démo",
       "validationError": "Renseigne une adresse e-mail valide et ton mot de passe.",
       "fallbackError": "Connexion impossible.",
+      "emailVerifiedNote": "Adresse e-mail vérifiée. Tu peux maintenant te connecter.",
+      "resendVerificationBtn": "Renvoyer l'e-mail de vérification",
+      "resendingVerificationBtn": "Envoi...",
+      "verificationResentNote": "Un nouveau lien de vérification a été envoyé à {email}.",
       "sessionOpenedNote": "Session ouverte pour {name}",
       "oidcConnectedNote": "Connecté via {provider}",
       "demoConnectedNote": "Session démo Alex connectée"
@@ -166,6 +170,9 @@
       "termsError": "Accepte les CGU pour continuer.",
       "fallbackError": "Inscription impossible.",
       "checkEmailNote": "Compte créé. Ouvrez le lien envoyé à {email} pour le vérifier, puis connectez-vous.",
+      "resendVerificationBtn": "Renvoyer l'e-mail de vérification",
+      "resendingVerificationBtn": "Envoi...",
+      "verificationResentNote": "Un nouveau lien de vérification a été envoyé à {email}.",
       "accountCreatedNote": "Compte créé pour {name}",
       "oidcRegisteredNote": "Inscrit via {provider}"
     }

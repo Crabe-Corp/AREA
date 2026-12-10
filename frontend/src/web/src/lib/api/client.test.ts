@@ -10,7 +10,14 @@ vi.stubGlobal('window', {
   navigator: { language: 'fr-FR' },
 });
 
-const { createWorkflowRequest, fetchWorkflows } = await import('./client');
+const {
+  completeServiceOAuthCallback,
+  createWorkflowRequest,
+  fetchCurrentUser,
+  fetchWorkflows,
+  resendVerificationRequest,
+  verifyEmailRequest,
+} = await import('./client');
 
 const json = (status: number, body: unknown) =>
   new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
@@ -74,5 +81,55 @@ describe('requestJson', () => {
 
     expect(refreshCalls).toBe(1);
     expect(results.every((r) => r.fromBackend)).toBe(true);
+  });
+
+  it('calls POST /api/v1/auth/verify and /resend-verification with expected payloads', async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(json(200, { message: 'Email verified successfully.' }))
+      .mockResolvedValueOnce(json(200, { message: 'Verification link sent.' }));
+    vi.stubGlobal('fetch', fetchMock);
+
+    await verifyEmailRequest('aaaaaaaaaaaaaaaa');
+    const msg = await resendVerificationRequest('lucas@epitech.eu');
+
+    expect(fetchMock.mock.calls[0][0]).toContain('/api/v1/auth/verify');
+    expect(fetchMock.mock.calls[0][1].body).toBe(JSON.stringify({ token: 'aaaaaaaaaaaaaaaa' }));
+    expect(fetchMock.mock.calls[1][0]).toContain('/api/v1/auth/resend-verification');
+    expect(msg).toBe('Verification link sent.');
+  });
+
+  it('syncs /api/v1/auth/me and clears expired session when refresh returns 401', async () => {
+    store.set('solar_access_token', 'expired-jwt');
+    store.set('solar_refresh_token', 'expired-refresh-token-1234');
+    store.set(
+      'solar_user_profile',
+      JSON.stringify({ id: 'u1', name: 'Alex', email: 'a@b.c', role: 'user', locale: 'fr', is_verified: true, created_at: '' }),
+    );
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(json(401, {}))
+      .mockResolvedValueOnce(json(401, {}));
+    vi.stubGlobal('fetch', fetchMock);
+
+    const profile = await fetchCurrentUser();
+
+    expect(profile).toBeNull();
+    expect(store.has('solar_access_token')).toBe(false);
+    expect(store.has('solar_refresh_token')).toBe(false);
+  });
+
+  it('forwards OAuth2 service callback code and state to backend /services/{service}/callback', async () => {
+    const fetchMock = vi.fn<(url: string) => Promise<Response>>(async () =>
+      json(200, { message: "Service 'github' connected successfully." }),
+    );
+    vi.stubGlobal('fetch', fetchMock);
+
+    await completeServiceOAuthCallback('github', 'gh_code_123', 'csrf_state_xyz');
+
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(fetchMock.mock.calls[0][0]).toContain(
+      '/api/v1/services/github/callback?code=gh_code_123&state=csrf_state_xyz',
+    );
   });
 });

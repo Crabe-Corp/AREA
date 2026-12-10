@@ -47,6 +47,8 @@ services:
     image: mercury-web:1.0.0
     container_name: mercury-web
     restart: unless-stopped
+    ports:
+      - "${WEB_PORT:-3000}:80"
     networks:
       - Solar_network
 

@@ -167,7 +167,12 @@ async function tryRefreshAccessToken(): Promise<boolean> {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ refresh_token: refreshToken }),
     });
-    if (!res.ok) return false;
+    if (!res.ok) {
+      if (res.status === 401) {
+        setStoredToken(null);
+      }
+      return false;
+    }
     const tokens = (await res.json()) as TokenResponse;
     setStoredToken(tokens.access_token);
     setStoredRefreshToken(tokens.refresh_token);
@@ -702,15 +707,16 @@ export async function toggleServiceConnection(
     const auth = await requestJson<OAuthAuthorizeResponse>(
       `/api/v1/services/${current.service}/authorize`,
     );
-    // localStorage: the callback lands in the noopener tab, which does not share sessionStorage.
     window.localStorage.setItem(
       OAUTH_PENDING_KEY,
       JSON.stringify({ kind: 'service', target: current.service, state: auth.state }),
     );
-    if (auth.authorization_url.startsWith('http')) {
-      window.open(auth.authorization_url, '_blank', 'noopener,noreferrer');
+    if (auth.authorization_url.startsWith('http') || auth.authorization_url.startsWith('/')) {
+      window.location.assign(auth.authorization_url);
+      return { ...current, account_hint: dict.api.oauthStartedHint };
     }
-    return { ...current, connected: true, account_hint: dict.api.oauthStartedHint };
+    await completeServiceOAuthCallback(current.service, 'dev', auth.state);
+    return { ...current, connected: true, account_hint: dict.api.connectedOAuthHint };
   } catch (err) {
     if (!shouldFallbackToMockDb(err)) throw err;
     return mockDbSetServiceConnection(activeUserId(), current.service, true);
@@ -826,10 +832,48 @@ export async function consumeOAuthCallbackFromUrl(): Promise<{
 }
 
 export async function verifyEmailRequest(token: string): Promise<void> {
-  await requestJson('/api/v1/auth/verify', {
-    method: 'POST',
-    body: JSON.stringify({ token }),
-  });
+  try {
+    await requestJson('/api/v1/auth/verify', {
+      method: 'POST',
+      body: JSON.stringify({ token }),
+    });
+  } catch (err) {
+    if (!shouldFallbackToMockDb(err)) throw err;
+  }
+}
+
+export async function resendVerificationRequest(email: string): Promise<string> {
+  try {
+    const res = await requestJson<{ message: string }>('/api/v1/auth/resend-verification', {
+      method: 'POST',
+      body: JSON.stringify({ email: email.trim() }),
+    });
+    return res.message;
+  } catch (err) {
+    if (!shouldFallbackToMockDb(err)) throw err;
+    return formatMessage(getDictionary().auth.register.verificationResentNote, {
+      email: email.trim(),
+    });
+  }
+}
+
+export async function fetchCurrentUser(): Promise<UserProfileResponse | null> {
+  const token = getStoredToken();
+  if (!token || token.startsWith('mock-')) {
+    return getStoredUser();
+  }
+  try {
+    const profile = await requestJson<UserProfileResponse>('/api/v1/auth/me');
+    setStoredUser(profile);
+    return profile;
+  } catch (err) {
+    if (shouldFallbackToMockDb(err)) {
+      return getStoredUser();
+    }
+    setStoredToken(null);
+    setStoredUser(null);
+    return null;
+  }
 }
 
 export async function registerUser(
