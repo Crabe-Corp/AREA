@@ -1,13 +1,12 @@
 import { useRef, useState, type FormEvent } from 'react';
-import { AppFooter } from '../../components/ui/AppFooter';
-import { OrbitBrandMark, ThemeIcon } from '../../components/ui/Icons';
-import { LanguageSwitchButton, useI18n } from '../../i18n';
+import { useI18n } from '../../i18n';
 import {
   loginOidcUser,
   registerUser,
   resendVerificationRequest,
 } from '../../lib/api/client';
 import type { AppRoute, ThemeMode, UserProfileResponse } from '../../types/api';
+import { AuthPageShell } from './AuthPageShell';
 
 interface RegisterPageProps {
   theme: ThemeMode;
@@ -113,197 +112,130 @@ export function RegisterPage({
   }
 
   return (
-    <div className="auth-shell">
-      <header className="auth-topbar">
-        <a
-          href="/"
-          className="brand-link"
-          onClick={(e) => {
-            e.preventDefault();
-            onNavigate('accueil');
-          }}
-        >
-          <span className="brand-mark">
-            <OrbitBrandMark size={28} />
-          </span>
-          <span className="brand-name">{dict.common.brand}</span>
-        </a>
-
-        <div className="header-actions">
-          <LanguageSwitchButton />
+    <AuthPageShell
+      currentRoute="register"
+      headingId="register-heading"
+      heading={dict.auth.register.heading}
+      subtitle={dict.auth.register.subtitle}
+      theme={theme}
+      isAuthenticated={Boolean(currentUser)}
+      error={error}
+      info={info}
+      infoAction={
+        info ? (
           <button
             type="button"
-            className="icon-btn"
-            onClick={onToggleTheme}
-            aria-label={
-              theme === 'light'
-                ? dict.auth.themeDarkShortAria
-                : dict.auth.themeLightShortAria
-            }
+            className="inline-link"
+            disabled={resending}
+            onClick={() => void handleResendVerification()}
           >
-            <ThemeIcon dark={theme === 'dark'} />
+            {resending
+              ? dict.auth.register.resendingVerificationBtn
+              : dict.auth.register.resendVerificationBtn}
           </button>
+        ) : undefined
+      }
+      errorRef={errorRef}
+      onToggleTheme={onToggleTheme}
+      onNavigate={onNavigate}
+      onOidc={(provider) => void handleOidc(provider)}
+    >
+      <form onSubmit={handleSubmit} noValidate>
+        <div className="form-group">
+          <label className="form-label" htmlFor="reg-name">
+            {dict.auth.register.firstNameLabel}
+          </label>
+          <input
+            id="reg-name"
+            className="form-input"
+            autoComplete="name"
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            required
+          />
         </div>
-      </header>
 
-      <main className="auth-center">
-        <section className="auth-card" aria-labelledby="register-heading">
-          <h1
-            id="register-heading"
-            className="section-title"
-            style={{ fontSize: 22, marginBottom: 4 }}
-          >
-            {dict.auth.register.heading}
-          </h1>
-          <p className="form-hint" style={{ marginBottom: 20 }}>
-            {dict.auth.register.subtitle}
-          </p>
+        <div className="form-group">
+          <label className="form-label" htmlFor="reg-email">
+            {dict.auth.register.emailLabel}
+          </label>
+          <input
+            id="reg-email"
+            type="email"
+            className="form-input"
+            autoComplete="email"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            required
+          />
+        </div>
 
-          <div className="sso-row">
-            <button
-              type="button"
-              className="ghost-btn"
-              onClick={() => void handleOidc('github')}
-            >
-              {dict.auth.providers.github}
-            </button>
-            <button
-              type="button"
-              className="ghost-btn"
-              onClick={() => void handleOidc('google')}
-            >
-              {dict.auth.providers.google}
-            </button>
-          </div>
+        <div className="form-group">
+          <label className="form-label" htmlFor="reg-password">
+            {dict.auth.register.passwordLabel}
+          </label>
+          <input
+            id="reg-password"
+            type="password"
+            className="form-input"
+            autoComplete="new-password"
+            placeholder={dict.auth.register.passwordPlaceholder}
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            required
+          />
+        </div>
 
-          <div className="divider-label">{dict.common.or}</div>
-
-          {info && (
-            <div role="status" className="notice-banner" style={{ flexDirection: 'column', alignItems: 'flex-start', gap: 6 }}>
-              <span>{info}</span>
-              <button
-                type="button"
-                className="inline-link"
-                disabled={resending}
-                onClick={() => void handleResendVerification()}
-              >
-                {resending
-                  ? dict.auth.register.resendingVerificationBtn
-                  : dict.auth.register.resendVerificationBtn}
-              </button>
-            </div>
-          )}
-
-          {error && (
-            <div ref={errorRef} tabIndex={-1} role="alert" className="error-summary">
-              {error}
-            </div>
-          )}
-
-          <form onSubmit={handleSubmit} noValidate>
-            <div className="form-group">
-              <label className="form-label" htmlFor="reg-name">
-                {dict.auth.register.firstNameLabel}
-              </label>
-              <input
-                id="reg-name"
-                className="form-input"
-                autoComplete="name"
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                required
-              />
-            </div>
-
-            <div className="form-group">
-              <label className="form-label" htmlFor="reg-email">
-                {dict.auth.register.emailLabel}
-              </label>
-              <input
-                id="reg-email"
-                type="email"
-                className="form-input"
-                autoComplete="email"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                required
-              />
-            </div>
-
-            <div className="form-group">
-              <label className="form-label" htmlFor="reg-password">
-                {dict.auth.register.passwordLabel}
-              </label>
-              <input
-                id="reg-password"
-                type="password"
-                className="form-input"
-                autoComplete="new-password"
-                placeholder={dict.auth.register.passwordPlaceholder}
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                required
-              />
-            </div>
-
-            <div className="checkbox-row">
-              <input
-                id="reg-terms"
-                type="checkbox"
-                className="checkbox-input"
-                checked={acceptedTerms}
-                onChange={(e) => setAcceptedTerms(e.target.checked)}
-                required
-              />
-              <label htmlFor="reg-terms">
-                {dict.auth.register.acceptPrefix}
-                <button
-                  type="button"
-                  className="inline-link"
-                  onClick={() => onNavigate('cgu')}
-                >
-                  {dict.auth.register.termsLink}
-                </button>
-                {dict.auth.register.andText}
-                <button
-                  type="button"
-                  className="inline-link"
-                  onClick={() => onNavigate('confidentialite')}
-                >
-                  {dict.auth.register.privacyLink}
-                </button>
-                {dict.auth.register.dotSuffix}
-              </label>
-            </div>
-
-            <button
-              type="submit"
-              className="primary-btn"
-              style={{ width: '100%' }}
-              disabled={busy}
-            >
-              {busy ? dict.auth.register.submittingBtn : dict.auth.register.submitBtn}
-            </button>
-          </form>
-
-          <p className="form-hint" style={{ marginTop: 18 }}>
-            {dict.auth.register.alreadyAccount}
+        <div className="checkbox-row">
+          <input
+            id="reg-terms"
+            type="checkbox"
+            className="checkbox-input"
+            checked={acceptedTerms}
+            onChange={(e) => setAcceptedTerms(e.target.checked)}
+            required
+          />
+          <label htmlFor="reg-terms">
+            {dict.auth.register.acceptPrefix}
             <button
               type="button"
               className="inline-link"
-              onClick={() => onNavigate('login')}
+              onClick={() => onNavigate('cgu')}
             >
-              {dict.auth.register.signInBtn}
+              {dict.auth.register.termsLink}
             </button>
-          </p>
-        </section>
-      </main>
+            {dict.auth.register.andText}
+            <button
+              type="button"
+              className="inline-link"
+              onClick={() => onNavigate('confidentialite')}
+            >
+              {dict.auth.register.privacyLink}
+            </button>
+            {dict.auth.register.dotSuffix}
+          </label>
+        </div>
 
-      <AppFooter
-        currentRoute="register"
-        isAuthenticated={Boolean(currentUser)}
-        onNavigate={onNavigate}
-      />
-    </div>
+        <button
+          type="submit"
+          className="primary-btn"
+          style={{ width: '100%' }}
+          disabled={busy}
+        >
+          {busy ? dict.auth.register.submittingBtn : dict.auth.register.submitBtn}
+        </button>
+      </form>
+
+      <p className="form-hint" style={{ marginTop: 18 }}>
+        {dict.auth.register.alreadyAccount}
+        <button
+          type="button"
+          className="inline-link"
+          onClick={() => onNavigate('login')}
+        >
+          {dict.auth.register.signInBtn}
+        </button>
+      </p>
+    </AuthPageShell>
   );
 }

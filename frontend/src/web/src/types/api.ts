@@ -23,6 +23,8 @@ export interface AccessibilityPrefs {
   reducedMotion: boolean;
   fontScale: FontScale;
   highContrastBorders: boolean;
+  /** Mode accessible simplifié : désactive le soleil 3D et garde la palette standard contrastée. */
+  simpleMode: boolean;
 }
 
 export type ServiceIconName =

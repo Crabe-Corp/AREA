@@ -746,5 +746,18 @@
       "prShared": "PR #18 partagée dans Discord",
       "invoiceArchived": "Facture Décembre #OVH-8841 archivée"
     }
+  },
+  "sun": {
+    "openControlsAria": "Personnaliser le soleil 3D",
+    "panelTitle": "Soleil 3D",
+    "presets": {
+      "classic": "Soleil Classique",
+      "blueGiant": "Géante Bleue",
+      "redDwarf": "Naine Rouge",
+      "eclipse": "Éclipse"
+    },
+    "rotationSpeed": "Vitesse de rotation",
+    "glowIntensity": "Intensité du halo",
+    "resetBtn": "Réinitialiser"
   }
 }

@@ -19,6 +19,7 @@ from src.engine.policies import (
     ICredentialProvider,
     RetryPolicy,
     TimeoutPolicy,
+    is_credential_expired,
     map_http_status_to_error_code,
     sanitize_and_cap,
 )
@@ -35,11 +36,6 @@ from src.schemas.workflows import (
 
 def _elapsed_ms(start_monotonic: float) -> int:
     return max(0, int((time.monotonic() - start_monotonic) * 1000))
-
-
-def _is_expired(expires_at: datetime) -> bool:
-    target = expires_at if expires_at.tzinfo is not None else expires_at.replace(tzinfo=UTC)
-    return target <= datetime.now(UTC)
 
 
 def _scrub_secrets(text: str, secrets: Iterable[str]) -> str:
@@ -214,7 +210,7 @@ class WorkflowRunner:
                     attempts=1,
                     duration_ms=_elapsed_ms(step_start),
                 )
-            if cred.expires_at is not None and _is_expired(cred.expires_at):
+            if cred.expires_at is not None and is_credential_expired(cred.expires_at):
                 return StepResultSchema(
                     step_id=step_id,
                     node_type="reaction",
