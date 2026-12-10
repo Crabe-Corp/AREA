@@ -11,6 +11,7 @@ vi.stubGlobal('window', {
 });
 
 const {
+  completeServiceOAuthCallback,
   createWorkflowRequest,
   fetchCurrentUser,
   fetchWorkflows,
@@ -116,5 +117,19 @@ describe('requestJson', () => {
     expect(profile).toBeNull();
     expect(store.has('solar_access_token')).toBe(false);
     expect(store.has('solar_refresh_token')).toBe(false);
+  });
+
+  it('forwards OAuth2 service callback code and state to backend /services/{service}/callback', async () => {
+    const fetchMock = vi.fn<(url: string) => Promise<Response>>(async () =>
+      json(200, { message: "Service 'github' connected successfully." }),
+    );
+    vi.stubGlobal('fetch', fetchMock);
+
+    await completeServiceOAuthCallback('github', 'gh_code_123', 'csrf_state_xyz');
+
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(fetchMock.mock.calls[0][0]).toContain(
+      '/api/v1/services/github/callback?code=gh_code_123&state=csrf_state_xyz',
+    );
   });
 });

@@ -707,15 +707,16 @@ export async function toggleServiceConnection(
     const auth = await requestJson<OAuthAuthorizeResponse>(
       `/api/v1/services/${current.service}/authorize`,
     );
-    // localStorage: the callback lands in the noopener tab, which does not share sessionStorage.
     window.localStorage.setItem(
       OAUTH_PENDING_KEY,
       JSON.stringify({ kind: 'service', target: current.service, state: auth.state }),
     );
-    if (auth.authorization_url.startsWith('http')) {
-      window.open(auth.authorization_url, '_blank', 'noopener,noreferrer');
+    if (auth.authorization_url.startsWith('http') || auth.authorization_url.startsWith('/')) {
+      window.location.assign(auth.authorization_url);
+      return { ...current, account_hint: dict.api.oauthStartedHint };
     }
-    return { ...current, connected: true, account_hint: dict.api.oauthStartedHint };
+    await completeServiceOAuthCallback(current.service, 'dev', auth.state);
+    return { ...current, connected: true, account_hint: dict.api.connectedOAuthHint };
   } catch (err) {
     if (!shouldFallbackToMockDb(err)) throw err;
     return mockDbSetServiceConnection(activeUserId(), current.service, true);
