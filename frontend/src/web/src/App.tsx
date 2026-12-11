@@ -264,7 +264,13 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    void refreshServerData();
+    let cancelled = false;
+    void Promise.resolve().then(() => {
+      if (!cancelled) void refreshServerData();
+    });
+    return () => {
+      cancelled = true;
+    };
   }, [refreshServerData, user?.id, locale]);
 
   useEffect(() => {
