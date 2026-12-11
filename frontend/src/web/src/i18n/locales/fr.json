@@ -13,7 +13,12 @@
     "save": "Enregistrer",
     "new": "Nouveau",
     "or": "ou",
-    "emptyDash": "—"
+    "emptyDash": "—",
+    "workflowActivated": "Routine {name} activée.",
+    "workflowPaused": "Routine {name} mise en pause.",
+    "workflowDeleted": "Routine supprimée.",
+    "workflowExecuted": "Routine {name} exécutée.",
+    "workflowDryRunDone": "Simulation terminée pour {name}."
   },
   "routes": {
     "titles": {
@@ -248,6 +253,8 @@
     "ifChip": "IF",
     "activityBtn": "Activité",
     "deleteAria": "Supprimer {name}",
+    "confirmDeleteAria": "Confirmer la suppression de {name}",
+    "cancelDeleteAria": "Annuler la suppression de {name}",
     "toggleAria": "Activer {name}",
     "detailsAria": "Détails {name}",
     "detailTabAria": "Section détail",

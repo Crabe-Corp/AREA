@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, type KeyboardEvent } from 'react';
 import { ArrowRightIcon, PlusIcon, ServiceGlyph } from '../../components/ui/Icons';
 import { StatusBadge } from '../../components/ui/StatusBadge';
 import {
@@ -49,6 +49,7 @@ export function RoutinesView({
   const { dict, locale, fmt } = useI18n();
   const [filter, setFilter] = useState<'all' | 'active' | 'paused'>('all');
   const [expandedId, setExpandedId] = useState<string | null>(null);
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [panelTab, setPanelTab] = useState<'logs' | 'hook'>('logs');
   const [routineLogs, setRoutineLogs] = useState<ExecutionLogResponse[]>([]);
   const [hasMoreLogs, setHasMoreLogs] = useState(false);
@@ -309,14 +310,38 @@ export function RoutinesView({
                   >
                     {isOpen ? dict.common.close : dict.routines.activityBtn}
                   </button>
-                  <button
-                    type="button"
-                    className="ghost-btn"
-                    aria-label={fmt(dict.routines.deleteAria, { name: wf.name })}
-                    onClick={() => onDeleteWorkflow(wf.id)}
-                  >
-                    {dict.common.delete}
-                  </button>
+                  {confirmDeleteId === wf.id ? (
+                    <>
+                      <button
+                        type="button"
+                        className="danger-btn"
+                        aria-label={fmt(dict.routines.confirmDeleteAria, { name: wf.name })}
+                        onClick={() => {
+                          setConfirmDeleteId(null);
+                          onDeleteWorkflow(wf.id);
+                        }}
+                      >
+                        {dict.common.confirm}
+                      </button>
+                      <button
+                        type="button"
+                        className="ghost-btn"
+                        aria-label={fmt(dict.routines.cancelDeleteAria, { name: wf.name })}
+                        onClick={() => setConfirmDeleteId(null)}
+                      >
+                        {dict.common.cancel}
+                      </button>
+                    </>
+                  ) : (
+                    <button
+                      type="button"
+                      className="ghost-btn"
+                      aria-label={fmt(dict.routines.deleteAria, { name: wf.name })}
+                      onClick={() => setConfirmDeleteId(wf.id)}
+                    >
+                      {dict.common.delete}
+                    </button>
+                  )}
                   <button
                     type="button"
                     role="switch"
@@ -352,20 +377,48 @@ export function RoutinesView({
                       className="filter-pills"
                       role="tablist"
                       aria-label={dict.routines.detailTabAria}
+                      onKeyDown={(e: KeyboardEvent<HTMLDivElement>) => {
+                        if (
+                          e.key !== 'ArrowLeft' &&
+                          e.key !== 'ArrowRight' &&
+                          e.key !== 'Home' &&
+                          e.key !== 'End'
+                        ) {
+                          return;
+                        }
+                        e.preventDefault();
+                        const next: 'logs' | 'hook' =
+                          e.key === 'Home'
+                            ? 'logs'
+                            : e.key === 'End'
+                              ? 'hook'
+                              : panelTab === 'logs'
+                                ? 'hook'
+                                : 'logs';
+                        setPanelTab(next);
+                        const tabId = next === 'logs' ? `tab-logs-${wf.id}` : `tab-hook-${wf.id}`;
+                        requestAnimationFrame(() => document.getElementById(tabId)?.focus());
+                      }}
                     >
                       <button
+                        id={`tab-logs-${wf.id}`}
                         type="button"
                         role="tab"
+                        tabIndex={panelTab === 'logs' ? 0 : -1}
                         aria-selected={panelTab === 'logs'}
+                        aria-controls={`panel-${wf.id}`}
                         className={`filter-pill ${panelTab === 'logs' ? 'is-active' : ''}`}
                         onClick={() => setPanelTab('logs')}
                       >
                         {dict.routines.tabs.logs}
                       </button>
                       <button
+                        id={`tab-hook-${wf.id}`}
                         type="button"
                         role="tab"
+                        tabIndex={panelTab === 'hook' ? 0 : -1}
                         aria-selected={panelTab === 'hook'}
+                        aria-controls={`panel-${wf.id}`}
                         className={`filter-pill ${panelTab === 'hook' ? 'is-active' : ''}`}
                         onClick={() => setPanelTab('hook')}
                       >
@@ -380,7 +433,6 @@ export function RoutinesView({
                         <button
                           type="button"
                           className="secondary-btn"
-                          style={{ minHeight: 36, padding: '6px 12px' }}
                           disabled={busyAction !== null}
                           onClick={() => void handleRunNow(wf)}
                         >
@@ -391,7 +443,6 @@ export function RoutinesView({
                         <button
                           type="button"
                           className="ghost-btn"
-                          style={{ minHeight: 36, padding: '6px 12px' }}
                           disabled={busyAction !== null}
                           onClick={() => void handleDryRun(wf)}
                         >
@@ -402,7 +453,6 @@ export function RoutinesView({
                         <button
                           type="button"
                           className="ghost-btn"
-                          style={{ minHeight: 36, padding: '6px 12px' }}
                           disabled={busyAction !== null}
                           onClick={() => void handlePreflight(wf)}
                         >
@@ -412,6 +462,11 @@ export function RoutinesView({
                     )}
                   </div>
 
+                  <div
+                    id={`panel-${wf.id}`}
+                    role="tabpanel"
+                    aria-labelledby={panelTab === 'logs' ? `tab-logs-${wf.id}` : `tab-hook-${wf.id}`}
+                  >
                   {panelTab === 'logs' ? (
                     <>
                       {preflight && (
@@ -627,7 +682,6 @@ export function RoutinesView({
                               <button
                                 type="button"
                                 className="secondary-btn"
-                                style={{ minHeight: 36, padding: '6px 12px' }}
                                 disabled={busyAction !== null}
                                 onClick={() => void handleRotateSecret(wf)}
                               >
@@ -640,7 +694,6 @@ export function RoutinesView({
                                 <button
                                   type="button"
                                   className="ghost-btn"
-                                  style={{ minHeight: 36, padding: '6px 12px' }}
                                   onClick={() =>
                                     void copyText(
                                       rotatedSecret.webhook_secret,
@@ -659,6 +712,7 @@ export function RoutinesView({
                       )}
                     </div>
                   )}
+                  </div>
                 </div>
               )}
             </div>
