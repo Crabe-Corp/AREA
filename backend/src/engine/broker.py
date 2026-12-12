@@ -46,9 +46,7 @@ class RedisWorkflowBroker:
 
     async def pop(self, timeout_sec: int | None = None) -> WorkflowJob | None:
         """Block up to `timeout_sec` for the next WorkflowJob, or return None on timeout."""
-        effective_timeout = (
-            timeout_sec if timeout_sec is not None else self._settings.worker_brpop_timeout_sec
-        )
+        effective_timeout = timeout_sec if timeout_sec is not None else self._settings.worker_brpop_timeout_sec
         item = await self._redis.brpop(self.queue_key, timeout=effective_timeout)
         if item is None:
             return None
