@@ -38,6 +38,8 @@ import type {
   HookUpdateRequest,
   LoginRequest,
   OAuthAuthorizeResponse,
+  OAuthProviderConfigResponse,
+  OAuthProviderConfigUpdate,
   PreflightReport,
   RegisterRequest,
   ServiceConnectionStatus,
@@ -735,6 +737,40 @@ export async function completeServiceOAuthCallback(
     if (!shouldFallbackToMockDb(err)) throw err;
     mockDbSetServiceConnection(activeUserId(), service, true);
   }
+}
+
+export async function fetchServiceOAuthConfig(
+  service: string,
+): Promise<OAuthProviderConfigResponse> {
+  return requestJson<OAuthProviderConfigResponse>(
+    `/api/v1/services/${encodeURIComponent(service)}/oauth-config`,
+  );
+}
+
+export async function saveServiceOAuthConfig(
+  service: string,
+  payload: OAuthProviderConfigUpdate,
+): Promise<OAuthProviderConfigResponse> {
+  return requestJson<OAuthProviderConfigResponse>(
+    `/api/v1/services/${encodeURIComponent(service)}/oauth-config`,
+    {
+      method: 'PUT',
+      body: JSON.stringify(payload),
+    },
+  );
+}
+
+export async function saveServiceCredentials(
+  service: string,
+  credentials: Record<string, string>,
+): Promise<{ message: string }> {
+  return requestJson<{ message: string }>(
+    `/api/v1/services/${encodeURIComponent(service)}/credentials`,
+    {
+      method: 'POST',
+      body: JSON.stringify({ credentials }),
+    },
+  );
 }
 
 export async function loginUser(
