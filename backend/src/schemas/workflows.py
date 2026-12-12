@@ -193,6 +193,10 @@ class WorkflowExecuteRequest(BaseModel):
     idempotency_key: str | None = Field(default=None, max_length=255)
     resume_from_step: str | None = Field(default=None, max_length=64)
     initial_context: dict[str, Any] | None = None
+    async_mode: bool | None = Field(
+        default=None,
+        description="If true, enqueue the run on Redis for async worker execution and return immediately.",
+    )
 
 
 class WorkflowRunResponse(BaseModel):

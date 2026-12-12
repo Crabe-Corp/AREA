@@ -6,15 +6,21 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.clients.connectors import ConnectorClient
 from src.db.session import get_db
+from src.engine.broker import RedisWorkflowBroker
 from src.engine.policies import ICredentialProvider, IExecutionLogSink
 from src.engine.runner import WorkflowRunner
 from src.hooks.config import HookSettings
 from src.hooks.crypto import WebhookSecretCipher
 from src.hooks.deduplicator import HybridEventDeduplicator
-from src.hooks.dispatcher import InlineWorkflowDispatcher
+from src.hooks.dispatcher import (
+    InlineWorkflowDispatcher,
+    IWorkflowTriggerDispatcher,
+    RedisQueueWorkflowDispatcher,
+)
 from src.hooks.redis_client import get_redis_client
 from src.repositories.hook_repository import IHookRepository, PostgresHookRepository
 from src.repositories.workflow_repository import PostgresWorkflowRepository
+from src.worker_config import get_worker_settings
 
 
 @dataclass(frozen=True)
@@ -23,7 +29,7 @@ class HookPipelineComponents:
 
     redis_client: Any | None
     deduplicator: HybridEventDeduplicator
-    dispatcher: InlineWorkflowDispatcher
+    dispatcher: IWorkflowTriggerDispatcher
     cipher: WebhookSecretCipher
 
 
@@ -56,11 +62,21 @@ def build_hook_pipeline(
         redis_client=redis_client,
         ttl_sec=settings.hooks_dedup_ttl_sec,
     )
-    runner = WorkflowRunner(
-        connector_gateway=connectors,
-        credential_provider=credentials,
-    )
-    dispatcher = InlineWorkflowDispatcher(runner=runner, log_sink=log_sink)
+    worker_settings = get_worker_settings()
+    dispatcher: IWorkflowTriggerDispatcher
+    if redis_client is not None and worker_settings.worker_async_execution_enabled:
+        dispatcher = RedisQueueWorkflowDispatcher(
+            broker=RedisWorkflowBroker(redis_client, worker_settings),
+            log_sink=log_sink,
+        )
+    else:
+        runner = WorkflowRunner(
+            connector_gateway=connectors,
+            credential_provider=credentials,
+            timeout_policy=worker_settings.to_timeout_policy(),
+            retry_policy=worker_settings.to_retry_policy(),
+        )
+        dispatcher = InlineWorkflowDispatcher(runner=runner, log_sink=log_sink)
     cipher = WebhookSecretCipher(settings.effective_encryption_key_material)
     return HookPipelineComponents(
         redis_client=redis_client,

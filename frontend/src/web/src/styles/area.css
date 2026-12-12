@@ -1534,6 +1534,19 @@ html[data-motion='reduced'] .orbit-backdrop {
   opacity: 0.32;
 }
 
+html[data-crabe-blackout='true'] .sidebar,
+html[data-crabe-blackout='true'] .main-area {
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 1.4s ease;
+}
+
+html[data-crabe-blackout='true'] .sun-bg-canvas {
+  opacity: 1 !important;
+  background: #000000;
+  z-index: 40;
+}
+
 /* ==========================================================================
    Mode Soleil 3D — Design raffiné (primaire noir + accents solaires dynamiques)
    ========================================================================== */

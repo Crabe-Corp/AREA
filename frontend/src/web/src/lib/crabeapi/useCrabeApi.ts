@@ -13,11 +13,13 @@ import {
   fetchCrabeApi,
   publishCrabeApiPayload,
 } from './crabeApiClient';
+import { initCrabeStageBridge } from './crabeStageBridge';
 
 export function useCrabeApi(): void {
   useEffect(() => {
     let active = true;
     let currentController: AbortController | null = null;
+    const disposeBridge = initCrabeStageBridge();
 
     const syncCrabeApi = async () => {
       currentController?.abort();
@@ -39,6 +41,7 @@ export function useCrabeApi(): void {
       active = false;
       currentController?.abort();
       window.clearInterval(intervalId);
+      disposeBridge();
     };
   }, []);
 }

@@ -1,0 +1,61 @@
+---
+title: Quick Start & Docker
+description: Boot the full AREA Mercury stack with Docker Compose or run the FastAPI backend and worker locally.
+---
+
+import { Steps } from '@astrojs/starlight/components';
+
+## Prerequisites
+
+- **Docker** & **Docker Compose v2**
+- For local backend development/tests: **Python 3.12+**
+- For local docs preview: **Node.js 20+**
+
+## Running with Docker Compose
+
+<Steps>
+1. **Clone and prepare `.env`:**
+   ```bash
+   git clone git@github.com:Crabe-Corp/AREA.git
+   cd AREA
+   cp .env.example .env
+   ```
+   Replace all `[PUT_..._HERE]` placeholders in `.env`. Docker Compose uses a fail-fast policy (`:?`) and refuses to boot with missing secrets.
+
+2. **Start the core stack (Proxy, Web, API, Worker, Postgres, Redis, Connectors):**
+   ```bash
+   docker compose up -d --build
+   ```
+
+3. **Optional — Include the Flutter Android APK build:**
+   ```bash
+   docker compose --profile mobile up --build
+   ```
+   The compiled `client.apk` is placed in the shared `/apk` volume and served by Nginx at `http://localhost:8081/client.apk`.
+</Steps>
+
+## Service Ports
+
+| Service | URL | Notes |
+|---|---|---|
+| **Reverse Proxy (Web + API)** | `http://localhost:8081` | Single entry point on `Solar_network` |
+| **FastAPI API** | `http://localhost:8080` | Swagger UI at `/docs`, Service Discovery at `/about.json` |
+| **Mailpit UI** | `http://localhost:8025` | Captures local confirmation emails |
+
+## Running the Backend & Tests Locally
+
+```bash
+cd backend
+pip install -r requirements.txt
+python -m pytest -q
+```
+
+To run the API and standalone async worker locally:
+
+```bash
+# Terminal 1 — API
+cd backend && uvicorn src.main:app --reload --port 8080
+
+# Terminal 2 — Async Worker
+cd backend && python -m src.worker
+```
