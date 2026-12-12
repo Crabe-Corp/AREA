@@ -39,7 +39,7 @@ import { Card, CardGrid, LinkCard, Steps } from '@astrojs/starlight/components';
 
 ```python title="backend/src/connectors/echo.py"
 from typing import Any
-from src.engine.registry import BaseReaction, BaseService, BaseTrigger, ServiceRegistry
+from src.engine.registry import BaseReaction, BaseService, ServiceRegistry
 
 class EchoReplyReaction(BaseReaction):
     name = "reply"

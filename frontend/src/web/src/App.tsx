@@ -128,7 +128,12 @@ function readInitialA11y(): AccessibilityPrefs {
       };
     }
   } catch {
-    // Stockage local invalide ignoré
+    return {
+      reducedMotion: window.matchMedia('(prefers-reduced-motion: reduce)').matches,
+      fontScale: '100',
+      highContrastBorders: false,
+      simpleMode: false,
+    };
   }
   return {
     reducedMotion: window.matchMedia('(prefers-reduced-motion: reduce)').matches,
@@ -169,7 +174,7 @@ export default function App() {
       const raw = window.localStorage.getItem('solar_sun_config');
       if (raw) return { ...DEFAULT_SUN_CONFIG, ...(JSON.parse(raw) as Partial<SunConfig>) };
     } catch {
-      // config invalide ignorée
+      return DEFAULT_SUN_CONFIG;
     }
     return DEFAULT_SUN_CONFIG;
   });
@@ -299,7 +304,7 @@ export default function App() {
           ...prev,
         ]);
       } catch {
-        // Callback OAuth2 invalide ou expiré ignoré
+        return;
       }
     })();
   }, [dict.api.justNow, dict.common.brand, refreshServerData]);

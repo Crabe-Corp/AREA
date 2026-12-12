@@ -1,53 +1,53 @@
-# Choix Technique Mobile - Flutter vs Kotlin vs React Native
+# Mobile Technical Choice — Flutter vs Kotlin vs React Native
 
-> **Pôle Mobile (AREA)** - Synthèse issue du Hub Notion (*Rapport Techno & POC - Front-end*, *Architecture & Décisions Techniques*) et du PoC réalisé dans `poc/mobile/`.
-
----
-
-## 1. Exigences et contraintes du sujet
-
-- **Client Mobile Android** : configuration dynamique de l’URL du serveur (`ServerConfigScreen`), consultation et activation/désactivation des workflows (**le builder visuel de workflows est exclu du mobile et réservé au Web**).
-- **Séparation stricte** : client découplé communiquant avec le serveur FastAPI via le même contrat OpenAPI v3 que le client Web.
-- **Accessibilité (WCAG 2.1 AA)** : cibles tactiles ≥ 48×48 dp, contrastes ≥ 4,5:1 (texte normal) / ≥ 3:1 (grands textes et composants), sémantique lecteur d’écran (TalkBack).
-- **Internationalisation (i18n)** : minimum 2 langues (FR / EN) sur l’ensemble du parcours utilisateur.
+> **Mobile Track (AREA)** — Summary from the Notion Hub (*Tech & POC Report — Front-end*, *Architecture & Technical Decisions*) and the PoCs built in `archives/poc/mobile/`.
 
 ---
 
-## 2. Comparatif des 3 options (État de l'art)
+## 1. Subject Requirements & Constraints
 
-| Critère | Option 1 : Flutter (Dart) | Option 2 : Kotlin (Jetpack Compose) | Option 3 : React Native (TS) |
+- **Android Mobile Client**: dynamic server URL configuration (`ServerConfigScreen`), workflow browsing and enable/disable toggling (**the visual node workflow builder is excluded from mobile and reserved for Web**).
+- **Strict decoupling**: standalone client communicating with the FastAPI server through the exact same OpenAPI v3 contract as the Web client.
+- **Accessibility (WCAG 2.1 AA)**: touch targets ≥ 48×48 dp, contrast ratios ≥ 4.5:1 (normal text) / ≥ 3:1 (large text & UI components), screen-reader semantics (TalkBack).
+- **Internationalization (i18n)**: at least 2 languages (FR / EN) across the entire user journey.
+
+---
+
+## 2. Comparison of the 3 Options (State of the Art)
+
+| Criterion | Option 1: Flutter (Dart) | Option 2: Kotlin (Jetpack Compose) | Option 3: React Native (TS) |
 |---|---|---|---|
-| **Performance & Scalabilité** | Compilé AOT en ARM natif, moteur de rendu propre (Impeller), aucun bridge JS : fluidité constante. APK un peu plus lourd (embarque le moteur). | Natif pur, performance maximale et accès direct à toutes les API Android. Limité à Android (iOS nécessiterait une réécriture en Swift ou KMP). | JS exécuté par Hermes, vues natives via JSI/Fabric (New Architecture). Bonnes perfs, mais risque de saturation du thread JS sur écrans chargés. |
-| **Sécurité & OAuth2 / OIDC** | Navigateur système + PKCE (`flutter_appauth` / flux navigateur), stockage sécurisé Android Keystore (`flutter_secure_storage`), pinning possible via `SecurityContext`. Dépendance aux plugins à surveiller (`SEC-DEPS`). | AppAuth-Android (librairie de référence OpenID Foundation), Android Keystore et Network Security Config natifs : chemin le plus direct. | `react-native-app-auth` (AppAuth natif + PKCE), stockage via `expo-secure-store` ou `react-native-keychain`. Arbre `npm` très large (surface supply-chain `SEC-DEPS` plus importante). |
-| **Contrat OpenAPI / Typage** | Typage statique et null-safety. Modèles Dart alignés sur Pydantic v2 / OpenAPI v3 (ou génération via `openapi-generator` / `swagger_parser`). | Le plus mature : `openapi-generator` Kotlin (Retrofit/Ktor + `kotlinx.serialization`), typage fort de bout en bout. | TypeScript : types dérivés directement du schéma OpenAPI (`openapi-typescript`, `orval`), réutilisable avec un client Web TS. |
-| **Vélocité & Courbe d'apprentissage** | Hot reload / Hot restart rapide, base de code unique (iOS en bonus quasi gratuit). Syntaxe Dart proche de Java/TS. | Courbe plus raide : cycle de vie Android, Gradle, Compose. Aucune réutilisation sur iOS. | Fast Refresh, compétences JS/TS partagées avec le Web, mais assemblage manuel de plusieurs briques et cassures fréquentes lors des montées de version natives. |
-| **Écosystème & Accessibilité (WCAG)** | Écosystème `pub.dev` riche, i18n intégrée, arbre `Semantics` relié à TalkBack et tests automatisés (`meetsGuideline`, taille de cible, contraste). | Meilleur support natif TalkBack (Compose semantics), `strings.xml`, vérifications Espresso et Lint intégrées. | Props `accessibilityRole` / `accessibilityLabel` / `accessibilityState`, i18n via `i18next`, lint a11y (`eslint-plugin-react-native-a11y`). Qualité inégale selon les paquets npm. |
+| **Performance & Scalability** | AOT-compiled to native ARM, dedicated rendering engine (Impeller), no JS bridge: consistent frame rate. Slightly larger APK (bundles the engine). | Pure native, maximum performance, direct access to all Android APIs. Android-only (iOS would require a Swift or KMP rewrite). | JS executed by Hermes, native views via JSI/Fabric (New Architecture). Good performance, but JS thread contention risk on dense screens. |
+| **Security & OAuth2 / OIDC** | System browser + PKCE (`flutter_appauth` / browser flow), Android Keystore secure storage (`flutter_secure_storage`), pinning via `SecurityContext`. Plugin supply-chain must be tracked (`SEC-DEPS`). | AppAuth-Android (OpenID Foundation reference library), native Android Keystore & Network Security Config: most direct path. | `react-native-app-auth` (native AppAuth + PKCE), storage via `expo-secure-store` or `react-native-keychain`. Large `npm` dependency tree (wider `SEC-DEPS` surface). |
+| **OpenAPI Contract / Typing** | Static typing & sound null-safety. Dart models aligned with Pydantic v2 / OpenAPI v3 (or generated via `openapi-generator` / `swagger_parser`). | Most mature: Kotlin `openapi-generator` (Retrofit/Ktor + `kotlinx.serialization`), end-to-end strong typing. | TypeScript: types derived directly from OpenAPI schema (`openapi-typescript`, `orval`), shareable with a TS Web client. |
+| **Velocity & Learning Curve** | Fast hot reload / hot restart, single codebase (iOS comes nearly for free). Dart syntax close to Java/TS. | Steeper curve: Android lifecycle, Gradle, Compose. Zero code reuse for iOS. | Fast Refresh, JS/TS skills shared with Web, but manual assembly of multiple native modules and frequent native upgrade breakages. |
+| **Ecosystem & Accessibility (WCAG)** | Rich `pub.dev` ecosystem, built-in i18n, `Semantics` tree wired to TalkBack and automated widget tests (`meetsGuideline`, target size, contrast). | Best native TalkBack support (Compose semantics), `strings.xml`, built-in Espresso & Lint checks. | `accessibilityRole` / `accessibilityLabel` / `accessibilityState`, `i18next`, a11y lint (`eslint-plugin-react-native-a11y`). Uneven quality across npm packages. |
 
 ---
 
-## 3. Preuve de concept pratique (`poc/mobile/`)
+## 3. Practical Proof of Concept (`archives/poc/mobile/`)
 
-### Protocole du PoC
-- **Hypothèse testée** : construire et lancer sur émulateur Android une même page d’accueil réaliste (en-tête, carte de synthèse, liste de routines avec interrupteur, activité récente, barre de navigation) avec les 3 technologies et la même sémantique d’accessibilité.
-- **Périmètre dépôt** :
-  - [`poc/mobile/poc_mobile_flutter`](../../poc/mobile/poc_mobile_flutter/lib/main.dart) (Flutter / Dart)
-  - [`poc/mobile/poc_mobile_kotlin`](../../poc/mobile/poc_mobile_kotlin) (Kotlin / Jetpack Compose)
-  - [`poc/mobile/poc_mobile_reactnative/area`](../../poc/mobile/poc_mobile_reactnative/area/App.tsx) (React Native / TypeScript)
-- **Méthode** : même maquette, mêmes couleurs, mêmes données statiques, un fichier applicatif principal par techno, mêmes repères d’accessibilité (titres, labels de switch, rôles d’onglets).
-- **Limites assumées du PoC** : écran statique ; la connexion dynamique au serveur, le client HTTP OpenAPI, l’authentification OIDC/PKCE et le switch i18n ont été validés ensuite dans l’application MVP (`mobile/`).
+### PoC Protocol
+- **Tested hypothesis**: build and run on an Android emulator the exact same realistic home screen (header, summary card, routine list with toggle switches, recent activity, bottom navigation bar) across all 3 stacks with identical accessibility semantics.
+- **Repository scope**:
+  - [`archives/poc/mobile/poc_mobile_flutter`](../../archives/poc/mobile/poc_mobile_flutter/lib/main.dart) (Flutter / Dart)
+  - [`archives/poc/mobile/poc_mobile_kotlin`](../../archives/poc/mobile/poc_mobile_kotlin) (Kotlin / Jetpack Compose)
+  - [`archives/poc/mobile/poc_mobile_reactnative/area`](../../archives/poc/mobile/poc_mobile_reactnative/area/App.tsx) (React Native / TypeScript)
+- **Method**: same mockup, colors, static dataset, one main app file per stack, same accessibility landmarks (headings, switch labels, tab roles).
+- **Scoped limitations of the PoC**: static screen; dynamic server connection, OpenAPI HTTP client, OIDC/PKCE auth, and i18n switching were then validated in the MVP app (`mobile/`).
 
 ---
 
-## 4. Choix final retenu : Flutter
+## 4. Final Choice: Flutter
 
-### Justifications principales
-1. **Le multi-plateforme élimine Kotlin** : un client Kotlin imposerait de maintenir une seconde base de code Swift pour iOS à fonctionnalités identiques.
-2. **La performance native pure n’est pas critique** : le mobile consulte, pilote (toggle, exécution, dry-run) et suit les workflows, sans embarquer l’éditeur nodal (réservé au Web).
-3. **Flutter plutôt que React Native (maîtrise de l’équipe)** : un membre de l’équipe maîtrise déjà Flutter en contexte professionnel et hackathon, garantissant une vélocité supérieure et moins de régressions d’intégration native qu’avec React Native.
-4. **Accessibilité WCAG 2.1 AA vérifiable** : `Semantics` + TalkBack + `flutter_test` permettent de contrôler automatiquement les cibles ≥ 48 dp et les contrastes.
+### Key Justifications
+1. **Cross-platform eliminates Kotlin**: a Kotlin client would require maintaining a second Swift codebase for iOS at feature parity.
+2. **Pure native performance is not critical**: mobile browses, controls (toggle, execute, dry-run), and monitors workflows without hosting the visual node editor (Web-only).
+3. **Flutter over React Native (team expertise)**: a team member already has professional and hackathon experience with Flutter, ensuring higher velocity and fewer native integration regressions than React Native.
+4. **Verifiable WCAG 2.1 AA accessibility**: `Semantics` + TalkBack + `flutter_test` allow automated verification of ≥ 48 dp touch targets and contrast ratios.
 
-### Compromis acceptés et alternatives écartées
-- **Compromis acceptés** : annotation explicite `Semantics` sur les widgets custom, suivi des dépendances `pubspec.lock` (`SEC-DEPS`).
-- **Alternatives écartées** :
-  - **Kotlin natif** : meilleur outillage natif Android, mais coût d’un second client iOS rédhibitoire.
-  - **React Native** : solide sur le partage TS avec le Web, mais écarté faute d’expérience équipe.
+### Accepted Trade-offs & Rejected Alternatives
+- **Accepted trade-offs**: explicit `Semantics` annotations on custom widgets, dependency tracking via `pubspec.lock` (`SEC-DEPS`).
+- **Rejected alternatives**:
+  - **Native Kotlin**: best native Android tooling, but the cost of a separate iOS client is prohibitive.
+  - **React Native**: strong TS sharing with Web, but rejected due to lack of team experience.

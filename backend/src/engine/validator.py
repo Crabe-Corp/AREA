@@ -661,7 +661,6 @@ def validate_workflow_detailed(
 
     normalized = normalize_workflow_node_ids(workflow)
 
-    # Validate node IDs (format, reserved 'trigger', uniqueness across all branches)
     seen_ids: set[str] = set()
     all_nodes: list[tuple[str, ReactionSpec]] = [(f"reactions[{idx}]", r) for idx, r in enumerate(normalized.reactions)]
     if normalized.condition is not None:
@@ -713,7 +712,6 @@ def validate_workflow_detailed(
         else:
             seen_ids.add(node_id)
 
-    # Validate trigger service, action, and static params
     trigger_service = normalized.trigger.service
     trigger_action = normalized.trigger.action
     trigger_action_def: ActionDefinition | None = None
@@ -789,7 +787,6 @@ def validate_workflow_detailed(
             errors=errors,
         )
 
-    # Validate linear reactions in order (each adds its output_keys to available_scopes)
     _validate_reaction_list(
         normalized.reactions,
         location_prefix="reactions",
@@ -799,7 +796,6 @@ def validate_workflow_detailed(
         errors=errors,
     )
 
-    # Validate branched condition & isolated then/else branches
     if normalized.condition is not None and has_branches:
         if normalized.condition.operator not in SUPPORTED_OPERATORS:
             errors.append(
