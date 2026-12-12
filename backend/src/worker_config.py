@@ -18,7 +18,7 @@ class WorkerSettings(BaseSettings):
     redis_url: str = "redis://localhost:6379"
     redis_socket_timeout_sec: float = Field(default=5.0, ge=0.5, le=60.0)
 
-    worker_queue_key: str = "area:workflow:jobs"
+    worker_queue_name: str = "area:workflow:jobs"
     worker_async_execution_enabled: bool = True
     worker_async_api_default: bool = False
 

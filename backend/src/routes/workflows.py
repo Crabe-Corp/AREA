@@ -15,7 +15,6 @@ from src.engine.runner import WorkflowRunner
 from src.hooks.config import get_hook_settings
 from src.hooks.redis_client import get_redis_client
 from src.repositories.workflow_repository import IWorkflowRepository, PostgresWorkflowRepository
-from src.worker_config import get_worker_settings
 from src.schemas.common import ErrorResponse, MessageResponse
 from src.schemas.workflows import (
     ExecutionLogResponse,
@@ -32,6 +31,7 @@ from src.services.workflow_service import (
     WorkflowPreflightFailedError,
     WorkflowService,
 )
+from src.worker_config import get_worker_settings
 
 router = APIRouter(
     prefix="/api/v1/workflows",

@@ -29,7 +29,7 @@ AREA follows a **fail-fast** secret policy: no default passwords or signing keys
 
 | Variable | Default | Description |
 |---|---|---|
-| `WORKER_QUEUE_KEY` | `area:workflow:jobs` | Redis list key used as job queue |
+| `WORKER_QUEUE_NAME` | `area:workflow:jobs` | Redis list key used as job queue |
 | `WORKER_ASYNC_EXECUTION_ENABLED` | `true` | Dispatch hook events via Redis instead of inline execution |
 | `WORKER_ASYNC_API_DEFAULT` | `false` (`true` in Docker) | Default `POST /execute` to async queue mode |
 | `WORKER_BRPOP_TIMEOUT_SEC` | `2` | Redis `BRPOP` polling timeout |

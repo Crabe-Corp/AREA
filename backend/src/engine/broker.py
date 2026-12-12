@@ -37,7 +37,7 @@ class RedisWorkflowBroker:
 
     @property
     def queue_key(self) -> str:
-        return self._settings.worker_queue_key
+        return self._settings.worker_queue_name
 
     async def enqueue(self, job: WorkflowJob) -> str:
         """Push a serialized WorkflowJob onto the Redis queue and return its job_id."""

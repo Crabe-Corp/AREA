@@ -7,8 +7,7 @@ from uuid import UUID, uuid4
 import pytest
 from pydantic import SecretStr
 
-from src.clients.connectors import ConnectorClientError
-from src.engine.broker import RedisWorkflowBroker, WorkflowJob
+from src.engine.broker import RedisWorkflowBroker
 from src.engine.policies import UserCredentialRecord
 from src.engine.preflight import WorkflowPreflightService
 from src.engine.runner import WorkflowRunner
@@ -110,14 +109,14 @@ def _sample_workflow() -> WorkflowCreateRequest:
 
 
 def test_worker_settings_loaded_from_env(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setenv("WORKER_QUEUE_KEY", "custom:jobs")
+    monkeypatch.setenv("WORKER_QUEUE_NAME", "custom:jobs")
     monkeypatch.setenv("WORKER_STEP_TIMEOUT_SEC", "4.5")
     monkeypatch.setenv("WORKER_RUN_TIMEOUT_SEC", "25.0")
     monkeypatch.setenv("WORKER_MAX_RETRIES", "3")
     monkeypatch.setenv("WORKER_MAX_CONCURRENT_JOBS", "4")
 
     settings = WorkerSettings()
-    assert settings.worker_queue_key == "custom:jobs"
+    assert settings.worker_queue_name == "custom:jobs"
     assert settings.worker_step_timeout_sec == 4.5
     assert settings.worker_run_timeout_sec == 25.0
     assert settings.worker_max_retries == 3
