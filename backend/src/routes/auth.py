@@ -4,12 +4,21 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 from sqlalchemy.exc import IntegrityError
 
-from src.auth.config import get_auth_settings
+from src.auth.config import AuthSettings, get_auth_settings
 from src.auth.dependencies import get_current_user
 from src.auth.email import EmailSender, get_email_sender
+from src.auth.oidc import (
+    GoogleOidcClient,
+    OidcConfigurationError,
+    OidcExchangeError,
+    get_google_oidc_client,
+)
 from src.auth.repository import AuthRepository, get_auth_repository
 from src.auth.security import (
+    InvalidAccessTokenError,
     create_access_token,
+    create_oidc_state_token,
+    decode_oidc_state_token,
     generate_opaque_token,
     hash_password,
     hash_token,
@@ -28,6 +37,7 @@ from src.schemas.auth import (
     VerifyEmailRequest,
 )
 from src.schemas.common import ErrorResponse, MessageResponse
+from src.schemas.services import OAuthAuthorizeResponse
 
 router = APIRouter(
     prefix="/api/v1/auth",
@@ -50,6 +60,33 @@ def _client_metadata(request: Request) -> tuple[str | None, str | None]:
     user_agent = request.headers.get("user-agent")
     ip_address = request.client.host if request.client else None
     return user_agent, ip_address
+
+
+async def _issue_token_pair(
+    *,
+    user: User,
+    request: Request,
+    repo: AuthRepository,
+    settings: AuthSettings,
+) -> TokenResponse:
+    now = datetime.now(UTC)
+    access_token = create_access_token(user.id, user.role, settings=settings)
+    raw_refresh_token = generate_opaque_token()
+    user_agent, ip_address = _client_metadata(request)
+
+    await repo.create_session(
+        user_id=user.id,
+        refresh_token_hash=hash_token(raw_refresh_token),
+        expires_at=now + timedelta(days=settings.refresh_token_expire_days),
+        user_agent=user_agent,
+        ip_address=ip_address,
+    )
+    return TokenResponse(
+        access_token=access_token,
+        refresh_token=raw_refresh_token,
+        token_type="bearer",
+        expires_in=settings.access_token_expire_seconds,
+    )
 
 
 @router.post(
@@ -208,24 +245,12 @@ async def login(
         )
 
     settings = get_auth_settings()
-    now = datetime.now(UTC)
-    access_token = create_access_token(user.id, user.role, settings=settings)
-    raw_refresh_token = generate_opaque_token()
-    user_agent, ip_address = _client_metadata(request)
 
-    await repo.create_session(
-        user_id=user.id,
-        refresh_token_hash=hash_token(raw_refresh_token),
-        expires_at=now + timedelta(days=settings.refresh_token_expire_days),
-        user_agent=user_agent,
-        ip_address=ip_address,
-    )
-
-    return TokenResponse(
-        access_token=access_token,
-        refresh_token=raw_refresh_token,
-        token_type="bearer",
-        expires_in=settings.access_token_expire_seconds,
+    return await _issue_token_pair(
+        user=user,
+        request=request,
+        repo=repo,
+        settings=settings,
     )
 
 
@@ -306,9 +331,99 @@ async def logout(
 
 
 @router.get(
+    "/oidc/{provider}/authorize",
+    response_model=OAuthAuthorizeResponse,
+    summary="Start OIDC SSO authorization flow (MVP-08: google | github)",
+)
+async def oidc_authorize(
+    provider: str,
+    oidc_client: Annotated[GoogleOidcClient, Depends(get_google_oidc_client)],
+) -> OAuthAuthorizeResponse:
+    if provider == "github":
+        raise _not_implemented()
+    if provider != "google":
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"Unsupported OIDC provider: {provider}",
+        )
+
+    settings = get_auth_settings()
+    state = create_oidc_state_token(provider="google", settings=settings)
+    try:
+        authorization_url = oidc_client.build_authorization_url(settings, state)
+    except OidcConfigurationError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail=str(exc),
+        ) from exc
+    return OAuthAuthorizeResponse(authorization_url=authorization_url, state=state)
+
+
+@router.get(
     "/oidc/{provider}",
     response_model=TokenResponse,
     summary="OIDC SSO login callback (MVP-08: google | github)",
 )
-async def oidc_callback(provider: str, code: str, state: str) -> TokenResponse:
-    raise _not_implemented()
+async def oidc_callback(
+    provider: str,
+    code: str,
+    state: str,
+    request: Request,
+    repo: Annotated[AuthRepository, Depends(get_auth_repository)],
+    oidc_client: Annotated[GoogleOidcClient, Depends(get_google_oidc_client)],
+) -> TokenResponse:
+    if provider == "github":
+        raise _not_implemented()
+    if provider != "google":
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"Unsupported OIDC provider: {provider}",
+        )
+
+    settings = get_auth_settings()
+    try:
+        decode_oidc_state_token(state, expected_provider="google", settings=settings)
+    except InvalidAccessTokenError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid or expired OIDC state.",
+        ) from exc
+
+    try:
+        profile = await oidc_client.exchange_code(code, settings)
+    except OidcConfigurationError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail=str(exc),
+        ) from exc
+    except OidcExchangeError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail=str(exc),
+        ) from exc
+
+    if not profile.email_verified:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Google email address is not verified.",
+        )
+
+    user = await repo.find_or_create_oidc_user(
+        provider="google",
+        provider_user_id=profile.provider_user_id,
+        email=profile.email,
+        name=profile.name,
+        email_verified=profile.email_verified,
+    )
+    if not user.is_active:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="User account is disabled.",
+        )
+
+    return await _issue_token_pair(
+        user=user,
+        request=request,
+        repo=repo,
+        settings=settings,
+    )

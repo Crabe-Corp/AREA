@@ -75,6 +75,7 @@ export function LoginPage({
     setBusy(true);
     try {
       const ssoUser = await loginOidcUser(provider);
+      if (!ssoUser) return;
       onAuthenticated(
         ssoUser,
         fmt(dict.auth.login.oidcConnectedNote, { provider: dict.auth.providers[provider] }),

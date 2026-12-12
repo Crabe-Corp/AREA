@@ -25,6 +25,11 @@ class AuthSettings(BaseSettings):
     smtp_use_tls: bool = True
     app_base_url: str = "http://localhost:8081"
 
+    google_client_id: str | None = None
+    google_client_secret: str | None = None
+    google_redirect_uri: str | None = None
+    oidc_state_expire_minutes: int = 10
+
     @field_validator("jwt_secret")
     @classmethod
     def validate_jwt_secret(cls, value: str) -> str:
@@ -38,6 +43,13 @@ class AuthSettings(BaseSettings):
     def access_token_expire_seconds(self) -> int:
         """Return access token lifetime in seconds (for TokenResponse.expires_in)."""
         return self.access_token_expire_minutes * 60
+
+    @property
+    def effective_google_redirect_uri(self) -> str:
+        """Return configured Google OAuth2 callback URL or default to <APP_BASE_URL>/login."""
+        if self.google_redirect_uri:
+            return self.google_redirect_uri.strip()
+        return f"{self.app_base_url.rstrip('/')}/login"
 
 
 def get_auth_settings() -> AuthSettings:
