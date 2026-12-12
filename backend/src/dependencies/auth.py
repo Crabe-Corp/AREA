@@ -3,20 +3,28 @@ from uuid import UUID
 
 from fastapi import Header, HTTPException, status
 
+from src.auth.security import InvalidAccessTokenError, decode_access_token
 from src.engine.policies import ICredentialProvider, UserCredentialRecord
 
 DEFAULT_DEV_USER_ID = UUID("00000000-0000-0000-0000-000000000001")
 
 
 async def get_current_user_id(
+    authorization: Annotated[str | None, Header(alias="Authorization")] = None,
     x_user_id: Annotated[str | None, Header(alias="X-User-Id")] = None,
 ) -> UUID:
-    """Resolve the active user UUID for the incoming request.
+    """Resolve active user UUID from Bearer JWT first, falling back to X-User-Id / dev UUID."""
+    if authorization and authorization.lower().startswith("bearer "):
+        token = authorization[7:].strip()
+        try:
+            return decode_access_token(token).user_id
+        except InvalidAccessTokenError as exc:
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail="Invalid or expired access token.",
+                headers={"WWW-Authenticate": "Bearer"},
+            ) from exc
 
-    Drop-in replacement point for MVP-07 JWT authentication:
-    once JWT verification is merged, replace this dependency to extract the
-    authenticated subject (`sub`) from the verified access token.
-    """
     if x_user_id is None:
         return DEFAULT_DEV_USER_ID
     try:

@@ -2,22 +2,16 @@ from typing import Annotated
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, status
-from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.clients.connectors import ConnectorClient, get_connector_client
-from src.db.session import get_db
 from src.dependencies.auth import get_credential_provider, get_current_user_id
 from src.engine.policies import ICredentialProvider, IExecutionLogSink
-from src.engine.runner import WorkflowRunner
 from src.hooks.config import HookSettings, get_hook_settings
-from src.hooks.crypto import WebhookCipherNotConfiguredError, WebhookSecretCipher
-from src.hooks.deduplicator import HybridEventDeduplicator
-from src.hooks.dispatcher import InlineWorkflowDispatcher
+from src.hooks.crypto import WebhookCipherNotConfiguredError
 from src.hooks.lock import RedisHookLock
 from src.hooks.poller import HookPoller
-from src.hooks.redis_client import get_redis_client
-from src.repositories.hook_repository import IHookRepository, PostgresHookRepository
-from src.repositories.workflow_repository import PostgresWorkflowRepository
+from src.hooks.runtime import build_hook_pipeline, get_hook_log_sink, get_hook_repository
+from src.repositories.hook_repository import IHookRepository
 from src.schemas.common import ErrorResponse
 from src.schemas.hooks import (
     HookPollNowResponse,
@@ -42,20 +36,6 @@ router = APIRouter(
 )
 
 
-async def get_hook_repository(
-    session: Annotated[AsyncSession, Depends(get_db)],
-) -> IHookRepository:
-    """Return PostgreSQL hook repository for the active request session."""
-    return PostgresHookRepository(session)
-
-
-async def get_hook_log_sink(
-    session: Annotated[AsyncSession, Depends(get_db)],
-) -> IExecutionLogSink:
-    """Return PostgreSQL execution log sink for hook dispatches."""
-    return PostgresWorkflowRepository(session)
-
-
 async def get_hook_service(
     repository: Annotated[IHookRepository, Depends(get_hook_repository)],
     log_sink: Annotated[IExecutionLogSink, Depends(get_hook_log_sink)],
@@ -64,31 +44,26 @@ async def get_hook_service(
     settings: Annotated[HookSettings, Depends(get_hook_settings)],
 ) -> HookService:
     """Assemble HookService with repository, poller, deduplicator, and secret cipher."""
-    redis_client = get_redis_client(settings)
-    deduplicator = HybridEventDeduplicator(
-        event_store=repository,
-        redis_client=redis_client,
-        ttl_sec=settings.hooks_dedup_ttl_sec,
+    pipeline = build_hook_pipeline(
+        repository=repository,
+        log_sink=log_sink,
+        connectors=connectors,
+        credentials=credentials,
+        settings=settings,
     )
-    runner = WorkflowRunner(
-        connector_gateway=connectors,
-        credential_provider=credentials,
-    )
-    dispatcher = InlineWorkflowDispatcher(runner=runner, log_sink=log_sink)
     poller = HookPoller(
         hook_repository=repository,
         connector_gateway=connectors,
         credential_provider=credentials,
-        deduplicator=deduplicator,
-        dispatcher=dispatcher,
-        hook_lock=RedisHookLock(redis_client, lease_sec=settings.hooks_lock_ttl_sec),
+        deduplicator=pipeline.deduplicator,
+        dispatcher=pipeline.dispatcher,
+        hook_lock=RedisHookLock(pipeline.redis_client, lease_sec=settings.hooks_lock_ttl_sec),
         max_backoff_sec=settings.hooks_max_backoff_sec,
     )
-    cipher = WebhookSecretCipher(settings.effective_encryption_key_material)
     return HookService(
         repository=repository,
         poller=poller,
-        cipher=cipher,
+        cipher=pipeline.cipher,
         public_base_url=settings.hooks_public_base_url,
     )
 

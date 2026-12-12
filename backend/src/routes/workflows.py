@@ -8,9 +8,12 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from src.clients.connectors import ConnectorClient, get_connector_client
 from src.db.session import get_db
 from src.dependencies.auth import get_credential_provider, get_current_user_id
+from src.engine.broker import RedisWorkflowBroker
 from src.engine.policies import ICredentialProvider, IExecutionLogSink
 from src.engine.preflight import WorkflowPreflightService
 from src.engine.runner import WorkflowRunner
+from src.hooks.config import get_hook_settings
+from src.hooks.redis_client import get_redis_client
 from src.repositories.workflow_repository import IWorkflowRepository, PostgresWorkflowRepository
 from src.schemas.common import ErrorResponse, MessageResponse
 from src.schemas.workflows import (
@@ -28,6 +31,7 @@ from src.services.workflow_service import (
     WorkflowPreflightFailedError,
     WorkflowService,
 )
+from src.worker_config import get_worker_settings
 
 router = APIRouter(
     prefix="/api/v1/workflows",
@@ -56,7 +60,8 @@ async def get_workflow_service(
     connectors: Annotated[ConnectorClient, Depends(get_connector_client)],
     credentials: Annotated[ICredentialProvider, Depends(get_credential_provider)],
 ) -> WorkflowService:
-    """Assemble WorkflowService with repository, connector gateway, and credential provider."""
+    """Assemble WorkflowService with repository, connector gateway, credential provider, and optional Redis broker."""
+    worker_settings = get_worker_settings()
     preflight = WorkflowPreflightService(
         connector_gateway=connectors,
         credential_provider=credentials,
@@ -64,12 +69,18 @@ async def get_workflow_service(
     runner = WorkflowRunner(
         connector_gateway=connectors,
         credential_provider=credentials,
+        timeout_policy=worker_settings.to_timeout_policy(),
+        retry_policy=worker_settings.to_retry_policy(),
     )
+    redis_client = get_redis_client(get_hook_settings())
+    broker = RedisWorkflowBroker(redis_client, worker_settings) if redis_client is not None else None
     return WorkflowService(
         repository=repository,
         log_sink=repository,
         preflight=preflight,
         runner=runner,
+        broker=broker,
+        async_default=worker_settings.worker_async_api_default,
     )
 
 

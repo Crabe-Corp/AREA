@@ -5,6 +5,7 @@ import {
   DEFAULT_USER,
   collectWorkflowReactions,
   formatServiceLabel,
+  getInitialWorkflows,
   getServiceDescription,
 } from './seedData';
 import type {
@@ -242,94 +243,32 @@ function buildInitialSchema(): MockPostgresSchema {
       updated_at: iso(-1440),
     }));
 
+  const initialTimestamps = [
+    { created_at: iso(-360), updated_at: iso(-15) },
+    { created_at: iso(-300), updated_at: iso(-45) },
+    { created_at: iso(-240), updated_at: iso(-180) },
+  ];
+  const baseSeedAreas: DbAreaRow[] = getInitialWorkflows().map((wf, idx) => ({
+    id: wf.id,
+    user_id: wf.user_id,
+    name: wf.name,
+    description: wf.description ?? '',
+    enabled: wf.enabled,
+    trigger: wf.trigger,
+    condition: wf.condition
+      ? {
+          ...wf.condition,
+          then_reactions: wf.condition.then_reactions ?? [],
+          else_reactions: wf.condition.else_reactions ?? [],
+        }
+      : null,
+    reactions: wf.reactions,
+    created_at: initialTimestamps[idx]?.created_at ?? iso(-240),
+    updated_at: initialTimestamps[idx]?.updated_at ?? iso(-180),
+  }));
+
   const areas: DbAreaRow[] = [
-    {
-      id: '10000000-0000-4000-8000-000000000101',
-      user_id: DEFAULT_USER.id,
-      name: dict.seed.workflows.wf101.name,
-      description: dict.seed.workflows.wf101.description,
-      enabled: true,
-      trigger: {
-        service: 'github',
-        action: 'pull_request_opened',
-        config: { owner: 'Crabe-Corp', repo: 'AREA' },
-      },
-      condition: {
-        field: 'trigger.branch',
-        operator: 'eq',
-        value: 'main',
-        then_reactions: [],
-        else_reactions: [],
-      },
-      reactions: [
-        {
-          service: 'discord',
-          reaction: 'send_message',
-          config: {
-            channel_id: '987654321098765432',
-            content: 'PR #{{ trigger.number }} · {{ trigger.author }} : {{ trigger.title }}',
-          },
-        },
-      ],
-      created_at: iso(-360),
-      updated_at: iso(-15),
-    },
-    {
-      id: '10000000-0000-4000-8000-000000000102',
-      user_id: DEFAULT_USER.id,
-      name: dict.seed.workflows.wf102.name,
-      description: dict.seed.workflows.wf102.description,
-      enabled: true,
-      trigger: {
-        service: 'google',
-        action: 'new_email',
-        config: { folder: 'INBOX' },
-      },
-      condition: {
-        field: 'trigger.subject',
-        operator: 'contains',
-        value: 'Facture',
-        then_reactions: [],
-        else_reactions: [],
-      },
-      reactions: [
-        {
-          service: 'notion',
-          reaction: 'create_database_item',
-          config: {
-            database_id: 'db_comptabilite_solar',
-            title: '{{ trigger.subject }} ({{ trigger.from }})',
-          },
-        },
-      ],
-      created_at: iso(-300),
-      updated_at: iso(-45),
-    },
-    {
-      id: '10000000-0000-4000-8000-000000000103',
-      user_id: DEFAULT_USER.id,
-      name: dict.seed.workflows.wf103.name,
-      description: dict.seed.workflows.wf103.description,
-      enabled: true,
-      trigger: {
-        service: 'schedule',
-        action: 'cron',
-        config: { cron: '0 9 * * 1-5' },
-      },
-      condition: null,
-      reactions: [
-        {
-          service: 'discord',
-          reaction: 'send_message',
-          config: {
-            channel_id: '987654321098765432',
-            content: 'Solar · {{ trigger.triggered_at }}',
-          },
-        },
-      ],
-      created_at: iso(-240),
-      updated_at: iso(-180),
-    },
+    ...baseSeedAreas,
     {
       id: '10000000-0000-4000-8000-000000000104',
       user_id: DEFAULT_USER.id,

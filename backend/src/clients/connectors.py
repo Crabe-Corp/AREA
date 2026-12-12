@@ -7,6 +7,7 @@ from typing import Any
 import httpx
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
+from src.engine.registry import ServiceRegistry, get_service_registry
 from src.schemas.about import ActionItem, ReactionItem, ServiceItem
 
 FALLBACK_SERVICE_MANIFESTS: dict[str, ServiceItem] = {
@@ -105,10 +106,12 @@ class ConnectorClient:
         self,
         settings: ConnectorSettings | None = None,
         http_client: httpx.AsyncClient | None = None,
+        registry: ServiceRegistry | None = None,
     ) -> None:
         self._settings = settings or ConnectorSettings()
         self._http_client = http_client
         self._owned_client: httpx.AsyncClient | None = None
+        self._registry = registry or get_service_registry()
         self._service_urls: dict[str, str] = {
             "discord": self._settings.svc_discord_url.rstrip("/"),
             "github": self._settings.svc_github_url.rstrip("/"),
@@ -130,7 +133,7 @@ class ConnectorClient:
         self._owned_client = None
 
     def _service_base_url(self, service_name: str) -> str:
-        url = self._service_urls.get(service_name)
+        url = self._service_urls.get(service_name) or self._registry.list_microservice_urls().get(service_name)
         if not url:
             raise ConnectorClientError(404, f"No connector microservice registered for '{service_name}'.")
         return url
@@ -194,7 +197,7 @@ class ConnectorClient:
 
     async def fetch_manifest(self, service_name: str) -> dict[str, Any] | None:
         """Fetch /manifest from a registered connector microservice (returns None if unreachable)."""
-        base_url = self._service_urls.get(service_name)
+        base_url = self._service_urls.get(service_name) or self._registry.list_microservice_urls().get(service_name)
         if not base_url:
             return None
         try:
@@ -207,9 +210,13 @@ class ConnectorClient:
             return None
 
     async def discover_about_services(self) -> list[ServiceItem]:
-        """Aggregate Service Discovery metadata from registered connector microservices."""
+        """Aggregate Service Discovery metadata from microservices and registered BaseService plugins."""
         services: list[ServiceItem] = []
-        for service_name in self._service_urls:
+        seen: set[str] = set()
+
+        all_urls = {**self._service_urls, **self._registry.list_microservice_urls()}
+        for service_name in all_urls:
+            seen.add(service_name)
             manifest = await self.fetch_manifest(service_name)
             if manifest is not None:
                 services.append(
@@ -225,12 +232,37 @@ class ConnectorClient:
                         ],
                     )
                 )
+            elif (plugin := self._registry.get_plugin(service_name)) is not None:
+                services.append(plugin.to_about_item())
             elif service_name in FALLBACK_SERVICE_MANIFESTS:
                 services.append(FALLBACK_SERVICE_MANIFESTS[service_name])
+
+        for service_name, defn in self._registry.list_definitions().items():
+            if service_name in seen:
+                continue
+            plugin = self._registry.get_plugin(service_name)
+            if plugin is not None:
+                services.append(plugin.to_about_item())
+                seen.add(service_name)
+            elif defn.execution_mode == "microservice" and service_name in all_urls:
+                services.append(
+                    ServiceItem(
+                        name=defn.name,
+                        actions=[ActionItem(name=a.name, description=a.description) for a in defn.actions.values()],
+                        reactions=[
+                            ReactionItem(name=r.name, description=r.description) for r in defn.reactions.values()
+                        ],
+                    )
+                )
+                seen.add(service_name)
+
         return services
 
     async def verify_credentials(self, service_name: str, credentials: dict[str, Any]) -> dict[str, Any]:
-        """Forward user-provided credentials to the connector for live verification."""
+        """Forward user-provided credentials to the connector or plugin for live verification."""
+        plugin = self._registry.get_plugin(service_name)
+        if plugin is not None and plugin.execution_mode == "internal":
+            return await plugin.verify_credentials(credentials)
         base_url = self._service_base_url(service_name)
         return await self._request(
             "POST",
@@ -248,7 +280,19 @@ class ConnectorClient:
         cursor: str | None = None,
         last_event_hash: str | None = None,
     ) -> dict[str, Any]:
-        """Poll a connector Action with user-configured credentials and hook cursor."""
+        """Poll a connector Action or in-process BaseTrigger with credentials and hook cursor."""
+        plugin = self._registry.get_plugin(service_name)
+        if plugin is not None and plugin.execution_mode == "internal":
+            try:
+                return await plugin.poll_action(
+                    action_name,
+                    credentials=credentials,
+                    config=config,
+                    cursor=cursor,
+                    last_event_hash=last_event_hash,
+                )
+            except KeyError as exc:
+                raise ConnectorClientError(404, str(exc)) from exc
         base_url = self._service_base_url(service_name)
         return await self._request(
             "POST",
@@ -270,7 +314,18 @@ class ConnectorClient:
         config: dict[str, Any],
         timeout_sec: float | None = None,
     ) -> dict[str, Any]:
-        """Execute a connector REAction with user-configured credentials and interpolated config."""
+        """Execute a connector REAction or in-process BaseReaction with interpolated config."""
+        plugin = self._registry.get_plugin(service_name)
+        if plugin is not None and plugin.execution_mode == "internal":
+            try:
+                return await plugin.execute_reaction(
+                    reaction_name,
+                    credentials=credentials,
+                    config=config,
+                    timeout_sec=timeout_sec,
+                )
+            except KeyError as exc:
+                raise ConnectorClientError(404, str(exc)) from exc
         base_url = self._service_base_url(service_name)
         effective_timeout = timeout_sec if timeout_sec is not None else self._settings.connector_timeout_sec
         return await self._request(

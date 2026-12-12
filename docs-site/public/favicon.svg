@@ -1,0 +1,54 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+  <defs>
+    <linearGradient id="planetTop" x1="12" y1="14" x2="52" y2="48" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#a8c8ff" />
+      <stop offset="100%" stop-color="#83cae3" />
+    </linearGradient>
+    <linearGradient id="planetBottom" x1="16" y1="28" x2="52" y2="58" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#234b89" />
+      <stop offset="100%" stop-color="#205c78" />
+    </linearGradient>
+  </defs>
+
+  <!-- Back ring -->
+  <g transform="rotate(-22 32 37)">
+    <path
+      d="M 4 37 A 28 9.5 0 0 1 60 37"
+      stroke="#234b89"
+      stroke-width="5.5"
+      stroke-linecap="round"
+    />
+  </g>
+
+  <!-- Planet body -->
+  <circle cx="32" cy="37" r="19" fill="url(#planetBottom)" />
+  <path
+    d="M 13.8 42.8 A 19 19 0 1 1 50.2 31.2 C 42.5 35.8 22.8 40.2 13.8 42.8 Z"
+    fill="url(#planetTop)"
+  />
+
+  <!-- Front ring -->
+  <g transform="rotate(-22 32 37)">
+    <path
+      d="M 2.5 37 A 29.5 10 0 0 0 61.5 37"
+      stroke="#234b89"
+      stroke-width="5.5"
+      stroke-linecap="round"
+    />
+    <path
+      d="M 8 37 A 24 7 0 0 0 56 37"
+      stroke="#a8c8ff"
+      stroke-width="2.5"
+      stroke-linecap="round"
+    />
+  </g>
+
+  <!-- Sparkles on planet -->
+  <path d="M25.5 24 L26.8 27.2 L30 28.5 L26.8 29.8 L25.5 33 L24.2 29.8 L21 28.5 L24.2 27.2 Z" fill="#edf3fc" />
+  <path d="M34 28.5 L34.9 30.7 L37.1 31.6 L34.9 32.5 L34 34.7 L33.1 32.5 L30.9 31.6 L33.1 30.7 Z" fill="#edf3fc" />
+  <path d="M31.5 20.5 L32.2 22.2 L33.9 22.9 L32.2 23.6 L31.5 25.3 L30.8 23.6 L29.1 22.9 L30.8 22.2 Z" fill="#edf3fc" />
+
+  <!-- Sparkles above planet -->
+  <path d="M28 5 L29.3 8.2 L32.5 9.5 L29.3 10.8 L28 14 L26.7 10.8 L23.5 9.5 L26.7 8.2 Z" fill="#a8c8ff" />
+  <path d="M37 9 L37.8 11 L39.8 11.8 L37.8 12.6 L37 14.6 L36.2 12.6 L34.2 11.8 L36.2 11 Z" fill="#83cae3" />
+</svg>

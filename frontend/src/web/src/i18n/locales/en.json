@@ -13,7 +13,12 @@
     "save": "Save",
     "new": "New",
     "or": "or",
-    "emptyDash": "—"
+    "emptyDash": "—",
+    "workflowActivated": "Routine {name} enabled.",
+    "workflowPaused": "Routine {name} paused.",
+    "workflowDeleted": "Routine deleted.",
+    "workflowExecuted": "Routine {name} executed.",
+    "workflowDryRunDone": "Dry-run completed for {name}."
   },
   "routes": {
     "titles": {
@@ -141,6 +146,10 @@
       "demoAccessBtn": "Demo access",
       "validationError": "Enter a valid email address and your password.",
       "fallbackError": "Unable to sign in.",
+      "emailVerifiedNote": "Email verified. You can now sign in.",
+      "resendVerificationBtn": "Resend verification email",
+      "resendingVerificationBtn": "Sending...",
+      "verificationResentNote": "A new verification link has been sent to {email}.",
       "sessionOpenedNote": "Session started for {name}",
       "oidcConnectedNote": "Signed in with {provider}",
       "demoConnectedNote": "Alex demo session connected"
@@ -166,6 +175,9 @@
       "termsError": "Accept the Terms to continue.",
       "fallbackError": "Unable to create account.",
       "checkEmailNote": "Account created. Open the link sent to {email} to verify it, then sign in.",
+      "resendVerificationBtn": "Resend verification email",
+      "resendingVerificationBtn": "Sending...",
+      "verificationResentNote": "A new verification link has been sent to {email}.",
       "accountCreatedNote": "Account created for {name}",
       "oidcRegisteredNote": "Registered with {provider}"
     }
@@ -241,6 +253,8 @@
     "ifChip": "IF",
     "activityBtn": "Activity",
     "deleteAria": "Delete {name}",
+    "confirmDeleteAria": "Confirm deletion of {name}",
+    "cancelDeleteAria": "Cancel deletion of {name}",
     "toggleAria": "Enable {name}",
     "detailsAria": "Details for {name}",
     "detailTabAria": "Detail section",
@@ -739,5 +753,18 @@
       "prShared": "PR #18 shared in Discord",
       "invoiceArchived": "December Invoice #OVH-8841 archived"
     }
+  },
+  "sun": {
+    "openControlsAria": "Customize 3D sun",
+    "panelTitle": "3D Sun",
+    "presets": {
+      "classic": "Classic Sun",
+      "blueGiant": "Blue Giant",
+      "redDwarf": "Red Dwarf",
+      "eclipse": "Total Eclipse"
+    },
+    "rotationSpeed": "Rotation speed",
+    "glowIntensity": "Corona glow",
+    "resetBtn": "Reset"
   }
 }

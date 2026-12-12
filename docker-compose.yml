@@ -47,6 +47,8 @@ services:
     image: mercury-web:1.0.0
     container_name: mercury-web
     restart: unless-stopped
+    ports:
+      - "${WEB_PORT:-3000}:80"
     networks:
       - Solar_network
 
@@ -99,6 +101,13 @@ services:
       - GOOGLE_CLIENT_ID=${GOOGLE_CLIENT_ID:-}
       - GOOGLE_CLIENT_SECRET=${GOOGLE_CLIENT_SECRET:-}
       - GOOGLE_REDIRECT_URI=${GOOGLE_REDIRECT_URI:-http://localhost:8081/login}
+      - WORKER_QUEUE_NAME=${WORKER_QUEUE_NAME:-area:workflow:jobs}
+      - WORKER_ASYNC_EXECUTION_ENABLED=${WORKER_ASYNC_EXECUTION_ENABLED:-true}
+      - WORKER_ASYNC_API_DEFAULT=${WORKER_ASYNC_API_DEFAULT:-true}
+      - WORKER_STEP_TIMEOUT_SEC=${WORKER_STEP_TIMEOUT_SEC:-10.0}
+      - WORKER_RUN_TIMEOUT_SEC=${WORKER_RUN_TIMEOUT_SEC:-60.0}
+      - WORKER_MAX_RETRIES=${WORKER_MAX_RETRIES:-2}
+      - WORKER_RETRY_BASE_DELAY_SEC=${WORKER_RETRY_BASE_DELAY_SEC:-0.25}
     depends_on:
       postgres:
         condition: service_healthy
@@ -120,6 +129,45 @@ services:
       timeout: 5s
       retries: 3
       start_period: 10s
+
+  # ----------------------------------------------------------------------------
+  # 4b. Worker Asynchrone (Consomme la queue Redis et exécute les REActions)
+  # ----------------------------------------------------------------------------
+  worker:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    image: mercury-worker:1.0.0
+    container_name: mercury-worker
+    restart: unless-stopped
+    command: ["python", "-m", "src.worker"]
+    environment:
+      - DATABASE_URL=postgresql://${POSTGRES_USER:?POSTGRES_USER doit être défini dans .env}:${POSTGRES_PASSWORD:?POSTGRES_PASSWORD doit être défini dans .env}@postgres:5432/${POSTGRES_DB:?POSTGRES_DB doit être défini dans .env}
+      - REDIS_URL=redis://redis:6379
+      - SVC_DISCORD_URL=http://svc_discord:8000
+      - SVC_GITHUB_URL=http://svc_github:8000
+      - INTERNAL_SERVICE_SECRET=${INTERNAL_SERVICE_SECRET:?INTERNAL_SERVICE_SECRET doit être défini dans .env}
+      - WORKER_QUEUE_NAME=${WORKER_QUEUE_NAME:-area:workflow:jobs}
+      - WORKER_BRPOP_TIMEOUT_SEC=${WORKER_BRPOP_TIMEOUT_SEC:-2}
+      - WORKER_MAX_CONCURRENT_JOBS=${WORKER_MAX_CONCURRENT_JOBS:-10}
+      - WORKER_STEP_TIMEOUT_SEC=${WORKER_STEP_TIMEOUT_SEC:-10.0}
+      - WORKER_RUN_TIMEOUT_SEC=${WORKER_RUN_TIMEOUT_SEC:-60.0}
+      - WORKER_MAX_RETRIES=${WORKER_MAX_RETRIES:-2}
+      - WORKER_RETRY_BASE_DELAY_SEC=${WORKER_RETRY_BASE_DELAY_SEC:-0.25}
+      - WORKER_RETRY_MAX_WAIT_SEC=${WORKER_RETRY_MAX_WAIT_SEC:-2.0}
+      - WORKER_SHUTDOWN_GRACE_SEC=${WORKER_SHUTDOWN_GRACE_SEC:-10.0}
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      svc_discord:
+        condition: service_healthy
+      svc_github:
+        condition: service_healthy
+    networks:
+      - TauCeti_network
+      - Epsilon_network
 
   # ----------------------------------------------------------------------------
   # 5. Base de données PostgreSQL (isolée sur TauCeti_network)
