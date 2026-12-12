@@ -59,8 +59,6 @@ export function OAuthConfigForm({
   useEffect(() => {
     if (!serviceSlug) return;
     let active = true;
-    setLoading(true);
-    setError(null);
     fetchServiceOAuthConfig(serviceSlug)
       .then((cfg) => {
         if (!active) return;

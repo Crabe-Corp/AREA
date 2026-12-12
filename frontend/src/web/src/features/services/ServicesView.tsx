@@ -49,6 +49,7 @@ export function ServicesView({ services, onToggleService }: ServicesViewProps) {
 
       {configuringOAuth !== undefined && (
         <OAuthConfigForm
+          key={configuringOAuth ?? '__new__'}
           serviceSlug={configuringOAuth}
           onClose={() => setConfiguringOAuth(undefined)}
         />
