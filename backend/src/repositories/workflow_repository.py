@@ -401,6 +401,40 @@ class PostgresWorkflowRepository:
         await self._session.refresh(log_entry)
         return int(log_entry.id)
 
+    async def update_run(
+        self,
+        *,
+        log_id: int,
+        status: RunStatus,
+        steps_count: int,
+        step_results: list[dict[str, Any]],
+        error_code: ErrorCode | None,
+        error_message: str | None,
+        duration_ms: int,
+        idempotency_key: str | None = None,
+    ) -> bool:
+        """Update an existing execution log row with final worker outcome."""
+        stored_steps = _prepare_step_results_for_storage(
+            step_results,
+            status=status,
+            error_code=error_code,
+            idempotency_key=idempotency_key,
+        )
+        result = await self._session.execute(
+            update(ExecutionLog)
+            .where(ExecutionLog.id == log_id)
+            .values(
+                status=map_run_status_to_db(status),
+                steps_count=steps_count,
+                step_results=stored_steps,
+                error_message=_cap_error_message(error_message),
+                duration_ms=duration_ms,
+                executed_at=datetime.now(UTC),
+            )
+        )
+        await self._session.commit()
+        return (result.rowcount or 0) > 0
+
     async def list_logs(
         self,
         user_id: UUID,
@@ -574,6 +608,35 @@ class InMemoryWorkflowRepository:
             )
         )
         return log_id
+
+    async def update_run(
+        self,
+        *,
+        log_id: int,
+        status: RunStatus,
+        steps_count: int,
+        step_results: list[dict[str, Any]],
+        error_code: ErrorCode | None,
+        error_message: str | None,
+        duration_ms: int,
+        idempotency_key: str | None = None,
+    ) -> bool:
+        stored_steps = _prepare_step_results_for_storage(
+            step_results,
+            status=status,
+            error_code=error_code,
+            idempotency_key=idempotency_key,
+        )
+        for row in self._logs:
+            if row.id == log_id:
+                row.db_status = map_run_status_to_db(status)
+                row.steps_count = steps_count
+                row.step_results = stored_steps
+                row.error_message = _cap_error_message(error_message)
+                row.duration_ms = duration_ms
+                row.executed_at = datetime.now(UTC)
+                return True
+        return False
 
     async def list_logs(
         self,

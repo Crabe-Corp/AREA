@@ -1,5 +1,5 @@
 import '@xyflow/react/dist/style.css';
-import { useCallback, useMemo, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
 import {
   Background,
   BackgroundVariant,
@@ -470,6 +470,51 @@ function StudioInner({
     setShowPicker(true);
   }, []);
 
+  const pickerRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!showPicker && !selectedId) return;
+    function onKeyDown(e: globalThis.KeyboardEvent) {
+      if (e.key !== 'Escape') return;
+      if (showPicker) {
+        setShowPicker(false);
+        return;
+      }
+      if (selectedId) {
+        setSelectedId(null);
+      }
+    }
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [showPicker, selectedId]);
+
+  useEffect(() => {
+    if (!showPicker) return;
+    const firstItem = pickerRef.current?.querySelector<HTMLButtonElement>('[role="menuitem"]');
+    firstItem?.focus();
+  }, [showPicker]);
+
+  function handlePickerKeyDown(e: KeyboardEvent<HTMLDivElement>) {
+    const items = Array.from(
+      e.currentTarget.querySelectorAll<HTMLButtonElement>('[role="menuitem"]'),
+    );
+    if (items.length === 0) return;
+    const currentIdx = items.indexOf(document.activeElement as HTMLButtonElement);
+    if (e.key === 'ArrowDown') {
+      e.preventDefault();
+      items[(currentIdx + 1) % items.length]?.focus();
+    } else if (e.key === 'ArrowUp') {
+      e.preventDefault();
+      items[(currentIdx - 1 + items.length) % items.length]?.focus();
+    } else if (e.key === 'Home') {
+      e.preventDefault();
+      items[0]?.focus();
+    } else if (e.key === 'End') {
+      e.preventDefault();
+      items[items.length - 1]?.focus();
+    }
+  }
+
   const nodesWithCallbacks = useMemo(
     () =>
       nodes.map((node) => ({
@@ -675,6 +720,7 @@ function StudioInner({
 
   return (
     <section className="studio-page" aria-label={dict.studio.pageAria}>
+      <h1 className="sr-only">{dict.studio.pageAria}</h1>
       <form className="studio-bar" onSubmit={handleSave}>
         <input
           aria-label={dict.studio.nameAria}
@@ -696,6 +742,7 @@ function StudioInner({
           <button
             type="button"
             className="ghost-btn"
+            aria-haspopup="menu"
             aria-expanded={showPicker}
             onClick={() => {
               setPickerSource(null);
@@ -733,8 +780,14 @@ function StudioInner({
 
       <div className="studio-canvas-shell">
         {showPicker && (
-          <div className="studio-picker-popover" role="menu" aria-label={dict.studio.pickerAria}>
-            <button type="button" className="palette-item" onClick={addCondition}>
+          <div
+            ref={pickerRef}
+            className="studio-picker-popover"
+            role="menu"
+            aria-label={dict.studio.pickerAria}
+            onKeyDown={handlePickerKeyDown}
+          >
+            <button type="button" role="menuitem" className="palette-item" onClick={addCondition}>
               <strong style={{ width: 24, color: 'var(--color-running)' }}>
                 {dict.studio.ifBadge}
               </strong>
@@ -745,6 +798,7 @@ function StudioInner({
               <button
                 key={srv.name}
                 type="button"
+                role="menuitem"
                 className="palette-item"
                 onClick={() => addReaction(srv.name)}
               >
@@ -797,7 +851,6 @@ function StudioInner({
               <button
                 type="button"
                 className="ghost-btn"
-                style={{ minHeight: 30, padding: '4px 10px' }}
                 onClick={() => setSelectedId(null)}
               >
                 {dict.common.close}

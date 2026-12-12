@@ -3,6 +3,7 @@ from dataclasses import dataclass
 from typing import Protocol
 from uuid import UUID
 
+from src.engine.broker import RedisWorkflowBroker, WorkflowJob
 from src.engine.policies import IExecutionLogSink
 from src.engine.runner import WorkflowRunner
 from src.hooks.schedule_poller import NormalizedTriggerEvent
@@ -112,4 +113,67 @@ class InlineWorkflowDispatcher:
             status=result.status,
             execution_log_id=log_id,
             run_response=result,
+        )
+
+
+class RedisQueueWorkflowDispatcher:
+    """Asynchronous dispatcher publishing hook events onto the Redis worker queue (ENG-ASYNC)."""
+
+    def __init__(
+        self,
+        broker: RedisWorkflowBroker,
+        log_sink: IExecutionLogSink,
+    ) -> None:
+        self._broker = broker
+        self._log_sink = log_sink
+
+    async def dispatch(
+        self,
+        *,
+        area_id: UUID,
+        user_id: UUID,
+        hook_id: UUID,
+        workflow: WorkflowCreateRequest,
+        event: NormalizedTriggerEvent,
+    ) -> DispatchResult:
+        idempotency_key = f"hook:{hook_id}:{event.event_hash}"
+        log_id = await self._log_sink.record_run(
+            area_id=area_id,
+            hook_id=hook_id,
+            status="pending",
+            steps_count=0,
+            trigger_payload=event.payload,
+            step_results=[],
+            error_code=None,
+            error_message=None,
+            duration_ms=0,
+            idempotency_key=idempotency_key,
+        )
+        job = WorkflowJob(
+            area_id=area_id,
+            user_id=user_id,
+            hook_id=hook_id,
+            log_id=log_id,
+            workflow=workflow,
+            trigger_payload=event.payload,
+            idempotency_key=idempotency_key,
+        )
+        try:
+            await self._broker.enqueue(job)
+        except Exception as exc:
+            await self._log_sink.update_run(
+                log_id=log_id,
+                status="failed",
+                steps_count=0,
+                step_results=[],
+                error_code="INTERNAL_ERROR",
+                error_message=f"Failed to enqueue hook job on Redis ({type(exc).__name__}).",
+                duration_ms=0,
+                idempotency_key=idempotency_key,
+            )
+            raise
+        return DispatchResult(
+            status="pending",
+            execution_log_id=log_id,
+            run_response=None,
         )

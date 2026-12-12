@@ -1,6 +1,30 @@
 # AREA
 
-Automation software suite (IFTTT / Zapier-style) — **Epitech Tek3**, composed of an **Application Server** (REST API), a **Web Client**, and an **Android Mobile Client**.
+Automation software suite (IFTTT / Zapier-style) — **Epitech Tek3**, composed of an **Application Server** (REST API + Async Redis Worker), a **Web Client**, and an **Android Mobile Client**.
+
+---
+
+## Documentation & Quick Links
+
+- **Online Documentation (GitHub Pages)**: [https://crabe-corp.github.io/AREA/](https://crabe-corp.github.io/AREA/)
+- **Documentation Source (`docs-site/`)**: Astro Starlight site with architecture diagrams, API reference, and connector guides (`cd docs-site && npm install && npm run dev`)
+- **Adding a Service Connector**: [HOWTOCONTRIBUTE.md](HOWTOCONTRIBUTE.md)
+- **Project Hub & Milestones**: [doc/README.md](doc/README.md)
+- **API & Service Discovery (when running)**:
+  - Web App (via Nginx): `http://localhost:8081`
+  - Swagger / OpenAPI v3: `http://localhost:8080/docs`
+  - Service Discovery: `http://localhost:8080/about.json`
+  - Android APK download: `http://localhost:8081/client.apk`
+
+## Quick Start (MVP — Docker Compose)
+
+```bash
+cp .env.example .env   # Replace all [PUT_..._HERE] placeholders before starting
+docker compose up -d --build
+
+# Optional: also build the Flutter Android APK
+docker compose --profile mobile up -d --build
+```
 
 ---
 

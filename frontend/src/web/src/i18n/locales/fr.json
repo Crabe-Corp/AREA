@@ -13,7 +13,12 @@
     "save": "Enregistrer",
     "new": "Nouveau",
     "or": "ou",
-    "emptyDash": "—"
+    "emptyDash": "—",
+    "workflowActivated": "Routine {name} activée.",
+    "workflowPaused": "Routine {name} mise en pause.",
+    "workflowDeleted": "Routine supprimée.",
+    "workflowExecuted": "Routine {name} exécutée.",
+    "workflowDryRunDone": "Simulation terminée pour {name}."
   },
   "routes": {
     "titles": {
@@ -141,6 +146,10 @@
       "demoAccessBtn": "Accès démo",
       "validationError": "Renseigne une adresse e-mail valide et ton mot de passe.",
       "fallbackError": "Connexion impossible.",
+      "emailVerifiedNote": "Adresse e-mail vérifiée. Tu peux maintenant te connecter.",
+      "resendVerificationBtn": "Renvoyer l'e-mail de vérification",
+      "resendingVerificationBtn": "Envoi...",
+      "verificationResentNote": "Un nouveau lien de vérification a été envoyé à {email}.",
       "sessionOpenedNote": "Session ouverte pour {name}",
       "oidcConnectedNote": "Connecté via {provider}",
       "demoConnectedNote": "Session démo Alex connectée"
@@ -166,6 +175,9 @@
       "termsError": "Accepte les CGU pour continuer.",
       "fallbackError": "Inscription impossible.",
       "checkEmailNote": "Compte créé. Ouvrez le lien envoyé à {email} pour le vérifier, puis connectez-vous.",
+      "resendVerificationBtn": "Renvoyer l'e-mail de vérification",
+      "resendingVerificationBtn": "Envoi...",
+      "verificationResentNote": "Un nouveau lien de vérification a été envoyé à {email}.",
       "accountCreatedNote": "Compte créé pour {name}",
       "oidcRegisteredNote": "Inscrit via {provider}"
     }
@@ -241,6 +253,8 @@
     "ifChip": "IF",
     "activityBtn": "Activité",
     "deleteAria": "Supprimer {name}",
+    "confirmDeleteAria": "Confirmer la suppression de {name}",
+    "cancelDeleteAria": "Annuler la suppression de {name}",
     "toggleAria": "Activer {name}",
     "detailsAria": "Détails {name}",
     "detailTabAria": "Section détail",
@@ -739,5 +753,18 @@
       "prShared": "PR #18 partagée dans Discord",
       "invoiceArchived": "Facture Décembre #OVH-8841 archivée"
     }
+  },
+  "sun": {
+    "openControlsAria": "Personnaliser le soleil 3D",
+    "panelTitle": "Soleil 3D",
+    "presets": {
+      "classic": "Soleil Classique",
+      "blueGiant": "Géante Bleue",
+      "redDwarf": "Naine Rouge",
+      "eclipse": "Éclipse"
+    },
+    "rotationSpeed": "Vitesse de rotation",
+    "glowIntensity": "Intensité du halo",
+    "resetBtn": "Réinitialiser"
   }
 }

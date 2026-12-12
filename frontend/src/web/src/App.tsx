@@ -9,6 +9,15 @@ import {
   ThemeIcon,
 } from './components/ui/Icons';
 import { StatusBadge } from './components/ui/StatusBadge';
+import { SunControls } from './components/ui/SunControls';
+import {
+  DEFAULT_SUN_CONFIG,
+  SUN_THEME_EVENT,
+  SUN_UI_CSS_VARS,
+  deriveUiColorsFromSun,
+  type BackendSunThemePayload,
+  type SunConfig,
+} from './components/ui/sunPresets';
 import {
   getFallbackServiceCatalog,
   getInitialLogs,
@@ -24,6 +33,7 @@ import {
   deleteWorkflowRequest,
   dryRunWorkflowRequest,
   executeWorkflowRequest,
+  fetchCurrentUser,
   fetchDiscoveryCatalog,
   fetchExecutionLogs,
   fetchServicesStatus,
@@ -84,6 +94,9 @@ const LoginPage = lazy(() =>
 const RegisterPage = lazy(() =>
   import('./features/auth/RegisterPage').then((m) => ({ default: m.RegisterPage })),
 );
+const SunBackground = lazy(() =>
+  import('./components/ui/SunBackground').then((m) => ({ default: m.SunBackground })),
+);
 
 const NAV_TAB_IDS: Exclude<NavTab, 'settings'>[] = [
   'accueil',
@@ -111,6 +124,7 @@ function readInitialA11y(): AccessibilityPrefs {
         fontScale:
           parsed.fontScale === '115' || parsed.fontScale === '130' ? parsed.fontScale : '100',
         highContrastBorders: Boolean(parsed.highContrastBorders),
+        simpleMode: Boolean(parsed.simpleMode),
       };
     }
   } catch {
@@ -120,6 +134,7 @@ function readInitialA11y(): AccessibilityPrefs {
     reducedMotion: window.matchMedia('(prefers-reduced-motion: reduce)').matches,
     fontScale: '100',
     highContrastBorders: false,
+    simpleMode: false,
   };
 }
 
@@ -149,6 +164,38 @@ export default function App() {
   const [logs, setLogs] = useState<ExecutionLogResponse[]>(() => getInitialLogs(locale));
   const [showNotifications, setShowNotifications] = useState(false);
   const [editingWorkflow, setEditingWorkflow] = useState<WorkflowResponse | null>(null);
+  const [sunConfig, setSunConfig] = useState<SunConfig>(() => {
+    try {
+      const raw = window.localStorage.getItem('solar_sun_config');
+      if (raw) return { ...DEFAULT_SUN_CONFIG, ...(JSON.parse(raw) as Partial<SunConfig>) };
+    } catch {
+      // config invalide ignorée
+    }
+    return DEFAULT_SUN_CONFIG;
+  });
+
+  useEffect(() => {
+    window.localStorage.setItem('solar_sun_config', JSON.stringify(sunConfig));
+  }, [sunConfig]);
+
+  useEffect(() => {
+    const handleBackendSunTheme = (event: Event) => {
+      const payload = (event as CustomEvent<BackendSunThemePayload>).detail;
+      if (!payload) return;
+      setSunConfig((prev) => ({
+        ...prev,
+        ...(payload.preset !== undefined ? { preset: payload.preset, customColor: null, customColors: null } : {}),
+        ...(payload.color !== undefined ? { customColor: payload.color } : {}),
+        ...(payload.colors !== undefined ? { customColors: payload.colors } : {}),
+        ...(payload.glowIntensity !== undefined ? { glowIntensity: payload.glowIntensity } : {}),
+        ...(payload.rotationSpeed !== undefined ? { rotationSpeed: payload.rotationSpeed } : {}),
+      }));
+    };
+    window.addEventListener(SUN_THEME_EVENT, handleBackendSunTheme);
+    return () => window.removeEventListener(SUN_THEME_EVENT, handleBackendSunTheme);
+  }, []);
+
+  const [liveAnnouncement, setLiveAnnouncement] = useState('');
 
   const catalog = useMemo(
     () => localizeServiceCatalog(rawCatalog, locale),
@@ -166,14 +213,37 @@ export default function App() {
       ? 'reinforced'
       : 'standard';
     document.documentElement.dataset.motion = a11y.reducedMotion ? 'reduced' : 'standard';
+    document.documentElement.dataset.simpleMode = a11y.simpleMode ? 'simple' : '3d';
     window.localStorage.setItem(A11Y_STORAGE_KEY, JSON.stringify(a11y));
   }, [a11y]);
 
+  useEffect(() => {
+    const rootStyle = document.documentElement.style;
+    for (const cssVar of SUN_UI_CSS_VARS) {
+      rootStyle.removeProperty(cssVar);
+    }
+    const useSunPalette = route === 'accueil' && !a11y.simpleMode;
+    if (useSunPalette) {
+      const dynamicVars = deriveUiColorsFromSun(sunConfig, theme);
+      for (const [cssVar, value] of Object.entries(dynamicVars)) {
+        if (value !== undefined) {
+          rootStyle.setProperty(cssVar, value);
+        }
+      }
+    }
+    return () => {
+      for (const cssVar of SUN_UI_CSS_VARS) {
+        rootStyle.removeProperty(cssVar);
+      }
+    };
+  }, [route, a11y.simpleMode, sunConfig, theme]);
+
   const refreshServerData = useCallback(async () => {
-    const [disc, wfData, srvData] = await Promise.all([
+    const [disc, wfData, srvData, syncedUser] = await Promise.all([
       fetchDiscoveryCatalog(),
       fetchWorkflows(),
       fetchServicesStatus(),
+      fetchCurrentUser(),
     ]);
     const liveLogs = await fetchExecutionLogs(wfData.items, wfData.fromBackend);
     setRawCatalog(disc.services);
@@ -184,10 +254,23 @@ export default function App() {
     setWorkflows(wfData.items);
     setServices(srvData);
     setLogs(liveLogs);
+    setUser((prev) =>
+      prev?.id === syncedUser?.id &&
+      prev?.email === syncedUser?.email &&
+      prev?.is_verified === syncedUser?.is_verified
+        ? prev
+        : syncedUser,
+    );
   }, []);
 
   useEffect(() => {
-    void refreshServerData();
+    let cancelled = false;
+    void Promise.resolve().then(() => {
+      if (!cancelled) void refreshServerData();
+    });
+    return () => {
+      cancelled = true;
+    };
   }, [refreshServerData, user?.id, locale]);
 
   useEffect(() => {
@@ -268,13 +351,16 @@ export default function App() {
     try {
       const updated = await toggleWorkflowRequest(workflow);
       setWorkflows((prev) => prev.map((item) => (item.id === workflow.id ? updated : item)));
-    } catch (err) {
-      pushLog(
-        err instanceof Error
-          ? err.message
-          : fmt(dict.api.toggleDenied, { name: workflow.name }),
-        workflow,
+      setLiveAnnouncement(
+        fmt(updated.enabled ? dict.common.workflowActivated : dict.common.workflowPaused, {
+          name: updated.name,
+        }),
       );
+    } catch (err) {
+      const message =
+        err instanceof Error ? err.message : fmt(dict.api.toggleDenied, { name: workflow.name });
+      pushLog(message, workflow);
+      setLiveAnnouncement(message);
       setShowNotifications(true);
     }
   }
@@ -321,17 +407,18 @@ export default function App() {
             : item,
         ),
       );
+      setLiveAnnouncement(fmt(dict.common.workflowDryRunDone, { name: workflow.name }));
     } catch (err) {
+      const message =
+        err instanceof Error ? err.message : fmt(dict.api.runErrorOn, { name: workflow.name });
+      setLiveAnnouncement(message);
       setLogs((prev) =>
         prev.map((item) =>
           item.id === logId
             ? {
                 ...item,
                 status: 'failed',
-                summary:
-                  err instanceof Error
-                    ? err.message
-                    : fmt(dict.api.runErrorOn, { name: workflow.name }),
+                summary: message,
               }
             : item,
         ),
@@ -384,17 +471,18 @@ export default function App() {
             : item,
         ),
       );
+      setLiveAnnouncement(fmt(dict.common.workflowExecuted, { name: workflow.name }));
     } catch (err) {
+      const message =
+        err instanceof Error ? err.message : fmt(dict.api.runErrorOn, { name: workflow.name });
+      setLiveAnnouncement(message);
       setLogs((prev) =>
         prev.map((item) =>
           item.id === tempId
             ? {
                 ...item,
                 status: 'failed',
-                summary:
-                  err instanceof Error
-                    ? err.message
-                    : fmt(dict.api.runErrorOn, { name: workflow.name }),
+                summary: message,
               }
             : item,
         ),
@@ -453,6 +541,7 @@ export default function App() {
   async function handleDeleteWorkflow(workflowId: string) {
     await deleteWorkflowRequest(workflowId);
     setWorkflows((prev) => prev.filter((w) => w.id !== workflowId));
+    setLiveAnnouncement(dict.common.workflowDeleted);
   }
 
   async function handleAdoptTemplate(template: WorkflowTemplate) {
@@ -510,18 +599,30 @@ export default function App() {
   }
 
   const isStudio = route === 'builder';
+  const isHome = route === 'accueil';
+  const showSun3D = isHome && !a11y.simpleMode;
   const headerMeta =
     route !== 'accueil' && route !== 'builder' ? dict.routes.headers[route] : null;
 
   return (
-    <div className="app-shell">
+    <div className={`app-shell ${showSun3D ? 'is-home-sun' : ''}`}>
       <a href="#main-content" className="skip-link">
         {dict.nav.skipToContent}
       </a>
 
-      <div className={`orbit-backdrop ${orbitClass}`} aria-hidden="true">
-        <OrbitBackdropSvg />
-      </div>
+      {showSun3D ? (
+        <Suspense fallback={null}>
+          <SunBackground
+            theme={theme}
+            reducedMotion={a11y.reducedMotion}
+            config={sunConfig}
+          />
+        </Suspense>
+      ) : (
+        <div className={`orbit-backdrop ${orbitClass}`} aria-hidden="true">
+          <OrbitBackdropSvg />
+        </div>
+      )}
 
       <aside className="sidebar" aria-label={dict.nav.sidebarAria}>
         <div className="brand-row">
@@ -597,6 +698,9 @@ export default function App() {
         id="main-content"
         className={`main-area ${isStudio ? 'is-studio-main' : ''}`}
       >
+        <div className="sr-only" aria-live="polite" aria-atomic="true">
+          {liveAnnouncement}
+        </div>
         <div className={`main-inner ${isStudio ? 'is-studio' : ''}`}>
           {!isStudio && (
             <header className="top-header">
@@ -619,6 +723,31 @@ export default function App() {
               </div>
 
               <div className="header-actions">
+                {isHome && (
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked={a11y.simpleMode}
+                    className={`filter-pill ${a11y.simpleMode ? 'is-active' : ''}`}
+                    title={
+                      locale === 'fr'
+                        ? 'Basculer entre le panneau simple accessible et la vue Soleil 3D'
+                        : 'Switch between accessible simple panel and 3D Sun view'
+                    }
+                    onClick={() =>
+                      setA11y((prev) => ({ ...prev, simpleMode: !prev.simpleMode }))
+                    }
+                  >
+                    {a11y.simpleMode
+                      ? locale === 'fr'
+                        ? 'Mode simple : ON'
+                        : 'Simple mode: ON'
+                      : locale === 'fr'
+                        ? 'Mode simple'
+                        : 'Simple mode'}
+                  </button>
+                )}
+                {showSun3D && <SunControls config={sunConfig} onChange={setSunConfig} />}
                 <LanguageSwitchButton />
 
                 <button
