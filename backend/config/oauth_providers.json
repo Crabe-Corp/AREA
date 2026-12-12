@@ -1,0 +1,38 @@
+{
+  "github": {
+    "authorize_url": "https://github.com/login/oauth/authorize",
+    "token_url": "https://github.com/login/oauth/access_token",
+    "scopes": ["repo", "read:user"],
+    "token_auth_method": "body",
+    "extra_authorize_params": {},
+    "supports_refresh": false
+  },
+  "google": {
+    "authorize_url": "https://accounts.google.com/o/oauth2/v2/auth",
+    "token_url": "https://oauth2.googleapis.com/token",
+    "scopes": [
+      "openid",
+      "email",
+      "profile",
+      "https://www.googleapis.com/auth/gmail.readonly",
+      "https://www.googleapis.com/auth/gmail.send",
+      "https://www.googleapis.com/auth/calendar.events"
+    ],
+    "token_auth_method": "body",
+    "extra_authorize_params": {
+      "access_type": "offline",
+      "prompt": "consent"
+    },
+    "supports_refresh": true
+  },
+  "notion": {
+    "authorize_url": "https://api.notion.com/v1/oauth/authorize",
+    "token_url": "https://api.notion.com/v1/oauth/token",
+    "scopes": [],
+    "token_auth_method": "basic_json",
+    "extra_authorize_params": {
+      "owner": "user"
+    },
+    "supports_refresh": false
+  }
+}

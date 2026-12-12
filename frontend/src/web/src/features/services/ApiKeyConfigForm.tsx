@@ -1,0 +1,184 @@
+import { useState, type FormEvent } from 'react';
+import { saveServiceCredentials } from '../../lib/api/client';
+
+interface ApiKeyConfigFormProps {
+  service: string;
+  displayName: string;
+  onClose: () => void;
+  onConnected: (service: string) => void;
+}
+
+export function ApiKeyConfigForm({
+  service,
+  displayName,
+  onClose,
+  onConnected,
+}: ApiKeyConfigFormProps) {
+  const isDiscord = service === 'discord';
+  const [webhookUrl, setWebhookUrl] = useState('');
+  const [botToken, setBotToken] = useState('');
+  const [apiToken, setApiToken] = useState('');
+  const [baseUrl, setBaseUrl] = useState('');
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [success, setSuccess] = useState<string | null>(null);
+
+  async function handleSubmit(e: FormEvent) {
+    e.preventDefault();
+    setError(null);
+    setSuccess(null);
+
+    const credentials: Record<string, string> = {};
+    if (isDiscord) {
+      if (webhookUrl.trim()) credentials.webhook_url = webhookUrl.trim();
+      if (botToken.trim()) credentials.bot_token = botToken.trim();
+    } else {
+      if (apiToken.trim()) credentials.api_token = apiToken.trim();
+      if (baseUrl.trim()) credentials.base_url = baseUrl.trim();
+    }
+
+    if (Object.keys(credentials).length === 0) {
+      setError(
+        isDiscord
+          ? 'Renseigne au moins une Webhook URL Discord ou un Bot Token.'
+          : 'Renseigne au moins un identifiant API.',
+      );
+      return;
+    }
+
+    setSaving(true);
+    try {
+      await saveServiceCredentials(service, credentials);
+      setSuccess(`Identifiants ${displayName} chiffrés et enregistrés.`);
+      onConnected(service);
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : "Échec de l'enregistrement des identifiants.",
+      );
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <section
+      className="panel-card"
+      aria-label={`Configurer ${displayName}`}
+      style={{ marginBottom: 24 }}
+    >
+      <div
+        style={{
+          display: 'flex',
+          justifyContent: 'space-between',
+          alignItems: 'center',
+          gap: 12,
+          marginBottom: 16,
+        }}
+      >
+        <div>
+          <h3 className="routine-title">Connecter {displayName} (Clés API)</h3>
+          <p className="routine-trigger" style={{ marginTop: 4 }}>
+            {isDiscord
+              ? 'Pour envoyer un message sur un salon, une Webhook URL Discord suffit. Ajoute un Bot Token si tu utilises un trigger (polling de messages).'
+              : 'Tes identifiants sont chiffrés en AES-256-GCM en base et ne sont jamais renvoyés en clair.'}
+          </p>
+        </div>
+        <button type="button" className="ghost-btn" onClick={onClose}>
+          Fermer
+        </button>
+      </div>
+
+      <form onSubmit={handleSubmit}>
+        <div
+          style={{
+            display: 'grid',
+            gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))',
+            gap: 14,
+          }}
+        >
+          {isDiscord ? (
+            <>
+              <div className="form-group">
+                <label className="form-label" htmlFor="discord-webhook-url">
+                  Webhook URL Discord
+                </label>
+                <input
+                  id="discord-webhook-url"
+                  type="url"
+                  className="form-input"
+                  placeholder="https://discord.com/api/webhooks/..."
+                  value={webhookUrl}
+                  onChange={(e) => setWebhookUrl(e.target.value)}
+                />
+              </div>
+
+              <div className="form-group">
+                <label className="form-label" htmlFor="discord-bot-token">
+                  Bot Token Discord (optionnel)
+                </label>
+                <input
+                  id="discord-bot-token"
+                  type="password"
+                  className="form-input"
+                  placeholder="MTIzNDU2Nzg5..."
+                  value={botToken}
+                  onChange={(e) => setBotToken(e.target.value)}
+                />
+              </div>
+            </>
+          ) : (
+            <>
+              <div className="form-group">
+                <label className="form-label" htmlFor="svc-api-token">
+                  API Token / Key
+                </label>
+                <input
+                  id="svc-api-token"
+                  type="password"
+                  className="form-input"
+                  placeholder="Token d'accès"
+                  value={apiToken}
+                  onChange={(e) => setApiToken(e.target.value)}
+                />
+              </div>
+
+              <div className="form-group">
+                <label className="form-label" htmlFor="svc-base-url">
+                  URL de l&apos;instance (optionnel)
+                </label>
+                <input
+                  id="svc-base-url"
+                  type="url"
+                  className="form-input"
+                  placeholder="https://..."
+                  value={baseUrl}
+                  onChange={(e) => setBaseUrl(e.target.value)}
+                />
+              </div>
+            </>
+          )}
+        </div>
+
+        {error && (
+          <p className="status-badge is-error" style={{ marginTop: 12, display: 'block' }}>
+            {error}
+          </p>
+        )}
+        {success && (
+          <p className="status-badge is-success" style={{ marginTop: 12, display: 'block' }}>
+            {success}
+          </p>
+        )}
+
+        <div style={{ display: 'flex', gap: 12, marginTop: 16 }}>
+          <button type="submit" className="primary-btn" disabled={saving}>
+            {saving ? 'Enregistrement…' : `Enregistrer & connecter ${displayName}`}
+          </button>
+          <button type="button" className="ghost-btn" onClick={onClose}>
+            Annuler
+          </button>
+        </div>
+      </form>
+    </section>
+  );
+}

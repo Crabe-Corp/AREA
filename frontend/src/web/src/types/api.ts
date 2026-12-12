@@ -128,6 +128,35 @@ export interface OAuthAuthorizeResponse {
   state: string;
 }
 
+export interface OAuthProviderConfigResponse {
+  service: string;
+  display_name: string;
+  authorize_url: string;
+  token_url: string;
+  redirect_uri: string;
+  scopes: string[];
+  token_auth_method: 'body' | 'basic_json';
+  supports_refresh: boolean;
+  extra_authorize_params: Record<string, string>;
+  client_id: string;
+  has_client_secret: boolean;
+  configured: boolean;
+  source: 'db' | 'env' | 'file' | 'none';
+}
+
+export interface OAuthProviderConfigUpdate {
+  display_name?: string;
+  authorize_url: string;
+  token_url: string;
+  redirect_uri?: string;
+  scopes: string[];
+  token_auth_method: 'body' | 'basic_json';
+  supports_refresh: boolean;
+  extra_authorize_params: Record<string, string>;
+  client_id?: string;
+  client_secret?: string;
+}
+
 export interface TriggerSpec {
   service: string;
   action: string;

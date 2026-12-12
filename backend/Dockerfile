@@ -19,9 +19,10 @@ RUN apt-get update \
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 
-# Copie du code source et des migrations Alembic
+# Copie du code source, de la configuration et des migrations Alembic
 COPY alembic.ini .
 COPY alembic/ ./alembic/
+COPY config/ ./config/
 COPY src/ ./src/
 
 # Utilisateur non-root

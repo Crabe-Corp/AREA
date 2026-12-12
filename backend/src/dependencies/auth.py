@@ -5,6 +5,7 @@ from fastapi import Header, HTTPException, status
 
 from src.auth.security import InvalidAccessTokenError, decode_access_token
 from src.engine.policies import ICredentialProvider, UserCredentialRecord
+from src.services.credentials import PostgresCredentialProvider
 
 DEFAULT_DEV_USER_ID = UUID("00000000-0000-0000-0000-000000000001")
 
@@ -68,9 +69,9 @@ class InMemoryCredentialProvider:
         self._store.clear()
 
 
-_default_credential_provider = InMemoryCredentialProvider()
+_default_credential_provider = PostgresCredentialProvider()
 
 
 def get_credential_provider() -> ICredentialProvider:
-    """FastAPI dependency returning the active ICredentialProvider."""
+    """FastAPI & worker dependency returning the active PostgreSQL-backed ICredentialProvider."""
     return _default_credential_provider
