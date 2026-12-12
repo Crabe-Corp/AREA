@@ -197,6 +197,7 @@ export default function App() {
         if (!outcome) return;
         if (outcome.user) {
           setUser(outcome.user);
+          navigate('accueil');
         }
         await refreshServerData();
         setLogs((prev) => [
@@ -219,7 +220,7 @@ export default function App() {
         // Callback OAuth2 invalide ou expiré ignoré
       }
     })();
-  }, [dict.api.justNow, dict.common.brand, refreshServerData]);
+  }, [dict.api.justNow, dict.common.brand, navigate, refreshServerData]);
 
   useEffect(() => {
     function onKeyDown(e: KeyboardEvent) {

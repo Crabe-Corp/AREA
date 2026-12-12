@@ -23,6 +23,7 @@ def test_openapi_v3_contract_served() -> None:
         "/api/v1/auth/refresh",
         "/api/v1/auth/me",
         "/api/v1/auth/logout",
+        "/api/v1/auth/oidc/{provider}/authorize",
         "/api/v1/auth/oidc/{provider}",
         "/api/v1/services",
         "/api/v1/services/{service}/authorize",

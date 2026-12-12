@@ -79,11 +79,15 @@ export function RegisterPage({
     setBusy(true);
     try {
       const ssoUser = await loginOidcUser(provider);
+      if (!ssoUser) return;
       onAuthenticated(
         ssoUser,
         fmt(dict.auth.register.oidcRegisteredNote, { provider: dict.auth.providers[provider] }),
       );
       onNavigate('accueil');
+    } catch (err) {
+      setError(err instanceof Error ? err.message : dict.auth.register.fallbackError);
+      requestAnimationFrame(() => errorRef.current?.focus());
     } finally {
       setBusy(false);
     }

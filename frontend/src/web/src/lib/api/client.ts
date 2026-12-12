@@ -758,9 +758,32 @@ export async function loginUser(
 
 export async function loginOidcUser(
   provider: 'github' | 'google',
-  code = 'dev',
-  state = 'solar',
-): Promise<UserProfileResponse> {
+  code?: string,
+  state?: string,
+): Promise<UserProfileResponse | null> {
+  if (!code || !state) {
+    try {
+      const auth = await requestJson<OAuthAuthorizeResponse>(
+        `/api/v1/auth/oidc/${provider}/authorize`,
+      );
+      window.localStorage.setItem(
+        OAUTH_PENDING_KEY,
+        JSON.stringify({ kind: 'oidc', target: provider, state: auth.state }),
+      );
+      window.location.assign(auth.authorization_url);
+      return null;
+    } catch (err) {
+      if (!shouldFallbackToMockDb(err)) {
+        throw err;
+      }
+      const profile = mockDbOidcLogin(provider);
+      setStoredToken(`mock-oidc-${provider}-${profile.id}`);
+      setStoredRefreshToken(`mock-refresh-${provider}-${profile.id}`);
+      setStoredUser(profile);
+      return profile;
+    }
+  }
+
   try {
     const query = new URLSearchParams({ code, state });
     const tokens = await requestJson<TokenResponse>(
@@ -817,6 +840,7 @@ export async function consumeOAuthCallbackFromUrl(): Promise<{
     const provider =
       explicitProvider === 'google' || pending?.target === 'google' ? 'google' : 'github';
     const user = await loginOidcUser(provider, code, state);
+    if (!user) return null;
     return { user, note: formatMessage(dict.api.oauthValidatedNote, { provider }) };
   }
 

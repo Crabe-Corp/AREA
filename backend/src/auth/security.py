@@ -110,3 +110,41 @@ def decode_access_token(
         issued_at=issued_at,
         expires_at=expires_at,
     )
+
+
+def create_oidc_state_token(
+    provider: str,
+    settings: AuthSettings | None = None,
+) -> str:
+    """Create a short-lived signed OIDC state token to protect against CSRF."""
+    cfg = settings or get_auth_settings()
+    now = datetime.now(UTC)
+    payload = {
+        "type": "oidc_state",
+        "provider": provider,
+        "nonce": secrets.token_urlsafe(16),
+        "iat": now,
+        "exp": now + timedelta(minutes=cfg.oidc_state_expire_minutes),
+    }
+    return jwt.encode(payload, cfg.jwt_secret, algorithm=cfg.jwt_algorithm)
+
+
+def decode_oidc_state_token(
+    state: str,
+    expected_provider: str,
+    settings: AuthSettings | None = None,
+) -> None:
+    """Verify a signed OIDC state token and ensure it matches the expected provider."""
+    cfg = settings or get_auth_settings()
+    try:
+        raw_payload = jwt.decode(
+            state,
+            cfg.jwt_secret,
+            algorithms=[cfg.jwt_algorithm],
+            options={"require": ["type", "provider", "nonce", "iat", "exp"]},
+        )
+    except jwt.PyJWTError as exc:
+        raise InvalidAccessTokenError("Invalid or expired OIDC state.") from exc
+
+    if raw_payload.get("type") != "oidc_state" or raw_payload.get("provider") != expected_provider:
+        raise InvalidAccessTokenError("OIDC state provider mismatch.")

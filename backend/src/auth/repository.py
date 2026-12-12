@@ -6,7 +6,7 @@ from fastapi import Depends
 from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from src.db.models.auth import EmailVerificationToken, User, UserSession
+from src.db.models.auth import EmailVerificationToken, OidcAccount, User, UserSession
 from src.db.session import get_db
 
 
@@ -161,6 +161,55 @@ class AuthRepository:
     async def update_password_hash(self, *, user: User, new_password_hash: str) -> None:
         user.password_hash = new_password_hash
         await self._db.commit()
+
+    async def find_or_create_oidc_user(
+        self,
+        *,
+        provider: str,
+        provider_user_id: str,
+        email: str,
+        name: str,
+        email_verified: bool,
+    ) -> User:
+        binding_res = await self._db.execute(
+            select(OidcAccount).where(
+                OidcAccount.provider == provider,
+                OidcAccount.provider_user_id == provider_user_id,
+            )
+        )
+        binding = binding_res.scalar_one_or_none()
+        if binding is not None:
+            user = await self.get_user_by_id(binding.user_id)
+            if user is not None:
+                return user
+
+        user = await self.get_user_by_email(email)
+        if user is None:
+            user = User(
+                name=name,
+                email=email,
+                password_hash=None,
+                role="user",
+                locale="fr",
+                is_verified=email_verified,
+                is_active=True,
+            )
+            self._db.add(user)
+            await self._db.flush()
+        elif email_verified and not user.is_verified:
+            user.is_verified = True
+
+        self._db.add(
+            OidcAccount(
+                user_id=user.id,
+                provider=provider,
+                provider_user_id=provider_user_id,
+                email=email,
+            )
+        )
+        await self._db.commit()
+        await self._db.refresh(user)
+        return user
 
     async def rollback(self) -> None:
         await self._db.rollback()

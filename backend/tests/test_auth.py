@@ -9,6 +9,7 @@ from fastapi.testclient import TestClient
 
 from src.auth.config import AuthSettings
 from src.auth.email import get_email_sender
+from src.auth.oidc import GoogleOidcClient, OidcUserInfo, get_google_oidc_client
 from src.auth.repository import get_auth_repository
 from src.auth.security import (
     InvalidAccessTokenError,
@@ -68,6 +69,7 @@ class InMemoryAuthRepository:
         self.users_by_email: dict[str, FakeUser] = {}
         self.verification_tokens: dict[str, FakeVerificationToken] = {}
         self.sessions: dict[str, FakeSession] = {}
+        self.oidc_accounts: dict[tuple[str, str], UUID] = {}
 
     async def get_user_by_id(self, user_id: UUID) -> FakeUser | None:
         return self.users_by_id.get(user_id)
@@ -190,6 +192,37 @@ class InMemoryAuthRepository:
 
     async def update_password_hash(self, *, user: FakeUser, new_password_hash: str) -> None:
         user.password_hash = new_password_hash
+
+    async def find_or_create_oidc_user(
+        self,
+        *,
+        provider: str,
+        provider_user_id: str,
+        email: str,
+        name: str,
+        email_verified: bool,
+    ) -> FakeUser:
+        existing_uid = self.oidc_accounts.get((provider, provider_user_id))
+        if existing_uid is not None and existing_uid in self.users_by_id:
+            return self.users_by_id[existing_uid]
+
+        user = self.users_by_email.get(email)
+        if user is None:
+            user = FakeUser(
+                id=uuid4(),
+                name=name,
+                email=email,
+                password_hash=None,
+                is_verified=email_verified,
+                is_active=True,
+            )
+            self.users_by_id[user.id] = user
+            self.users_by_email[email] = user
+        elif email_verified:
+            user.is_verified = True
+
+        self.oidc_accounts[(provider, provider_user_id)] = user.id
+        return user
 
     async def rollback(self) -> None:
         return None
@@ -434,3 +467,79 @@ def test_resend_verification_rotates_token_and_stays_generic(
     )
     assert already_verified_res.status_code == 200
     assert len(mailer.sent) == 2
+
+
+class FakeGoogleOidcClient(GoogleOidcClient):
+    """Test double returning a deterministic Google profile without network calls."""
+
+    def __init__(self, profile: OidcUserInfo) -> None:
+        self._profile = profile
+
+    async def exchange_code(self, code: str, settings: AuthSettings) -> OidcUserInfo:
+        assert code == "valid-google-code"
+        return self._profile
+
+
+def test_google_oidc_authorize_and_callback_lifecycle(
+    monkeypatch: pytest.MonkeyPatch,
+    auth_env: tuple[TestClient, InMemoryAuthRepository, CapturingEmailSender],
+) -> None:
+    client, repo, _mailer = auth_env
+
+    # Without GOOGLE_CLIENT_ID / SECRET -> 503 Service Unavailable
+    unconfigured = client.get("/api/v1/auth/oidc/google/authorize")
+    assert unconfigured.status_code == 503
+
+    monkeypatch.setenv("GOOGLE_CLIENT_ID", "test-google-client-id.apps.googleusercontent.com")
+    monkeypatch.setenv("GOOGLE_CLIENT_SECRET", "test-google-client-secret")
+    monkeypatch.setenv("GOOGLE_REDIRECT_URI", "http://localhost:8081/login")
+
+    fake_profile = OidcUserInfo(
+        provider="google",
+        provider_user_id="google-sub-12345",
+        email="joseph.google@gmail.com",
+        email_verified=True,
+        name="Joseph Google",
+    )
+    app.dependency_overrides[get_google_oidc_client] = lambda: FakeGoogleOidcClient(fake_profile)
+
+    # 1. Start Google authorization -> returns Google URL + signed state
+    auth_res = client.get("/api/v1/auth/oidc/google/authorize")
+    assert auth_res.status_code == 200
+    auth_data = auth_res.json()
+    assert auth_data["authorization_url"].startswith("https://accounts.google.com/o/oauth2/v2/auth?")
+    assert "test-google-client-id.apps.googleusercontent.com" in auth_data["authorization_url"]
+    state = auth_data["state"]
+
+    # 2. Invalid / tampered state rejected
+    bad_state_res = client.get("/api/v1/auth/oidc/google?code=valid-google-code&state=tampered")
+    assert bad_state_res.status_code == 401
+
+    # 3. Valid callback creates user + OIDC binding and issues JWT + refresh token
+    cb_res = client.get(f"/api/v1/auth/oidc/google?code=valid-google-code&state={state}")
+    assert cb_res.status_code == 200
+    tokens = cb_res.json()
+    assert tokens["token_type"] == "bearer"
+
+    me_res = client.get(
+        "/api/v1/auth/me",
+        headers={"Authorization": f"Bearer {tokens['access_token']}"},
+    )
+    assert me_res.status_code == 200
+    assert me_res.json()["email"] == "joseph.google@gmail.com"
+    assert me_res.json()["is_verified"] is True
+    assert ("google", "google-sub-12345") in repo.oidc_accounts
+
+    # 4. Unverified Google email is rejected
+    unverified_profile = OidcUserInfo(
+        provider="google",
+        provider_user_id="google-sub-999",
+        email="unverified@gmail.com",
+        email_verified=False,
+        name="Unverified",
+    )
+    app.dependency_overrides[get_google_oidc_client] = lambda: FakeGoogleOidcClient(
+        unverified_profile
+    )
+    unverified_cb = client.get(f"/api/v1/auth/oidc/google?code=valid-google-code&state={state}")
+    assert unverified_cb.status_code == 403
