@@ -1,8 +1,10 @@
 import time
+from datetime import UTC, datetime
 from uuid import UUID
 
 from pydantic import ValidationError
 
+from src.engine.broker import RedisWorkflowBroker, WorkflowJob
 from src.engine.policies import IExecutionLogSink
 from src.engine.preflight import WorkflowPreflightService
 from src.engine.runner import WorkflowRunner
@@ -58,11 +60,16 @@ class WorkflowService:
         log_sink: IExecutionLogSink,
         preflight: WorkflowPreflightService,
         runner: WorkflowRunner,
+        *,
+        broker: RedisWorkflowBroker | None = None,
+        async_default: bool = False,
     ) -> None:
         self._repository = repository
         self._log_sink = log_sink
         self._preflight = preflight
         self._runner = runner
+        self._broker = broker
+        self._async_default = async_default
 
     async def preflight_draft(
         self,
@@ -230,10 +237,62 @@ class WorkflowService:
         workflow_id: UUID,
         payload: WorkflowExecuteRequest,
     ) -> WorkflowRunResponse:
-        """Execute a workflow and persist exactly one atomic execution log in try/finally."""
+        """Execute a workflow (async via Redis worker if enabled, else inline) and persist an execution log."""
         existing = await self.get_workflow(user_id, workflow_id)
         spec = _response_to_create_request(existing)
         started = time.monotonic()
+
+        use_async = payload.async_mode if payload.async_mode is not None else self._async_default
+        if use_async and self._broker is not None:
+            log_id = await self._log_sink.record_run(
+                area_id=existing.id,
+                hook_id=None,
+                status="pending",
+                steps_count=0,
+                trigger_payload=payload.trigger_payload,
+                step_results=[],
+                error_code=None,
+                error_message=None,
+                duration_ms=0,
+                idempotency_key=payload.idempotency_key,
+            )
+            job = WorkflowJob(
+                area_id=existing.id,
+                user_id=user_id,
+                hook_id=None,
+                log_id=log_id,
+                workflow=spec,
+                trigger_payload=payload.trigger_payload,
+                idempotency_key=payload.idempotency_key,
+                resume_from_step=payload.resume_from_step,
+                initial_context=payload.initial_context,
+            )
+            try:
+                await self._broker.enqueue(job)
+            except Exception as exc:
+                elapsed_ms = int((time.monotonic() - started) * 1000)
+                await self._log_sink.update_run(
+                    log_id=log_id,
+                    status="failed",
+                    steps_count=0,
+                    step_results=[],
+                    error_code="INTERNAL_ERROR",
+                    error_message=f"Failed to enqueue workflow job ({type(exc).__name__}).",
+                    duration_ms=elapsed_ms,
+                    idempotency_key=payload.idempotency_key,
+                )
+                raise
+            return WorkflowRunResponse(
+                area_id=existing.id,
+                log_id=log_id,
+                dry_run=False,
+                status="pending",
+                idempotency_key=payload.idempotency_key,
+                steps_count=0,
+                duration_ms=int((time.monotonic() - started) * 1000),
+                executed_at=datetime.now(UTC),
+            )
+
         result: WorkflowRunResponse | None = None
         unexpected_error: Exception | None = None
 
