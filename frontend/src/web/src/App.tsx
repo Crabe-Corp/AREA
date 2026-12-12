@@ -195,6 +195,8 @@ export default function App() {
     return () => window.removeEventListener(SUN_THEME_EVENT, handleBackendSunTheme);
   }, []);
 
+  const [liveAnnouncement, setLiveAnnouncement] = useState('');
+
   const catalog = useMemo(
     () => localizeServiceCatalog(rawCatalog, locale),
     [rawCatalog, locale],
@@ -262,7 +264,13 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    void refreshServerData();
+    let cancelled = false;
+    void Promise.resolve().then(() => {
+      if (!cancelled) void refreshServerData();
+    });
+    return () => {
+      cancelled = true;
+    };
   }, [refreshServerData, user?.id, locale]);
 
   useEffect(() => {
@@ -342,13 +350,16 @@ export default function App() {
     try {
       const updated = await toggleWorkflowRequest(workflow);
       setWorkflows((prev) => prev.map((item) => (item.id === workflow.id ? updated : item)));
-    } catch (err) {
-      pushLog(
-        err instanceof Error
-          ? err.message
-          : fmt(dict.api.toggleDenied, { name: workflow.name }),
-        workflow,
+      setLiveAnnouncement(
+        fmt(updated.enabled ? dict.common.workflowActivated : dict.common.workflowPaused, {
+          name: updated.name,
+        }),
       );
+    } catch (err) {
+      const message =
+        err instanceof Error ? err.message : fmt(dict.api.toggleDenied, { name: workflow.name });
+      pushLog(message, workflow);
+      setLiveAnnouncement(message);
       setShowNotifications(true);
     }
   }
@@ -395,17 +406,18 @@ export default function App() {
             : item,
         ),
       );
+      setLiveAnnouncement(fmt(dict.common.workflowDryRunDone, { name: workflow.name }));
     } catch (err) {
+      const message =
+        err instanceof Error ? err.message : fmt(dict.api.runErrorOn, { name: workflow.name });
+      setLiveAnnouncement(message);
       setLogs((prev) =>
         prev.map((item) =>
           item.id === logId
             ? {
                 ...item,
                 status: 'failed',
-                summary:
-                  err instanceof Error
-                    ? err.message
-                    : fmt(dict.api.runErrorOn, { name: workflow.name }),
+                summary: message,
               }
             : item,
         ),
@@ -458,17 +470,18 @@ export default function App() {
             : item,
         ),
       );
+      setLiveAnnouncement(fmt(dict.common.workflowExecuted, { name: workflow.name }));
     } catch (err) {
+      const message =
+        err instanceof Error ? err.message : fmt(dict.api.runErrorOn, { name: workflow.name });
+      setLiveAnnouncement(message);
       setLogs((prev) =>
         prev.map((item) =>
           item.id === tempId
             ? {
                 ...item,
                 status: 'failed',
-                summary:
-                  err instanceof Error
-                    ? err.message
-                    : fmt(dict.api.runErrorOn, { name: workflow.name }),
+                summary: message,
               }
             : item,
         ),
@@ -527,6 +540,7 @@ export default function App() {
   async function handleDeleteWorkflow(workflowId: string) {
     await deleteWorkflowRequest(workflowId);
     setWorkflows((prev) => prev.filter((w) => w.id !== workflowId));
+    setLiveAnnouncement(dict.common.workflowDeleted);
   }
 
   async function handleAdoptTemplate(template: WorkflowTemplate) {
@@ -683,6 +697,9 @@ export default function App() {
         id="main-content"
         className={`main-area ${isStudio ? 'is-studio-main' : ''}`}
       >
+        <div className="sr-only" aria-live="polite" aria-atomic="true">
+          {liveAnnouncement}
+        </div>
         <div className={`main-inner ${isStudio ? 'is-studio' : ''}`}>
           {!isStudio && (
             <header className="top-header">

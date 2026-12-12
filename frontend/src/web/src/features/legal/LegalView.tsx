@@ -1,3 +1,4 @@
+import type { KeyboardEvent } from 'react';
 import { useI18n } from '../../i18n';
 import type { AppRoute } from '../../types/api';
 
@@ -10,23 +11,52 @@ export function LegalView({ section, onNavigate }: LegalViewProps) {
   const { dict } = useI18n();
   const l = dict.legal;
 
+  function handleTabKeyDown(e: KeyboardEvent<HTMLDivElement>) {
+    if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight' && e.key !== 'Home' && e.key !== 'End') {
+      return;
+    }
+    e.preventDefault();
+    const next: 'cgu' | 'confidentialite' =
+      e.key === 'Home'
+        ? 'cgu'
+        : e.key === 'End'
+          ? 'confidentialite'
+          : section === 'cgu'
+            ? 'confidentialite'
+            : 'cgu';
+    onNavigate(next);
+    const targetId = next === 'cgu' ? 'legal-tab-cgu' : 'legal-tab-privacy';
+    requestAnimationFrame(() => document.getElementById(targetId)?.focus());
+  }
+
   return (
     <div className="page-stack">
       <div className="toolbar-row" style={{ marginBottom: 0 }}>
-        <div className="filter-pills" role="tablist" aria-label={l.tabsAria}>
+        <div
+          className="filter-pills"
+          role="tablist"
+          aria-label={l.tabsAria}
+          onKeyDown={handleTabKeyDown}
+        >
           <button
+            id="legal-tab-cgu"
             type="button"
             role="tab"
+            tabIndex={section === 'cgu' ? 0 : -1}
             aria-selected={section === 'cgu'}
+            aria-controls="legal-panel-cgu"
             className={`filter-pill ${section === 'cgu' ? 'is-active' : ''}`}
             onClick={() => onNavigate('cgu')}
           >
             {l.cguTab}
           </button>
           <button
+            id="legal-tab-privacy"
             type="button"
             role="tab"
+            tabIndex={section === 'confidentialite' ? 0 : -1}
             aria-selected={section === 'confidentialite'}
+            aria-controls="legal-panel-privacy"
             className={`filter-pill ${section === 'confidentialite' ? 'is-active' : ''}`}
             onClick={() => onNavigate('confidentialite')}
           >
@@ -36,7 +66,12 @@ export function LegalView({ section, onNavigate }: LegalViewProps) {
       </div>
 
       {section === 'cgu' ? (
-        <article className="legal-article" aria-labelledby="cgu-doc-title">
+        <article
+          id="legal-panel-cgu"
+          role="tabpanel"
+          className="legal-article"
+          aria-labelledby="legal-tab-cgu"
+        >
           <span className="builder-step-tag">{l.cgu.tag}</span>
           <h2 id="cgu-doc-title">{l.cgu.title}</h2>
 
@@ -68,7 +103,12 @@ export function LegalView({ section, onNavigate }: LegalViewProps) {
           </ul>
         </article>
       ) : (
-        <article className="legal-article" aria-labelledby="privacy-doc-title">
+        <article
+          id="legal-panel-privacy"
+          role="tabpanel"
+          className="legal-article"
+          aria-labelledby="legal-tab-privacy"
+        >
           <span className="builder-step-tag">{l.privacy.tag}</span>
           <h2 id="privacy-doc-title">{l.privacy.title}</h2>
           <p>{l.privacy.intro}</p>
