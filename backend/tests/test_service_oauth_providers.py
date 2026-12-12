@@ -73,7 +73,10 @@ def test_token_cipher_roundtrip_and_db_override_secret() -> None:
     cipher = TokenCipher("super-secret-master-key-for-tests")
     enc = cipher.encrypt(aad="service-oauth-secret:linear", plaintext="lin-secret-42")
     assert enc.ciphertext_b64 != "lin-secret-42"
-    assert cipher.decrypt(aad="service-oauth-secret:linear", ciphertext_b64=enc.ciphertext_b64, nonce_b64=enc.nonce_b64) == "lin-secret-42"
+    assert (
+        cipher.decrypt(aad="service-oauth-secret:linear", ciphertext_b64=enc.ciphertext_b64, nonce_b64=enc.nonce_b64)
+        == "lin-secret-42"
+    )
 
     with pytest.raises(TokenCipherError):
         cipher.decrypt(aad="service-oauth-secret:other", ciphertext_b64=enc.ciphertext_b64, nonce_b64=enc.nonce_b64)

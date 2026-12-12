@@ -63,7 +63,9 @@ class PostgresCredentialProvider:
     def __init__(
         self,
         *,
-        session_factory: Callable[[], async_sessionmaker[AsyncSession]] | async_sessionmaker[AsyncSession] | None = None,
+        session_factory: Callable[[], async_sessionmaker[AsyncSession]]
+        | async_sessionmaker[AsyncSession]
+        | None = None,
         settings: ServiceOAuthSettings | None = None,
         oauth_client: ServiceOAuthClient | None = None,
     ) -> None:
@@ -169,11 +171,7 @@ class PostgresCredentialProvider:
                     return None
                 if not isinstance(parsed, dict):
                     return None
-                cred_map = {
-                    str(k): SecretStr(str(v))
-                    for k, v in parsed.items()
-                    if isinstance(v, str) and v.strip()
-                }
+                cred_map = {str(k): SecretStr(str(v)) for k, v in parsed.items() if isinstance(v, str) and v.strip()}
                 return UserCredentialRecord(
                     service=svc_slug,
                     credentials=cred_map,

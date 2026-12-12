@@ -201,7 +201,11 @@ async def get_service_oauth_config(
     slug = _normalize_service_slug(service)
     row = (await db.execute(select(Service).where(Service.name == slug))).scalar_one_or_none()
     db_override = _extract_db_oauth_override(row)
-    display_name = row.display_name if row else (SERVICE_DEFINITIONS[slug].display_name if slug in SERVICE_DEFINITIONS else slug.capitalize())
+    display_name = (
+        row.display_name
+        if row
+        else (SERVICE_DEFINITIONS[slug].display_name if slug in SERVICE_DEFINITIONS else slug.capitalize())
+    )
     return _build_provider_config_response(
         service=slug,
         display_name=display_name,

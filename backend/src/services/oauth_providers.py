@@ -231,7 +231,10 @@ def resolve_oauth_provider(
     env_refresh = _parse_bool(cfg.get_env_value(f"{prefix}_SUPPORTS_REFRESH"))
     env_extra = cfg.get_env_value(f"{prefix}_EXTRA_AUTHORIZE_PARAMS")
 
-    if any(x is not None and x != "" for x in (env_authorize, env_token, env_scopes, env_auth_method, env_refresh, env_extra)):
+    if any(
+        x is not None and x != ""
+        for x in (env_authorize, env_token, env_scopes, env_auth_method, env_refresh, env_extra)
+    ):
         source = "env"
         if env_authorize:
             base["authorize_url"] = env_authorize
@@ -248,7 +251,14 @@ def resolve_oauth_provider(
 
     if db_override:
         source = "db"
-        for field in ("authorize_url", "token_url", "token_auth_method", "supports_refresh", "scopes", "extra_authorize_params"):
+        for field in (
+            "authorize_url",
+            "token_url",
+            "token_auth_method",
+            "supports_refresh",
+            "scopes",
+            "extra_authorize_params",
+        ):
             val = db_override.get(field)
             if val is not None and val != "":
                 base[field] = val
