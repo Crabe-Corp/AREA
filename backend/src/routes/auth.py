@@ -329,6 +329,7 @@ async def logout(
         await repo.revoke_session(session=session, revoked_at=datetime.now(UTC))
     return MessageResponse(message="Logged out successfully.")
 
+
 @router.get(
     "/oidc/{provider}/authorize",
     response_model=OAuthAuthorizeResponse,

@@ -32,12 +32,7 @@ class OidcUserInfo:
 def _require_google_credentials(settings: AuthSettings) -> tuple[str, str]:
     client_id = (settings.google_client_id or "").strip()
     client_secret = (settings.google_client_secret or "").strip()
-    if (
-        not client_id
-        or not client_secret
-        or client_id.startswith("[PUT_")
-        or client_secret.startswith("[PUT_")
-    ):
+    if not client_id or not client_secret or client_id.startswith("[PUT_") or client_secret.startswith("[PUT_"):
         raise OidcConfigurationError("Google OAuth2 credentials are not configured.")
     return client_id, client_secret
 

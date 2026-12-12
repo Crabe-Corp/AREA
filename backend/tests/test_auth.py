@@ -538,8 +538,6 @@ def test_google_oidc_authorize_and_callback_lifecycle(
         email_verified=False,
         name="Unverified",
     )
-    app.dependency_overrides[get_google_oidc_client] = lambda: FakeGoogleOidcClient(
-        unverified_profile
-    )
+    app.dependency_overrides[get_google_oidc_client] = lambda: FakeGoogleOidcClient(unverified_profile)
     unverified_cb = client.get(f"/api/v1/auth/oidc/google?code=valid-google-code&state={state}")
     assert unverified_cb.status_code == 403
