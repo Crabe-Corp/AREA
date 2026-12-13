@@ -5,6 +5,7 @@ This folder gathers the operational documentation for **Milestone 2 (MVP)** alon
 ## Milestone 2 Documents
 - [Reproducible Deployment Guide (Docker & APK)](./guide-deploiement.md)
 - [Technical Documentation — Local Authentication (`MVP-07`)](./authentification-mvp07.md)
+- [Technical Documentation — External Services OAuth2, API Keys & Encryption (`MVP-09` / `SEC-CRYPTO`)](./services-oauth2-mvp09.md)
 - [CI/CD & GitHub Governance](../documentation_ci.md)
 - [CI Security Incident — Back-end Trivy Audit (58 CVEs)](./incident-trivy-cve-backend.md)
 - [Plan Changes & Pivots Tracking (MVP)](./suivi-pivots.md)
