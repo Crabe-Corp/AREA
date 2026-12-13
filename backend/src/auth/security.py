@@ -115,17 +115,24 @@ def decode_access_token(
 def create_oidc_state_token(
     provider: str,
     settings: AuthSettings | None = None,
+    *,
+    code_challenge: str | None = None,
+    redirect_uri: str | None = None,
 ) -> str:
-    """Create a short-lived signed OIDC state token to protect against CSRF."""
+    """Create a short-lived signed OIDC state token to protect against CSRF and bind PKCE."""
     cfg = settings or get_auth_settings()
     now = datetime.now(UTC)
-    payload = {
+    payload: dict[str, object] = {
         "type": "oidc_state",
         "provider": provider,
         "nonce": secrets.token_urlsafe(16),
         "iat": now,
         "exp": now + timedelta(minutes=cfg.oidc_state_expire_minutes),
     }
+    if code_challenge:
+        payload["code_challenge"] = code_challenge
+    if redirect_uri:
+        payload["redirect_uri"] = redirect_uri
     return jwt.encode(payload, cfg.jwt_secret, algorithm=cfg.jwt_algorithm)
 
 
@@ -133,8 +140,8 @@ def decode_oidc_state_token(
     state: str,
     expected_provider: str,
     settings: AuthSettings | None = None,
-) -> None:
-    """Verify a signed OIDC state token and ensure it matches the expected provider."""
+) -> dict[str, object]:
+    """Verify a signed OIDC state token and return its validated claims."""
     cfg = settings or get_auth_settings()
     try:
         raw_payload = jwt.decode(
@@ -148,3 +155,4 @@ def decode_oidc_state_token(
 
     if raw_payload.get("type") != "oidc_state" or raw_payload.get("provider") != expected_provider:
         raise InvalidAccessTokenError("OIDC state provider mismatch.")
+    return raw_payload

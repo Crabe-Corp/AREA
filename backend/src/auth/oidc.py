@@ -40,36 +40,56 @@ def _require_google_credentials(settings: AuthSettings) -> tuple[str, str]:
 class GoogleOidcClient:
     """Minimal Google OAuth2 / OIDC client for SSO login (MVP-08)."""
 
-    def build_authorization_url(self, settings: AuthSettings, state: str) -> str:
-        """Build the Google consent screen redirect URL."""
+    def build_authorization_url(
+        self,
+        settings: AuthSettings,
+        state: str,
+        *,
+        code_challenge: str | None = None,
+        code_challenge_method: str | None = None,
+        redirect_uri: str | None = None,
+    ) -> str:
+        """Build the Google consent screen redirect URL with optional PKCE parameters."""
         client_id, _ = _require_google_credentials(settings)
-        params = urlencode(
-            {
-                "client_id": client_id,
-                "redirect_uri": settings.effective_google_redirect_uri,
-                "response_type": "code",
-                "scope": "openid email profile",
-                "state": state,
-                "access_type": "offline",
-                "prompt": "select_account",
-            }
-        )
+        query: dict[str, str] = {
+            "client_id": client_id,
+            "redirect_uri": redirect_uri or settings.effective_google_redirect_uri,
+            "response_type": "code",
+            "scope": "openid email profile",
+            "state": state,
+            "access_type": "offline",
+            "prompt": "select_account",
+        }
+        if code_challenge and code_challenge_method:
+            query["code_challenge"] = code_challenge
+            query["code_challenge_method"] = code_challenge_method
+        params = urlencode(query)
         return f"{GOOGLE_AUTH_URL}?{params}"
 
-    async def exchange_code(self, code: str, settings: AuthSettings) -> OidcUserInfo:
+    async def exchange_code(
+        self,
+        code: str,
+        settings: AuthSettings,
+        *,
+        code_verifier: str | None = None,
+        redirect_uri: str | None = None,
+    ) -> OidcUserInfo:
         """Exchange an authorization code for tokens and fetch the Google user profile."""
         client_id, client_secret = _require_google_credentials(settings)
+        token_data: dict[str, str] = {
+            "code": code,
+            "client_id": client_id,
+            "client_secret": client_secret,
+            "redirect_uri": redirect_uri or settings.effective_google_redirect_uri,
+            "grant_type": "authorization_code",
+        }
+        if code_verifier:
+            token_data["code_verifier"] = code_verifier
         try:
             async with httpx.AsyncClient(timeout=10.0) as client:
                 token_res = await client.post(
                     GOOGLE_TOKEN_URL,
-                    data={
-                        "code": code,
-                        "client_id": client_id,
-                        "client_secret": client_secret,
-                        "redirect_uri": settings.effective_google_redirect_uri,
-                        "grant_type": "authorization_code",
-                    },
+                    data=token_data,
                 )
                 if token_res.status_code != 200:
                     raise OidcExchangeError("Failed to exchange Google authorization code.")
