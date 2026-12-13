@@ -263,13 +263,35 @@ class AreaApiClient {
     refreshToken = null;
   }
 
-  Future<TokenPair> oidcLogin(String provider, {String? code}) async {
+  Future<OAuthAuthorizeInfo> getOidcAuthorizeUrl(String provider) async {
+    final res = await _http
+        .get(
+          Uri.parse('$_cleanBase/api/v1/auth/oidc/$provider/authorize'),
+          headers: _headers(auth: false),
+        )
+        .timeout(const Duration(seconds: 6));
+    if (res.statusCode >= 200 && res.statusCode < 300) {
+      return OAuthAuthorizeInfo.fromJson(
+        jsonDecode(res.body) as Map<String, dynamic>,
+      );
+    }
+    throw ApiClientException(
+      statusCode: res.statusCode,
+      message: 'OIDC authorize failed (${res.statusCode})',
+    );
+  }
+
+  Future<TokenPair> oidcLogin(
+    String provider, {
+    required String code,
+    required String state,
+  }) async {
     final uri = Uri.parse('$_cleanBase/api/v1/auth/oidc/$provider').replace(
-      queryParameters: code != null ? {'code': code} : null,
+      queryParameters: {'code': code, 'state': state},
     );
     final res = await _http
         .get(uri, headers: _headers(auth: false))
-        .timeout(const Duration(seconds: 6));
+        .timeout(const Duration(seconds: 8));
     if (res.statusCode >= 200 && res.statusCode < 300) {
       final pair =
           TokenPair.fromJson(jsonDecode(res.body) as Map<String, dynamic>);

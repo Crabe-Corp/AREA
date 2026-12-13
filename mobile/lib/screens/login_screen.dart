@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../app.dart';
 import '../services/area_api_client.dart';
@@ -103,33 +104,65 @@ class _LoginScreenState extends State<LoginScreen> {
     }
   }
 
+  static const _browserChannel = MethodChannel('area/browser');
+
   Future<void> _handleOidc(String provider) async {
+    if (_submitting) return;
     final state = AreaAppScope.of(context);
     final messenger = ScaffoldMessenger.of(context);
+    final isFr = state.strings.isFr;
+    setState(() => _submitting = true);
     try {
-      await state.apiClient.oidcLogin(provider);
+      final authInfo = await state.apiClient.getOidcAuthorizeUrl(provider);
+      try {
+        await _browserChannel
+            .invokeMethod<bool>('openUrl', {'url': authInfo.authorizationUrl});
+      } catch (_) {}
       if (!mounted) return;
-      Navigator.of(context).popUntil((r) => r.isFirst);
-      state.signInSuccess(email: _emailCtrl.text.trim());
+      final completed = await showDialog<bool>(
+        context: context,
+        barrierDismissible: false,
+        builder: (_) => _OidcCallbackDialog(
+          provider: provider,
+          expectedState: authInfo.state,
+          isFr: isFr,
+          onExchange: (code, cbState) => state.apiClient.oidcLogin(
+            provider,
+            code: code,
+            state: cbState,
+          ),
+        ),
+      );
+      if (!mounted) return;
+      if (completed == true) {
+        Navigator.of(context).popUntil((r) => r.isFirst);
+        state.signInSuccess();
+      }
     } on ApiClientException catch (e) {
       if (!mounted) return;
       final msg = e.statusCode == 501
-          ? (state.strings.isFr
+          ? (isFr
               ? 'OIDC ($provider) non implémenté côté serveur (HTTP 501).'
               : 'OIDC ($provider) not implemented on server (HTTP 501).')
-          : e.message;
+          : (e.statusCode == 503
+              ? (isFr
+                  ? 'Identifiants OAuth2 ($provider) non configurés sur le serveur (HTTP 503).'
+                  : 'OAuth2 ($provider) credentials not configured on server (HTTP 503).')
+              : e.message);
       messenger.showSnackBar(SnackBar(content: Text(msg)));
     } catch (_) {
       if (!mounted) return;
       messenger.showSnackBar(
         SnackBar(
           content: Text(
-            state.strings.isFr
+            isFr
                 ? 'Serveur injoignable pour OIDC ($provider).'
                 : 'Server unreachable for OIDC ($provider).',
           ),
         ),
       );
+    } finally {
+      if (mounted) setState(() => _submitting = false);
     }
   }
 
@@ -539,4 +572,101 @@ class _GoogleLogoPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
+}
+
+class _OidcCallbackDialog extends StatefulWidget {
+  const _OidcCallbackDialog({
+    required this.provider,
+    required this.expectedState,
+    required this.isFr,
+    required this.onExchange,
+  });
+
+  final String provider;
+  final String expectedState;
+  final bool isFr;
+  final Future<dynamic> Function(String code, String state) onExchange;
+
+  @override
+  State<_OidcCallbackDialog> createState() => _OidcCallbackDialogState();
+}
+
+class _OidcCallbackDialogState extends State<_OidcCallbackDialog> {
+  final _inputCtrl = TextEditingController();
+  bool _submitting = false;
+  String? _errorText;
+
+  @override
+  void dispose() {
+    _inputCtrl.dispose();
+    super.dispose();
+  }
+
+  Future<void> _submit() async {
+    final raw = _inputCtrl.text.trim();
+    if (raw.isEmpty || _submitting) return;
+    setState(() {
+      _submitting = true;
+      _errorText = null;
+    });
+    final uri = Uri.tryParse(raw);
+    final code = uri?.queryParameters['code'] ?? raw;
+    final cbState = uri?.queryParameters['state'] ?? widget.expectedState;
+    try {
+      await widget.onExchange(code, cbState);
+      if (!mounted) return;
+      Navigator.of(context).pop(true);
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _submitting = false;
+        _errorText = widget.isFr
+            ? 'Code ou URL de retour invalide.'
+            : 'Invalid callback code or URL.';
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: Text(
+        widget.isFr
+            ? 'Connexion ${widget.provider.toUpperCase()}'
+            : '${widget.provider.toUpperCase()} Sign-In',
+      ),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            widget.isFr
+                ? 'Validez la connexion dans le navigateur, puis collez l’URL de redirection (ou le code).'
+                : 'Complete sign-in in the browser, then paste the redirect URL (or code).',
+          ),
+          const SizedBox(height: 12),
+          TextField(
+            controller: _inputCtrl,
+            decoration: InputDecoration(
+              labelText: widget.isFr
+                  ? 'URL de redirection ou code'
+                  : 'Redirect URL or code',
+              errorText: _errorText,
+            ),
+          ),
+        ],
+      ),
+      actions: [
+        TextButton(
+          onPressed:
+              _submitting ? null : () => Navigator.of(context).pop(false),
+          child: Text(widget.isFr ? 'Annuler' : 'Cancel'),
+        ),
+        FilledButton(
+          onPressed: _submitting ? null : _submit,
+          child: Text(widget.isFr ? 'Valider' : 'Continue'),
+        ),
+      ],
+    );
+  }
 }
