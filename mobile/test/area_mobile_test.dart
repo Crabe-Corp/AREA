@@ -20,7 +20,7 @@ void main() {
     expect(find.text('Connexion'), findsOneWidget);
     expect(find.text('Continuer avec GitHub'), findsOneWidget);
 
-    await tester.pageBack();
+    await tester.tap(find.byType(BackButton));
     await tester.pumpAndSettle();
 
     await tester.tap(find.text('Mode démo (données mockées)'));
