@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -106,18 +107,109 @@ class _LoginScreenState extends State<LoginScreen> {
 
   static const _browserChannel = MethodChannel('area/browser');
 
+  Future<Map<String, String>?> _waitForLoopbackCallback(
+    HttpServer server,
+    String expectedState,
+    bool isFr,
+  ) async {
+    final completer = Completer<Map<String, String>?>();
+    late final StreamSubscription<HttpRequest> sub;
+    sub = server.listen((req) async {
+      final code = req.uri.queryParameters['code'];
+      final cbState = req.uri.queryParameters['state'] ?? expectedState;
+      final res = req.response;
+      res.statusCode = HttpStatus.ok;
+      res.headers.contentType = ContentType.html;
+      res.write('''<!doctype html>
+<html>
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SOLAR · AREA</title>
+<style>body{font-family:sans-serif;display:flex;align-items:center;justify-content:center;min-height:100vh;margin:0;background:#F4F7FC;color:#172338;text-align:center;padding:24px;}
+.card{background:#fff;padding:28px;border-radius:16px;max-width:360px;box-shadow:0 6px 24px rgba(23,35,56,.08);}
+a{display:inline-block;margin-top:16px;padding:12px 20px;background:#234B89;color:#fff;text-decoration:none;border-radius:10px;font-weight:600;}</style>
+</head>
+<body><div class="card">
+<h2>${isFr ? 'Connexion réussie' : 'Sign-in successful'}</h2>
+<p>${isFr ? 'Retour automatique vers SOLAR…' : 'Returning to SOLAR…'}</p>
+<a href="area://auth/callback">${isFr ? 'Ouvrir SOLAR' : 'Open SOLAR'}</a>
+</div>
+<script>window.location.href="area://auth/callback";</script>
+</body></html>''');
+      await res.close();
+      if (code != null && code.isNotEmpty && !completer.isCompleted) {
+        completer.complete({'code': code, 'state': cbState});
+        await sub.cancel();
+      }
+    });
+
+    try {
+      return await completer.future.timeout(const Duration(minutes: 2));
+    } on TimeoutException {
+      await sub.cancel();
+      return null;
+    }
+  }
+
   Future<void> _handleOidc(String provider) async {
     if (_submitting) return;
     final state = AreaAppScope.of(context);
     final messenger = ScaffoldMessenger.of(context);
     final isFr = state.strings.isFr;
     setState(() => _submitting = true);
+    HttpServer? callbackServer;
     try {
-      final authInfo = await state.apiClient.getOidcAuthorizeUrl(provider);
+      final pkce = PkcePair.generate();
+      final authInfo = await state.apiClient.getOidcAuthorizeUrl(
+        provider,
+        codeChallenge: pkce.codeChallenge,
+      );
+      final authUri = Uri.tryParse(authInfo.authorizationUrl);
+      final rawRedirect = authUri?.queryParameters['redirect_uri'];
+      final redirectUri =
+          rawRedirect != null ? Uri.tryParse(rawRedirect) : null;
+      final port =
+          (redirectUri != null && redirectUri.hasPort && redirectUri.port > 0)
+              ? redirectUri.port
+              : 8081;
+
+      try {
+        callbackServer = await HttpServer.bind(
+          InternetAddress.loopbackIPv4,
+          port,
+          shared: true,
+        );
+      } catch (_) {
+        callbackServer = null;
+      }
+
       try {
         await _browserChannel
             .invokeMethod<bool>('openUrl', {'url': authInfo.authorizationUrl});
       } catch (_) {}
+
+      if (callbackServer != null) {
+        final result = await _waitForLoopbackCallback(
+          callbackServer,
+          authInfo.state,
+          isFr,
+        );
+        await callbackServer.close(force: true);
+        callbackServer = null;
+        if (!mounted) return;
+        if (result != null) {
+          await state.apiClient.oidcLogin(
+            provider,
+            code: result['code']!,
+            state: result['state']!,
+            codeVerifier: pkce.codeVerifier,
+          );
+          if (!mounted) return;
+          Navigator.of(context).popUntil((r) => r.isFirst);
+          state.signInSuccess();
+          return;
+        }
+      }
+
       if (!mounted) return;
       final completed = await showDialog<bool>(
         context: context,
@@ -130,6 +222,7 @@ class _LoginScreenState extends State<LoginScreen> {
             provider,
             code: code,
             state: cbState,
+            codeVerifier: pkce.codeVerifier,
           ),
         ),
       );
@@ -162,6 +255,7 @@ class _LoginScreenState extends State<LoginScreen> {
         ),
       );
     } finally {
+      await callbackServer?.close(force: true);
       if (mounted) setState(() => _submitting = false);
     }
   }
@@ -297,7 +391,9 @@ class _LoginScreenState extends State<LoginScreen> {
                               size: 15, color: solar.progress),
                           const SizedBox(width: 6),
                           Text(
-                            'Retry-After: ${_retryAfter}s',
+                            s.isFr
+                                ? 'Réessayer dans ${_retryAfter}s'
+                                : 'Retry in ${_retryAfter}s',
                             style: TextStyle(
                               fontFamily: 'monospace',
                               fontSize: 12,

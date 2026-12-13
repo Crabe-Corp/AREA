@@ -62,10 +62,10 @@ class AppStrings {
       ? 'Créez votre compte local AREA. Un lien de confirmation à usage unique sera envoyé sur votre adresse e-mail.'
       : 'Create your local AREA account. A single-use confirmation link will be sent to your email address.';
   String get rateLimitTitle =>
-      isFr ? 'Trop de tentatives (HTTP 429)' : 'Too many attempts (HTTP 429)';
+      isFr ? 'Trop de tentatives' : 'Too many attempts';
   String get rateLimitDesc => isFr
-      ? 'La connexion est temporairement limitée contre le brute-force. Votre compte n’est jamais bloqué définitivement.'
-      : 'Login is temporarily throttled to prevent brute-force abuse. Your account is never permanently locked.';
+      ? 'Veuillez patienter quelques instants avant de réessayer.'
+      : 'Please wait a moment before trying again.';
   String get simulate429 => isFr ? 'Simuler HTTP 429' : 'Simulate HTTP 429';
   String get demoQuickAccess =>
       isFr ? 'Accès rapide démo (sans serveur)' : 'Quick demo access (offline)';
