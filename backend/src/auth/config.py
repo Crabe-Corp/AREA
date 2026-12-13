@@ -29,7 +29,13 @@ class AuthSettings(BaseSettings):
     google_client_secret: str | None = None
     google_redirect_uri: str | None = None
     oidc_state_expire_minutes: int = 10
-    oidc_allowed_redirect_uris: str = ""
+    oidc_allowed_redirect_uris: str = (
+        "http://localhost:8081/login,"
+        "http://127.0.0.1:8081/login,"
+        "http://localhost:3000/login,"
+        "http://127.0.0.1:3000/login,"
+        "solar://oidc/callback"
+    )
     oidc_allow_loopback_redirect: bool = True
     auth_rate_limit_enabled: bool = True
     auth_rate_limit_max_attempts: int = 3
@@ -62,11 +68,6 @@ class AuthSettings(BaseSettings):
         uris = {
             f"{self.app_base_url.rstrip('/')}/login",
             self.effective_google_redirect_uri,
-            "http://localhost:8081/login",
-            "http://127.0.0.1:8081/login",
-            "http://localhost:3000/login",
-            "http://127.0.0.1:3000/login",
-            "solar://oidc/callback",
         }
         for entry in self.oidc_allowed_redirect_uris.split(","):
             cleaned = entry.strip()
