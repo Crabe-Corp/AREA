@@ -438,7 +438,9 @@ function loadDb(): MockPostgresSchema {
       }
     }
   } catch {
-    // Recrée un jeu propre si localStorage est invalide
+    const fresh = buildInitialSchema();
+    saveDb(fresh);
+    return fresh;
   }
   const fresh = buildInitialSchema();
   saveDb(fresh);

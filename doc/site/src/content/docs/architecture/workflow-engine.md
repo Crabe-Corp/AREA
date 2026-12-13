@@ -23,9 +23,9 @@ sequenceDiagram
   Worker->>Conn: Execute REAction(s) (step_timeout, retries)
   alt Success
     Conn-->>Worker: Output JSON
-    Worker->>DB: UPDATE execution_log (status = ok, step_results)
+    Worker->>DB: UPDATE execution_log (status = success, step_results)
   else Timeout / Error
-    Worker->>DB: UPDATE execution_log (status = err, error_code = STEP_TIMEOUT)
+    Worker->>DB: UPDATE execution_log (status = failed, error_code = STEP_TIMEOUT)
   end
 ```
 

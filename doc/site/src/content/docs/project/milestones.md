@@ -14,6 +14,6 @@ description: Epitech Tek3 AREA milestones, team roles, and selected catalog feat
 
 | Milestone | Scope |
 |---|---|
-| **M1 — Plan** | Tech & POC reports (FastAPI, PostgreSQL 17, Flutter), catalog selection (`D ≥ 8`), architecture & Scrumban backlog |
+| **M1 — Plan** | Tech & POC reports (FastAPI, PostgreSQL, Flutter), catalog selection (`D ≥ 8`), architecture & Scrumban backlog |
 | **M2 — MVP** | Docker Compose stack + APK build, E2E workflows (`1 Trigger + ≥ 2 REActions + 1 Condition`), autonomous hooks, Redis async worker, pluggable `ServiceRegistry` |
 | **M3 — Final** | Full service suite, WCAG 2.1 AA audit, i18n (`FR`/`EN`), security evidence (`SEC-*`), post-mortem |

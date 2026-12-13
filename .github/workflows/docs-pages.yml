@@ -26,20 +26,20 @@ jobs:
         with:
           node-version: 22
           cache: npm
-          cache-dependency-path: docs-site/package-lock.json
+          cache-dependency-path: doc/site/package-lock.json
 
       - name: Install dependencies
-        working-directory: docs-site
+        working-directory: doc/site
         run: npm ci
 
       - name: Build Starlight docs
-        working-directory: docs-site
+        working-directory: doc/site
         run: npm run build
 
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v3
         with:
-          path: docs-site/dist
+          path: doc/site/dist
 
   deploy:
     environment:

@@ -29,12 +29,12 @@ EXPECTED_INDEXES = {
 
 
 def test_all_tables_registered_in_metadata() -> None:
-    """Verify all 9 MVP tables from doc/area-database.drawio are registered."""
+    """Verify all 9 MVP tables from doc/diagrams/area-database.drawio are registered."""
     assert set(Base.metadata.tables.keys()) == EXPECTED_TABLES
 
 
 def test_expected_indexes_registered() -> None:
-    """Verify all 5 performance indexes from doc/area-database.drawio exist."""
+    """Verify all 5 performance indexes from doc/diagrams/area-database.drawio exist."""
     registered_indexes = {idx.name for table in Base.metadata.tables.values() for idx in table.indexes}
     assert EXPECTED_INDEXES.issubset(registered_indexes)
 
