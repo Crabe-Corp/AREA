@@ -29,9 +29,9 @@
 	4. **Strict & secure interpolation**: recursive substitution without `eval()`/`exec()`, blocking code injection and special attributes (`__class__`, `__proto__`, `constructor`), deterministic error on missing key.
 	5. **Linear & conditional execution engine**: IF/ELSE branching (2 terminal branches without merging) and demo scenario chaining **4 REActions** (Discord + Teams + Google Calendar + Notion).
 - **POC Git Branch / Folders**: `poc/backend` branch — 3 POCs built at **functional parity**:
-	- `poc/backend/FastAPI` *(Python / FastAPI + Pydantic v2 + Pytest)*
-	- `poc/backend/NestJS` *(TypeScript / NestJS 11 + Swagger + Jest)*
-	- `poc/backend/GO` *(Go / Gin + Swaggo + benchmarks)*
+	- `archives/poc/backend/FastAPI` *(Python / FastAPI + Pydantic v2 + Pytest)*
+	- `archives/poc/backend/NestJS` *(TypeScript / NestJS 11 + Swagger + Jest)*
+	- `archives/poc/backend/GO` *(Go / Gin + Swaggo + benchmarks)*
 - **What Was Tested & Observed**:
 	- **FastAPI (Python)**: **15/15 automated tests passed in \~0.55 s** (`test_about.py`, `test_interpolator.py`, `test_workflow_engine.py`, `test_workflow_validator.py`, including HTTP E2E tests for `400` rejection on unknown variables and execution of the 4-REAction demo). OpenAPI v3 (`/docs`, `/redoc`, `/openapi.json`) generated natively with zero additional configuration.
 	- **NestJS (TypeScript)**: **12/12 Jest tests passed in \~6.6 s** (\~12× slower than Pytest). Heavier boilerplate (`@ApiProperty` decorators, DTOs, Modules) and tooling friction encountered between TypeScript 7 and `ts-jest` (downgrade required to TypeScript `~5.7.3`).
@@ -49,9 +49,9 @@
 	3. **Lower raw throughput than Go** → *Mitigation*: asynchronous I/O (`async/await` + `uvicorn`/`uvloop`) and offloading hooks and long-running executions to asynchronous workers via Redis.
 ---
 1. Comparative Benchmarks (Empirical Evidence)
-Source: `poc/benchmark.md` — Measurements run on **AMD Ryzen 7 7800X3D 8-Core** (`windows/amd64`, Go `go1.27.4`, Node.js `v24.11.0`, Python/Uvicorn).
+Source: `archives/poc/benchmark.md` — Measurements run on **AMD Ryzen 7 7800X3D 8-Core** (`windows/amd64`, Go `go1.27.4`, Node.js `v24.11.0`, Python/Uvicorn).
 ### A. Go Back-end Micro-benchmarks (Gin) — In-Memory
-Command: `go test -v "-bench=." -benchmem "-run=NONE" . ./internal/engine` (`poc/backend/GO/`).
+Command: `go test -v "-bench=." -benchmem "-run=NONE" . ./internal/engine` (`archives/poc/backend/GO/`).
 
 | Benchmark | Iterations | Latency (ns/op) | Memory (B/op) | Allocations (allocs/op) |
 |---|---|---|---|---|

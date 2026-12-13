@@ -195,7 +195,7 @@ async function requestJson<T>(
   if (!headers.has('Content-Type') && init?.body) {
     headers.set('Content-Type', 'application/json');
   }
-  if (token) {
+  if (token && !token.startsWith('mock-')) {
     headers.set('Authorization', `Bearer ${token}`);
   }
   if (currentUser?.id) {
@@ -234,12 +234,18 @@ async function requestJson<T>(
 
   if (response.status === 422) {
     const payload = (await response.json().catch(() => null)) as
-      | (PreflightReport & { detail?: string })
+      | (PreflightReport & { detail?: string | Array<{ msg?: string }> })
       | null;
     if (payload && Array.isArray(payload.blocking_errors)) {
       throw new PreflightHttpError(payload);
     }
-    throw new Error(payload?.detail ?? dict.api.invalidWorkflow422);
+    const detailMessage = Array.isArray(payload?.detail)
+      ? payload.detail
+          .map((item) => item.msg)
+          .filter((msg): msg is string => Boolean(msg))
+          .join('; ')
+      : payload?.detail;
+    throw new Error(detailMessage || dict.api.invalidWorkflow422);
   }
 
   if (!response.ok) {
@@ -800,9 +806,32 @@ export async function loginUser(
 
 export async function loginOidcUser(
   provider: 'github' | 'google',
-  code = 'dev',
-  state = 'solar',
-): Promise<UserProfileResponse> {
+  code?: string,
+  state?: string,
+): Promise<UserProfileResponse | null> {
+  if (!code || !state) {
+    try {
+      const auth = await requestJson<OAuthAuthorizeResponse>(
+        `/api/v1/auth/oidc/${provider}/authorize`,
+      );
+      window.localStorage.setItem(
+        OAUTH_PENDING_KEY,
+        JSON.stringify({ kind: 'oidc', target: provider, state: auth.state }),
+      );
+      window.location.assign(auth.authorization_url);
+      return null;
+    } catch (err) {
+      if (!shouldFallbackToMockDb(err)) {
+        throw err;
+      }
+      const profile = mockDbOidcLogin(provider);
+      setStoredToken(`mock-oidc-${provider}-${profile.id}`);
+      setStoredRefreshToken(`mock-refresh-${provider}-${profile.id}`);
+      setStoredUser(profile);
+      return profile;
+    }
+  }
+
   try {
     const query = new URLSearchParams({ code, state });
     const tokens = await requestJson<TokenResponse>(
@@ -859,6 +888,7 @@ export async function consumeOAuthCallbackFromUrl(): Promise<{
     const provider =
       explicitProvider === 'google' || pending?.target === 'google' ? 'google' : 'github';
     const user = await loginOidcUser(provider, code, state);
+    if (!user) return null;
     return { user, note: formatMessage(dict.api.oauthValidatedNote, { provider }) };
   }
 

@@ -1,7 +1,13 @@
-import { memo } from 'react';
+import { memo, useState } from 'react';
 import {
+  BaseEdge,
+  EdgeLabelRenderer,
   Handle,
   Position,
+  getSmoothStepPath,
+  type Edge,
+  type EdgeProps,
+  type EdgeTypes,
   type Node,
   type NodeProps,
   type NodeTypes,
@@ -181,8 +187,112 @@ const ReactionFlowNodeComponent = ({
   );
 };
 
+export interface StudioEdgeData extends Record<string, unknown> {
+  onInsertOnEdge?: (edgeId: string) => void;
+  onDeleteEdge?: (edgeId: string) => void;
+}
+
+export type StudioEdge = Edge<StudioEdgeData, 'studio'>;
+
+const StudioEdgeComponent = ({
+  id,
+  sourceX,
+  sourceY,
+  targetX,
+  targetY,
+  sourcePosition,
+  targetPosition,
+  markerEnd,
+  style,
+  selected,
+  data,
+}: EdgeProps<StudioEdge>) => {
+  const [hovered, setHovered] = useState(false);
+  const [edgePath, labelX, labelY] = getSmoothStepPath({
+    sourceX,
+    sourceY,
+    sourcePosition,
+    targetX,
+    targetY,
+    targetPosition,
+  });
+
+  const showActions = hovered || Boolean(selected);
+
+  return (
+    <g
+      className="studio-edge-group"
+      onMouseEnter={() => setHovered(true)}
+      onMouseLeave={() => setHovered(false)}
+    >
+      <BaseEdge id={id} path={edgePath} markerEnd={markerEnd} style={style} />
+      <path
+        d={edgePath}
+        fill="none"
+        stroke="transparent"
+        strokeWidth={24}
+        className="react-flow__edge-interaction"
+      />
+      <EdgeLabelRenderer>
+        <div
+          className={`studio-edge-actions nodrag nopan ${showActions ? 'is-visible' : ''}`}
+          style={{
+            transform: `translate(-50%, -50%) translate(${labelX}px,${labelY}px)`,
+          }}
+          onMouseEnter={() => setHovered(true)}
+          onMouseLeave={() => setHovered(false)}
+        >
+          <button
+            type="button"
+            className="studio-edge-btn"
+            aria-label="Insert node"
+            title="Insert node"
+            onClick={(e) => {
+              e.stopPropagation();
+              data?.onInsertOnEdge?.(id);
+            }}
+          >
+            <svg width="13" height="13" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+              <path
+                d="M8 3.25v9.5M3.25 8h9.5"
+                stroke="currentColor"
+                strokeWidth="1.8"
+                strokeLinecap="round"
+              />
+            </svg>
+          </button>
+          <button
+            type="button"
+            className="studio-edge-btn is-danger"
+            aria-label="Delete connection"
+            title="Delete connection"
+            onClick={(e) => {
+              e.stopPropagation();
+              data?.onDeleteEdge?.(id);
+            }}
+          >
+            <svg width="13" height="13" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+              <path
+                d="M3 4.5h10M6.25 4.5V3.25c0-.41.34-.75.75-.75h2c.41 0 .75.34.75.75V4.5m-5.5 0 .5 8.25c.03.42.38.75.8.75h4.9c.42 0 .77-.33.8-.75l.5-8.25M6.75 7.25v3.5M9.25 7.25v3.5"
+                stroke="currentColor"
+                strokeWidth="1.4"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+            </svg>
+          </button>
+        </div>
+      </EdgeLabelRenderer>
+    </g>
+  );
+};
+
 export const STUDIO_NODE_TYPES: NodeTypes = {
   trigger: memo(TriggerFlowNodeComponent),
   condition: memo(ConditionFlowNodeComponent),
   reaction: memo(ReactionFlowNodeComponent),
+};
+
+export const STUDIO_EDGE_TYPES: EdgeTypes = {
+  studio: memo(StudioEdgeComponent),
 };

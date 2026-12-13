@@ -33,7 +33,6 @@ export function LoginPage({
   const errorRef = useRef<HTMLDivElement>(null);
   const [info, setInfo] = useState<string | null>(null);
 
-  // Link from the verification email: /verify-email?token=...
   useEffect(() => {
     if (window.location.pathname !== '/verify-email') return;
     const token = new URLSearchParams(window.location.search).get('token');
@@ -75,6 +74,7 @@ export function LoginPage({
     setBusy(true);
     try {
       const ssoUser = await loginOidcUser(provider);
+      if (!ssoUser) return;
       onAuthenticated(
         ssoUser,
         fmt(dict.auth.login.oidcConnectedNote, { provider: dict.auth.providers[provider] }),

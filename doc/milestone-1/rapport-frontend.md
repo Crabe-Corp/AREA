@@ -21,7 +21,7 @@
 
 ## 2.1 Practical Proof (PoC) - Mobile
 - **Hypothesis / critical point tested**: a single realistic home page (header, call-to-action card, toggleable routines list, recent activity, 4-tab navigation bar) can be built and launched on an Android emulator with each of the three technologies, with the same accessibility semantics. This covers the subject's mobile client needs: listing, toggling, and monitoring workflows.
-- **Git branch / folder**: `poc/mobile` branch, folders `poc/mobile/poc_mobile_flutter`, `poc/mobile/poc_mobile_kotlin`, and `poc/mobile/poc_mobile_reactnative`.
+- **Git branch / folder**: `poc/mobile` branch, folders `archives/poc/mobile/poc_mobile_flutter`, `archives/poc/mobile/poc_mobile_kotlin`, and `archives/poc/mobile/poc_mobile_reactnative`.
 - **Protocol**: same mockup, same colors, same hardcoded data, a single application code file per tech, same accessibility elements (headings, switch labels, tab roles).
 - **PoC limitations**: static screen. OIDC/PKCE authentication, OpenAPI client generation, and i18n were not tested here; they will be validated before the MVP.
 ## 2.2 Final Choice & Trade-offs - Mobile

@@ -20,7 +20,7 @@
 ---
 ## 3. POC Protocol & Results (Exploratory Code)
 - **Hypothesis / Critical Points Tested**: Authenticated encryption of OAuth2 tokens at rest (**AES-256-GCM** with AAD `userID:provider` — `SEC-CRYPTO`), sequential and concurrent multi-worker writes (32 goroutines / 32 workers — `ENG-ASYNC`, `SYS-OBS`), and JSON querying of workflows by `trigger.service` (`JSONB @> + GIN` index vs virtual columns / B-tree / NoSQL).
-- **POC Git Branch / Folders**: `poc/backend` branch — `poc/database/` (Go benchmarks + `postgres:17-alpine`, `mysql:8.4`, `mongo:8`, `sqlite` containers) and `poc/database/nestjs/` (Node.js `v24.11.0` cross-validation).
+- **POC Git Branch / Folders**: `poc/backend` branch — `archives/poc/database/` (Go benchmarks + `postgres:17-alpine`, `mysql:8.4`, `mongo:8`, `sqlite` containers) and `archives/poc/database/nestjs/` (Node.js `v24.11.0` cross-validation).
 - **What Was Tested & Observed**: Test suites **8/8** (Go DB) and **5/5** (NestJS DB) passed. **SQLite** fails at **\~99.3%** under concurrent writes (10 081 `SQLITE_BUSY` errors / 10 155 ops). **PostgreSQL 17** handles concurrency with zero errors (**0.80 ms/op** in Go, **0.27 ms/op** in Node.js), outperforms MySQL (\~2.7×) and MongoDB on `JSONB + GIN` queries (**0.43 ms/op**), and **AES-256-GCM** encrypts/decrypts in **< 0.5 µs** while blocking cross-user token transplantation.
 ---
 ## 4. Final Choice & Trade-offs
@@ -28,8 +28,8 @@
 - **Justification of the Choice**: 0 errors under multi-worker concurrent load (MVCC), `JSONB + GIN` queries faster than MySQL and MongoDB (**0.43 ms** in Go, **0.51 ms** in Node.js), strict ACID referential integrity (`Users ↔ OIDC ↔ OAuth2 Tokens` with `ON DELETE CASCADE` for `SEC-GDPR`), and negligible cryptographic overhead (**< 0.5 µs/op**).
 - **Accepted Trade-offs & Limits**: Slightly slower than MongoDB on raw sequential log ingestion (4.19 ms vs 0.45 ms in Go) and requires schema migrations (Alembic) → *Mitigation*: targeted indexing, execution log archiving/retention, and versioned migrations in CI.
 ---
-1. Empirical Benchmarks (poc/benchmark.md)
-Reproducible measurements on **AMD Ryzen 7 7800X3D 8-Core** (`windows/amd64`), Docker containers `postgres:17-alpine`, `mysql:8.4`, `mongo:8` (`poc/database/docker-compose.yml`).
+1. Empirical Benchmarks (`archives/poc/benchmark.md`)
+Reproducible measurements on **AMD Ryzen 7 7800X3D 8-Core** (`windows/amd64`), Docker containers `postgres:17-alpine`, `mysql:8.4`, `mongo:8` (`archives/poc/database/docker-compose.yml`).
 ### A. Encryption at Rest (`SEC-CRYPTO` — AES-256-GCM AEAD)
 
 | Runtime / Operation | Iterations | Latency | Memory / op | Errors |
@@ -48,7 +48,7 @@ Reproducible measurements on **AMD Ryzen 7 7800X3D 8-Core** (`windows/amd64`), D
 | MongoDB 8 (bson.M) | 0.45 ms/op | 0.13 ms/op | 0.52 ms/op | 0 errors (WiredTiger) |
 | SQLite (embedded) | 10.03 ms/op | 0.10 ms/op (failures) | 0.10 ms/op | 10 081 SQLITE_BUSY / 10 155 (\~99.3% failure) |
 
-### C. Node.js / NestJS Cross-Validation (`poc/database/nestjs/`)
+### C. Node.js / NestJS Cross-Validation (`archives/poc/database/nestjs/`)
 
 | Database | WriteExecutionLog | ConcurrentWrite (32w) | FindWorkflowsByTriggerService | Errors |
 |---|---|---|---|---|

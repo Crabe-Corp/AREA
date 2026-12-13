@@ -1,7 +1,7 @@
 # ==============================================================================
 # AREA — MVP (Milestone 2)
 # ==============================================================================
-# Architecture inspirée de poc/infra/docker-infra-schema.drawio.png :
+# Architecture inspirée de archives/poc/infra/docker-infra-schema.drawio.png :
 # - 3 réseaux isolés : Solar_network, TauCeti_network, Epsilon_network
 # - Reverse Proxy Nginx unique + volume partagé /apk pour le client mobile
 # - Versions verrouillées (zéro tag :latest / :stable)
@@ -98,6 +98,9 @@ services:
       - HOOK_SECRET_ENCRYPTION_KEY=${HOOK_SECRET_ENCRYPTION_KEY:-}
       - HOOKS_SCHEDULER_ENABLED=${HOOKS_SCHEDULER_ENABLED:-true}
       - HOOKS_TICK_INTERVAL_SEC=${HOOKS_TICK_INTERVAL_SEC:-5.0}
+      - GOOGLE_CLIENT_ID=${GOOGLE_CLIENT_ID:-}
+      - GOOGLE_CLIENT_SECRET=${GOOGLE_CLIENT_SECRET:-}
+      - GOOGLE_REDIRECT_URI=${GOOGLE_REDIRECT_URI:-http://localhost:8081/login}
       - WORKER_QUEUE_NAME=${WORKER_QUEUE_NAME:-area:workflow:jobs}
       - WORKER_ASYNC_EXECUTION_ENABLED=${WORKER_ASYNC_EXECUTION_ENABLED:-true}
       - WORKER_ASYNC_API_DEFAULT=${WORKER_ASYNC_API_DEFAULT:-true}
@@ -276,7 +279,7 @@ services:
       start_period: 10s
 
 # ==============================================================================
-# Réseaux isolés (alignés sur poc/infra/docker-infra-schema.drawio.png)
+# Réseaux isolés (alignés sur archives/poc/infra/docker-infra-schema.drawio.png)
 # ==============================================================================
 networks:
   Solar_network:
