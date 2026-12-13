@@ -1,123 +1,123 @@
-# Documentation Technique - Client Web AREA (Solar · React)
+# Technical Documentation - AREA Web Client (Solar · React)
 
-> **État actuel** : application Web SPA fonctionnelle (`http://localhost:3000` en dev et via Docker/Nginx), connectée en temps réel aux endpoints FastAPI (Auth, Services OAuth2 / Clés API, Workflows, Hooks, Logs), avec fallback automatique sur base locale simulée (`mockDatabase.ts`) lorsque le backend ou un endpoint est indisponible.
+> **Current status**: functional SPA web application (`http://localhost:3000` in dev and via Docker/Nginx), connected in real time to the FastAPI backend endpoints (Auth, OAuth2 / API Key Services, Workflows, Hooks, Logs), with automatic fallback to a simulated local database (`mockDatabase.ts`) when the backend or an endpoint is unavailable.
 
 ---
 
-## 1. Vue d'ensemble & Architecture
+## 1. Overview & Architecture
 
-Le client Web est développé en **React 19 + TypeScript + Vite 8** sous `frontend/src/web/src/` et suit une architecture modulaire en 4 couches :
+The Web client is built with **React 19 + TypeScript + Vite 8** under `frontend/src/web/src/` and follows a modular 4-layer architecture:
 
-1. **Présentation (`features/`, `components/ui/`, `styles/`)** :
-   - Vues métier découpées par domaine (`auth/`, `dashboard/`, `builder/`, `routines/`, `explorer/`, `services/`, `settings/`, `legal/`, `help/`).
-   - Composants transverses (`AppFooter.tsx`, `StatusBadge.tsx`, `Icons.tsx`, fond animé WebGL `SunBackground.tsx` + `SunControls.tsx`).
-   - Design system CSS basé sur `styles/tokens.css` (variables sémantiques Clair/Sombre) et `styles/area.css`.
-2. **Navigation & Internationalisation (`lib/router.ts`, `i18n/`)** :
-   - Routeur SPA léger (`useSpaRouter`, History API) synchronisé avec les titres de page localisés.
-   - Dictionnaires JSON strictement typés **FR / EN** (`i18n/locales/fr.json`, `i18n/locales/en.json`), sans aucun texte d'interface codé en dur.
-3. **État applicatif (`App.tsx`)** :
-   - Orchestration centrale de la session utilisateur, du catalogue de services découvert, des routines, des journaux d'exécution, des préférences d'accessibilité (`solar_a11y_prefs`), du thème (`solar_theme`) et de la configuration du soleil 3D (`solar_sun_config`).
-   - Chargement paresseux (`React.lazy` + `Suspense`) de chaque vue pour limiter le bundle initial.
-4. **Données & Réseau (`lib/api/client.ts`, `types/api.ts`, `data/seedData.ts`, `data/mockDatabase.ts`)** :
-   - Client HTTP typé sur le contrat OpenAPI v3 avec injection automatique du Bearer JWT, rafraîchissement transparent sur `401` (`POST /api/v1/auth/refresh`), gestion du rate-limit `429 Retry-After` et consommation des callbacks OAuth2 (`consumeOAuthCallbackFromUrl`).
+1. **Presentation (`features/`, `components/ui/`, `styles/`)**:
+   - Domain-split feature views (`auth/`, `dashboard/`, `builder/`, `routines/`, `explorer/`, `services/`, `settings/`, `legal/`, `help/`).
+   - Shared UI components (`AppFooter.tsx`, `StatusBadge.tsx`, `Icons.tsx`, interactive WebGL sun backdrop `SunBackground.tsx` + `SunControls.tsx`).
+   - CSS design system based on `styles/tokens.css` (Light/Dark semantic tokens) and `styles/area.css`.
+2. **Routing & Internationalization (`lib/router.ts`, `i18n/`)**:
+   - Lightweight SPA router (`useSpaRouter`, History API) synchronized with localized page titles.
+   - Strictly typed **FR / EN** JSON dictionaries (`i18n/locales/fr.json`, `i18n/locales/en.json`), with zero hardcoded UI text.
+3. **Application State (`App.tsx`)**:
+   - Central orchestration for user session, discovered service catalog, routines, execution logs, accessibility preferences (`solar_a11y_prefs`), theme (`solar_theme`), and 3D sun configuration (`solar_sun_config`).
+   - Route-level lazy loading (`React.lazy` + `Suspense`) to keep the initial bundle small.
+4. **Data & Networking (`lib/api/client.ts`, `types/api.ts`, `data/seedData.ts`, `data/mockDatabase.ts`)**:
+   - Typed HTTP client aligned with the OpenAPI v3 contract, featuring automatic Bearer JWT injection, transparent `401` token refresh (`POST /api/v1/auth/refresh`), `429 Retry-After` rate-limit handling, and OAuth2 callback consumption (`consumeOAuthCallbackFromUrl`).
 
-Documents et schémas associés :
-- Choix technique : [choix-technique-react.md](choix-technique-react.md) · [PoC Web (`Technical_choice.md`)](../../poc/web/Technical_choice.md)
-- Charte graphique & Identité : [charte-identite-solar-web.md](brand/charte-identite-solar-web.md)
-- Schémas Draw.io : [Architecture Web](schemas/web-architecture.drawio) · [Parcours utilisateur](schemas/web-navigation-flow.drawio)
+Related documents and diagrams:
+- Technical choice: [choix-technique-react.md](choix-technique-react.md) · [Web PoC (`Technical_choice.md`)](../../poc/web/Technical_choice.md)
+- Brand & Design System: [charte-identite-solar-web.md](brand/charte-identite-solar-web.md)
+- Draw.io diagrams: [Web Architecture](schemas/web-architecture.drawio) · [User Navigation Flow](schemas/web-navigation-flow.drawio)
 
 ```mermaid
 flowchart TB
-  UI["1. Présentation (features/, components/ui/, styles/, i18n/)"] --> State["2. État & Routage (App.tsx, lib/router.ts)"]
-  State --> Client["3. Client HTTP & Fallback (client.ts, types/api.ts, mockDatabase.ts)"]
-  Client --> API["Backend FastAPI (/about.json, /api/v1/auth, /services, /workflows)"]
+  UI["1. Presentation (features/, components/ui/, styles/, i18n/)"] --> State["2. State & Routing (App.tsx, lib/router.ts)"]
+  State --> Client["3. HTTP Client & Fallback (client.ts, types/api.ts, mockDatabase.ts)"]
+  Client --> API["FastAPI Backend (/about.json, /api/v1/auth, /services, /workflows)"]
 ```
 
 ```mermaid
 flowchart LR
-  Login["/login · /register"] --> Home["/ Accueil (Soleil 3D)"]
-  Home --> Services["/services (OAuth2 & Clés API)"]
+  Login["/login · /register"] --> Home["/ Home (3D Sun)"]
+  Home --> Services["/services (OAuth2 & API Keys)"]
   Home --> Studio["/builder (Trigger → IF/ELSE → REActions)"]
-  Home --> Routines["/routines (Journaux, Dry-run, Hook)"]
-  Home --> Explorer["/explorer (Modèles)"]
+  Home --> Routines["/routines (Logs, Dry-run, Hook)"]
+  Home --> Explorer["/explorer (Templates)"]
   Home --> Settings["/settings · /accessibilite · /cgu · /aide"]
 ```
 
-### Mode Réel vs Fallback hors-ligne
-- **Mode Réel (`live-db` / `live-seed`)** : dès que le backend répond sur `/health`, `/about.json` et `/api/v1/...`, le client utilise les données PostgreSQL réelles et expose dans le Studio uniquement les services découverts sur `/about.json` (actuellement `github` et `discord`).
-- **Fallback local (`offline` / `501`)** : si le backend est injoignable (erreur réseau) ou qu'un endpoint renvoie `501 Not Implemented` / `404`, `shouldFallbackToMockDb()` bascule de manière transparente sur `mockDatabase.ts` (persisté en `localStorage`) afin de garder l'interface testable hors-ligne. Les erreurs métier ou de configuration (`400`, `401`, `422`, `503`) remontent directement à l'utilisateur.
+### Live Mode vs Offline Fallback
+- **Live Mode (`live-db` / `live-seed`)**: whenever the backend responds on `/health`, `/about.json`, and `/api/v1/...`, the client uses real PostgreSQL data and exposes in the Studio only the services discovered via `/about.json` (currently `github` and `discord`).
+- **Local Fallback (`offline` / `501`)**: if the backend is unreachable (network error) or an endpoint returns `501 Not Implemented` / `404`, `shouldFallbackToMockDb()` transparently falls back to `mockDatabase.ts` (persisted in `localStorage`) so the UI remains testable offline. Business or configuration errors (`400`, `401`, `422`, `503`) are surfaced directly to the user.
 
 ---
 
-## 2. Parcours, Routes & Écrans implémentés
+## 2. User Flows, Routes & Implemented Views
 
-| Route | Fichier | Rôle |
+| Route | File | Role |
 |---|---|---|
-| `/login`, `/verify-email` | `features/auth/LoginPage.tsx` | Connexion e-mail/mot de passe, gestion `429 Retry-After`, validation d'e-mail via token (`?token=`), boutons OIDC Google / GitHub. |
-| `/register` | `features/auth/RegisterPage.tsx` | Création de compte, acceptation CGU/RGPD, renvoi d'e-mail de vérification (`resend-verification`), boutons OIDC. |
-| `/` (`/accueil`) | `features/dashboard/HomeView.tsx` | Accueil minimaliste avec fond Soleil 3D interactif, accès rapide au Studio et suivi des routines actives / dernières exécutions. |
-| `/builder` (`/studio`) | `features/builder/WorkflowStudioView.tsx`, `FlowNodes.tsx` | Studio visuel React Flow (`@xyflow/react`) : Trigger, Condition IF/ELSE, REActions multi-étapes, interpolation `{{ trigger.* }}`, test `dry-run` et sauvegarde. |
-| `/routines` | `features/routines/RoutinesView.tsx` | Liste et filtres (Toutes / Actives / En pause), activation/pause, suppression confirmée en 2 étapes, panneau **Activité** (Journaux, Exécuter, Dry-run, Diagnostic) et onglet **Hook** (`poll` / `webhook`, sondage manuel, rotation secret HMAC). |
-| `/explorer` | `features/explorer/ExplorerView.tsx` | Catalogue de modèles prêts à l'emploi adoptables en un clic. |
-| `/services` | `features/services/ServicesView.tsx`, `OAuthConfigForm.tsx`, `ApiKeyConfigForm.tsx` | État des intégrations (`GET /api/v1/services`), flux OAuth2 (`Connecter` / `Déconnecter`), configuration dynamique de providers OAuth2 (`PUT /oauth-config` + ajout de services personnalisés), et saisie de clés API/bot (ex. Discord Webhook URL / Bot Token). |
-| `/settings` (`/parametres`) | `features/settings/SettingsView.tsx` | Profil utilisateur (`/auth/me`), préférences d'affichage, état de synchronisation serveur et outils RGPD (export / réinitialisation). |
-| `/accessibilite` | `features/legal/AccessibilityView.tsx` | Réglages WCAG 2.1 AA persistés : taille du texte (`100 %`, `115 %`, `130 %`), contraste renforcé, réduction des animations, mode simplifié et déclaration de conformité. |
-| `/cgu`, `/confidentialite` | `features/legal/LegalView.tsx` | Mentions légales, Conditions Générales d'Utilisation et registre des traitements RGPD. |
-| `/aide` | `features/help/HelpView.tsx` | Diagnostic serveur (`/health`, `/about.json`), latence et variables disponibles. |
+| `/login`, `/verify-email` | `features/auth/LoginPage.tsx` | Email/password sign-in, `429 Retry-After` handling, email verification via token (`?token=`), Google / GitHub OIDC buttons. |
+| `/register` | `features/auth/RegisterPage.tsx` | Account creation, Terms/GDPR consent, verification email resend (`resend-verification`), OIDC buttons. |
+| `/` (`/accueil`) | `features/dashboard/HomeView.tsx` | Minimalist home screen with interactive 3D Sun backdrop, quick Studio access, and active routines / recent executions summary. |
+| `/builder` (`/studio`) | `features/builder/WorkflowStudioView.tsx`, `FlowNodes.tsx` | Visual React Flow studio (`@xyflow/react`): Trigger, IF/ELSE Condition, chained REActions, `{{ trigger.* }}` interpolation, `dry-run` testing, and saving. |
+| `/routines` | `features/routines/RoutinesView.tsx` | Routine list & filters (All / Active / Paused), enable/pause toggle, 2-step delete confirmation, **Activity** panel (Logs, Execute, Dry-run, Diagnostics), and **Hook** tab (`poll` / `webhook`, manual poll, HMAC secret rotation). |
+| `/explorer` | `features/explorer/ExplorerView.tsx` | Ready-to-use workflow templates adoptable in one click. |
+| `/services` | `features/services/ServicesView.tsx`, `OAuthConfigForm.tsx`, `ApiKeyConfigForm.tsx` | Integration status (`GET /api/v1/services`), OAuth2 connect/disconnect flow, dynamic OAuth2 provider configuration (`PUT /oauth-config` + custom services), and API key / bot credentials input (e.g. Discord Webhook URL / Bot Token). |
+| `/settings` (`/parametres`) | `features/settings/SettingsView.tsx` | User profile (`/auth/me`), display preferences, server sync status, and GDPR tools (export / reset). |
+| `/accessibilite` | `features/legal/AccessibilityView.tsx` | Persisted WCAG 2.1 AA preferences: text scale (`100%`, `115%`, `130%`), reinforced contrast, reduced motion, simplified mode, and accessibility statement. |
+| `/cgu`, `/confidentialite` | `features/legal/LegalView.tsx` | Legal notice, Terms of Service, and GDPR data processing register. |
+| `/aide` | `features/help/HelpView.tsx` | Server diagnostics (`/health`, `/about.json`), latency, and available variables. |
 
 ---
 
-## 3. Workflow Builder Visuel (MVP-18)
+## 3. Visual Workflow Builder (MVP-18)
 
-Le Studio (`/builder`) repose sur **`@xyflow/react` v13** et permet de construire des automatisations complètes entre **GitHub** et **Discord** (ainsi que tout futur service exposé par `/about.json`) :
+The Studio (`/builder`) is powered by **`@xyflow/react` v13** and lets users build end-to-end automations between **GitHub** and **Discord** (as well as any future service exposed by `/about.json`):
 
-- **Nœud Trigger (1 par AREA)** : sélection du service et de l'action (`github.pull_request_opened`, `github.issue_created`, `discord.new_message`), configuration cible (`owner/repo` ou `channel_id`).
-- **Nœud Condition IF / ELSE (optionnel)** : sélection dynamique d'un champ issu du déclencheur (`trigger.branch`, `trigger.repo`, `trigger.title`, `trigger.content`, etc.), opérateur (`eq`, `neq`, `contains`, `not_contains`, `gt`, `lt`, `exists`, `is_empty`) et deux sorties distinctes **THEN** (`ALORS`) et **ELSE** (`SINON`).
-- **Nœuds REActions (chaînage linéaire ou par branche)** :
-  - `github.create_issue` (`owner/repo`, titre).
-  - `github.comment_pr_or_issue` (`owner/repo#numero`, commentaire).
-  - `discord.send_message` (`channel_id` ou `https://discord.com/api/webhooks/...`, contenu).
-- **Variables dynamiques `{{ key }}`** : pastilles cliquables dans le tiroir de configuration insérant les clés de sortie du Trigger (`{{ trigger.title }}`, `{{ trigger.author }}`, `{{ trigger.url }}`, etc.).
-- **Validation & Test** : bouton **Tester** (`POST /api/v1/workflows/preflight` + `dry-run` local/serveur) et bouton **Enregistrer / Mettre à jour** (`POST /api/v1/workflows` ou `PATCH /api/v1/workflows/{id}`).
+- **Trigger Node (1 per AREA)**: service and action selector (`github.pull_request_opened`, `github.issue_created`, `discord.new_message`) with target configuration (`owner/repo` or `channel_id`).
+- **IF / ELSE Condition Node (optional)**: dynamic field selector derived from the trigger outputs (`trigger.branch`, `trigger.repo`, `trigger.title`, `trigger.content`, etc.), operator (`eq`, `neq`, `contains`, `not_contains`, `gt`, `lt`, `exists`, `is_empty`), and two distinct outputs: **THEN** and **ELSE**.
+- **REAction Nodes (linear or branch-based chaining)**:
+  - `github.create_issue` (`owner/repo`, title).
+  - `github.comment_pr_or_issue` (`owner/repo#number`, comment body).
+  - `discord.send_message` (`channel_id` or `https://discord.com/api/webhooks/...`, message content).
+- **Dynamic `{{ key }}` Tokens**: clickable chips in the configuration drawer that insert trigger output variables (`{{ trigger.title }}`, `{{ trigger.author }}`, `{{ trigger.url }}`, etc.).
+- **Validation & Testing**: **Test** button (`POST /api/v1/workflows/preflight` + `dry-run`) and **Save / Update** button (`POST /api/v1/workflows` or `PATCH /api/v1/workflows/{id}`).
 
 ---
 
-## 4. Intégration Backend (Contrat OpenAPI v3)
+## 4. Backend Integration (OpenAPI v3 Contract)
 
-### Endpoints branchés et opérationnels
-- **Discovery & Santé** : `GET /health`, `GET /about.json` (services, actions, réactions).
-- **Authentification** : `POST /api/v1/auth/register`, `POST /api/v1/auth/verify`, `POST /api/v1/auth/resend-verification`, `POST /api/v1/auth/login`, `POST /api/v1/auth/refresh`, `GET /api/v1/auth/me`, `POST /api/v1/auth/logout`.
-- **OIDC Google (MVP-08)** : `GET /api/v1/auth/oidc/google/authorize`, `GET /api/v1/auth/oidc/google` *(nécessite `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` et `GOOGLE_REDIRECT_URI=http://localhost:3000/login` dans `.env`)*.
-- **Services & OAuth2 (MVP-09)** :
+### Connected & Operational Endpoints
+- **Discovery & Health**: `GET /health`, `GET /about.json` (services, actions, reactions).
+- **Authentication**: `POST /api/v1/auth/register`, `POST /api/v1/auth/verify`, `POST /api/v1/auth/resend-verification`, `POST /api/v1/auth/login`, `POST /api/v1/auth/refresh`, `GET /api/v1/auth/me`, `POST /api/v1/auth/logout`.
+- **Google OIDC (MVP-08)**: `GET /api/v1/auth/oidc/google/authorize`, `GET /api/v1/auth/oidc/google` *(requires `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, and `GOOGLE_REDIRECT_URI=http://localhost:3000/login` in `.env`)*.
+- **Services & OAuth2 (MVP-09)**:
   - `GET /api/v1/services`, `GET /api/v1/services/{service}/authorize`, `GET /api/v1/services/{service}/callback`, `DELETE /api/v1/services/{service}`.
   - `GET /api/v1/services/{service}/oauth-config`, `PUT /api/v1/services/{service}/oauth-config`.
-  - `POST /api/v1/services/{service}/credentials` (clés API / Bot Token / Webhook URL).
-- **Workflows & Hooks (MVP-10 / MVP-11)** : `GET/POST /api/v1/workflows`, `PATCH/DELETE /api/v1/workflows/{id}`, `POST /api/v1/workflows/{id}/toggle`, `POST /api/v1/workflows/{id}/dry-run`, `POST /api/v1/workflows/{id}/execute`, `POST /api/v1/workflows/preflight`, `POST /api/v1/workflows/{id}/preflight`, `GET /api/v1/workflows/{id}/logs`, `GET/PATCH /api/v1/workflows/{id}/hook`, `POST /api/v1/workflows/{id}/hook/poll-now`, `POST /api/v1/workflows/{id}/hook/rotate-secret`.
+  - `POST /api/v1/services/{service}/credentials` (API keys / Bot Token / Webhook URL).
+- **Workflows & Hooks (MVP-10 / MVP-11)**: `GET/POST /api/v1/workflows`, `PATCH/DELETE /api/v1/workflows/{id}`, `POST /api/v1/workflows/{id}/toggle`, `POST /api/v1/workflows/{id}/dry-run`, `POST /api/v1/workflows/{id}/execute`, `POST /api/v1/workflows/preflight`, `POST /api/v1/workflows/{id}/preflight`, `GET /api/v1/workflows/{id}/logs`, `GET/PATCH /api/v1/workflows/{id}/hook`, `POST /api/v1/workflows/{id}/hook/poll-now`, `POST /api/v1/workflows/{id}/hook/rotate-secret`.
 
-### Endpoint en attente côté backend
-- `GET /api/v1/auth/oidc/github/authorize` & `GET /api/v1/auth/oidc/github` : prêts côté client, renvoient `501 Not Implemented` côté backend (`backend/src/routes/auth.py`).
+### Pending Backend Endpoint
+- `GET /api/v1/auth/oidc/github/authorize` & `GET /api/v1/auth/oidc/github`: wired on the client side, currently returning `501 Not Implemented` on the backend (`backend/src/routes/auth.py`).
 
 ---
 
-## 5. Identité Visuelle, Accessibilité & i18n
+## 5. Visual Identity, Accessibility & i18n
 
-Voir la charte complète dans [charte-identite-solar-web.md](brand/charte-identite-solar-web.md).
+See the full design specification in [charte-identite-solar-web.md](brand/charte-identite-solar-web.md).
 
-- **Identité Solar & Fond 3D** : thème sombre par défaut avec bascule Clair/Sombre (`tokens.css`) et soleil 3D WebGL interactif sur la page d'accueil (`Three.js` dans `SunBackground.tsx` + panneau `SunControls.tsx` avec presets, vitesse de rotation et intensité).
-- **Accessibilité WCAG 2.1 AA** :
-  - Lien d'évitement `.skip-link`, hiérarchie `<h1>` présente sur toutes les vues (`.sr-only` dans le Studio), région `aria-live="polite"` dans `App.tsx` pour les actions sur les routines.
-  - Navigation clavier complète (`Escape` pour fermer popovers/tiroirs, `ArrowUp`/`ArrowDown`/`Home`/`End` dans le menu du Studio, `ArrowLeft`/`ArrowRight` sur les onglets ARIA de `LegalView` et `RoutinesView`).
-  - Cibles tactiles `>= 44px`, confirmation en 2 étapes avant suppression d'une routine, palette de statuts adaptée aux daltoniens (`StatusBadge.tsx` : icône + texte + contraste AA), et mise à l'échelle par `font-size` racine (`115 %` / `130 %`) sans casser les coordonnées React Flow.
-- **Internationalisation (i18n)** : bascule instantanée **FR ↔ EN** persistée (`LanguageSwitchButton`), pilotée à 100 % par `fr.json` et `en.json`.
+- **Solar Identity & 3D Backdrop**: dark theme by default with Light/Dark toggle (`tokens.css`) and interactive WebGL 3D sun on the home page (`Three.js` in `SunBackground.tsx` + `SunControls.tsx` panel with presets, rotation speed, and glow intensity).
+- **WCAG 2.1 AA Accessibility**:
+  - `.skip-link` skip navigation, `<h1>` heading present on every view (`.sr-only` in Studio), `aria-live="polite"` status region in `App.tsx` for routine actions.
+  - Full keyboard navigation (`Escape` closes popovers/drawers, `ArrowUp`/`ArrowDown`/`Home`/`End` in Studio menu, `ArrowLeft`/`ArrowRight` on ARIA `tablist` controls in `LegalView` and `RoutinesView`).
+  - Touch targets `>= 44px`, 2-step delete confirmation for routines, colorblind-safe status palette (`StatusBadge.tsx`: icon + text + AA contrast), and root `font-size` text scaling (`115%` / `130%`) without CSS `zoom` breaking React Flow coordinates.
+- **Internationalization (i18n)**: instant persisted **FR ↔ EN** switching (`LanguageSwitchButton`), 100% driven by `fr.json` and `en.json`.
 
 ---
 
 ## 6. Build, Docker & Tests
 
-- **Runtime & Conteneur** (`frontend/src/web/Dockerfile` & `nginx.conf`) :
-  - Stage build : `node:22.13.0-alpine3.21` (`npm ci && npm run build`).
-  - Stage production : `nginx:1.27.3-alpine` servant le build SPA sur le port `80` (mappé sur `http://localhost:3000` via `docker-compose.yml`).
-- **Commandes de vérification locale** :
+- **Runtime & Container** (`frontend/src/web/Dockerfile` & `nginx.conf`):
+  - Build stage: `node:22.13.0-alpine3.21` (`npm ci && npm run build`).
+  - Production stage: `nginx:1.27.3-alpine` serving the SPA bundle on port `80` (mapped to `http://localhost:3000` in `docker-compose.yml`).
+- **Local verification commands**:
   ```bash
   cd frontend/src/web
   npm run typecheck   # tsc --noEmit
@@ -125,6 +125,6 @@ Voir la charte complète dans [charte-identite-solar-web.md](brand/charte-identi
   npm run test        # vitest run
   npm run build       # tsc -b && vite build
   ```
-- **Suite de tests (`12/12` tests Vitest)** :
-  - `src/lib/api/client.test.ts` (`7` tests) : contrats HTTP, gestion des headers JWT, erreurs API et fallbacks.
-  - `src/lib/crabeapi/crabeApiClient.test.ts` (`5` tests) : client CrabeAPI et passerelle d'état.
+- **Test suite (`12/12` Vitest tests)**:
+  - `src/lib/api/client.test.ts` (`7` tests): HTTP contracts, JWT header injection, API error handling, and fallbacks.
+  - `src/lib/crabeapi/crabeApiClient.test.ts` (`5` tests): CrabeAPI client and state bridge.
