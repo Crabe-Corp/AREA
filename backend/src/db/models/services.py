@@ -15,7 +15,10 @@ class Service(Base):
 
     __tablename__ = "services"
     __table_args__ = (
-        CheckConstraint("auth_type IN ('oauth2', 'api_key')", name="services_auth_type_check"),
+        CheckConstraint(
+            "auth_type IN ('oauth2', 'api_key', 'none')",
+            name="services_auth_type_check",
+        ),
     )
 
     id: Mapped[UUID] = mapped_column(
@@ -26,19 +29,13 @@ class Service(Base):
     name: Mapped[str] = mapped_column(Text, unique=True, nullable=False)
     display_name: Mapped[str] = mapped_column(Text, nullable=False)
     auth_type: Mapped[str] = mapped_column(Text, nullable=False)
-    is_enabled: Mapped[bool] = mapped_column(
-        Boolean, nullable=False, server_default=text("true")
-    )
+    is_enabled: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default=text("true"))
     service_metadata: Mapped[dict[str, Any]] = mapped_column(
         "metadata", JSONB, nullable=False, server_default=text("'{}'::jsonb")
     )
-    created_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), nullable=False, server_default=text("now()")
-    )
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=text("now()"))
 
-    oauth_tokens: Mapped[list["OAuthToken"]] = relationship(
-        back_populates="service", cascade="all, delete-orphan"
-    )
+    oauth_tokens: Mapped[list["OAuthToken"]] = relationship(back_populates="service", cascade="all, delete-orphan")
 
 
 class OAuthToken(Base):
@@ -68,11 +65,7 @@ class OAuthToken(Base):
     scopes: Mapped[str | None] = mapped_column(Text, nullable=True)
     expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     revoked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
-    created_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), nullable=False, server_default=text("now()")
-    )
-    updated_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), nullable=False, server_default=text("now()")
-    )
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=text("now()"))
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=text("now()"))
 
     service: Mapped["Service"] = relationship(back_populates="oauth_tokens")

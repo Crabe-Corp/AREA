@@ -21,6 +21,7 @@ jobs:
       POSTGRES_PASSWORD: ci_ephemeral_password
       POSTGRES_DB: ci_area_db
       JWT_SECRET: ci_ephemeral_jwt_secret
+      INTERNAL_SERVICE_SECRET: ci_ephemeral_internal_secret
     steps:
       - name: Checkout repository
         uses: actions/checkout@v5
@@ -28,23 +29,18 @@ jobs:
       - name: Validate docker-compose.yml syntax
         run: docker compose config --quiet
 
-      - name: Build API image
-        run: docker compose build api
-
-      - name: Build Web image (if ./web/package.json exists)
-        run: |
-          if [ -f "web/package.json" ]; then
-            docker compose build client_web
-          else
-            echo "./web/package.json non encore présent — build client_web ignoré pour le moment."
-          fi
+      - name: Build API, connector and Web images
+        run: docker compose build api svc_discord svc_github client_web
 
       - name: Start stack & smoke test API
         run: |
-          docker compose up -d --wait postgres redis api
-          curl -sf http://localhost:8080/about.json | head -c 300
+          docker compose up -d --wait postgres redis svc_discord svc_github api
+          ABOUT_JSON=$(curl -sf http://localhost:8080/about.json)
+          echo "$ABOUT_JSON" | head -c 600
           echo ""
-          echo "Stack démarrée et /about.json répond 200 OK."
+          echo "$ABOUT_JSON" | grep -q '"discord"'
+          echo "$ABOUT_JSON" | grep -q '"github"'
+          echo "Stack démarrée et /about.json expose bien discord et github."
 
       - name: Show logs on failure
         if: failure()
@@ -63,6 +59,7 @@ jobs:
       POSTGRES_PASSWORD: ci_ephemeral_password
       POSTGRES_DB: ci_area_db
       JWT_SECRET: ci_ephemeral_jwt_secret
+      INTERNAL_SERVICE_SECRET: ci_ephemeral_internal_secret
     steps:
       - name: Checkout repository
         uses: actions/checkout@v5
@@ -74,7 +71,7 @@ jobs:
             echo "exists=true" >> "$GITHUB_OUTPUT"
           else
             echo "exists=false" >> "$GITHUB_OUTPUT"
-            echo "./mobile/pubspec.yaml non encore présent — build APK ignoré pour le moment."
+            echo "::notice title=Skipped::./mobile/pubspec.yaml non encore présent — build APK ignoré pour le moment."
           fi
 
       - name: Build & run Flutter APK builder container
@@ -105,3 +102,10 @@ jobs:
       - name: Cleanup mobile containers & volumes
         if: always() && steps.check_mobile.outputs.exists == 'true'
         run: docker compose --profile mobile down -v
+
+  summary:
+    if: always()
+    needs: [check-docker-build, check-apk-compilation]
+    uses: ./.github/workflows/_summary.yml
+    with:
+      results: ${{ toJSON(needs) }}

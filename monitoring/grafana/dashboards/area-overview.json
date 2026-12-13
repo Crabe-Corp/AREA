@@ -1,0 +1,614 @@
+{
+  "uid": "area-bdd-overview",
+  "title": "AREA — Métriques BDD Complètes",
+  "description": "Observabilité métier complète sur PostgreSQL : KPIs, Utilisateurs & Auth, Workflows & Réactions, Services OAuth, Hooks autonomes, Exécutions & Performance.",
+  "tags": ["area", "postgres", "bdd"],
+  "timezone": "browser",
+  "schemaVersion": 39,
+  "version": 2,
+  "refresh": "30s",
+  "time": {
+    "from": "now-7d",
+    "to": "now"
+  },
+  "panels": [
+    {
+      "id": 100,
+      "type": "row",
+      "title": "Vue d'ensemble & KPIs",
+      "gridPos": { "x": 0, "y": 0, "w": 24, "h": 1 },
+      "collapsed": false
+    },
+    {
+      "id": 1,
+      "type": "stat",
+      "title": "Total Utilisateurs",
+      "gridPos": { "x": 0, "y": 1, "w": 4, "h": 4 },
+      "datasource": { "type": "postgres", "uid": "area-postgres" },
+      "targets": [
+        {
+          "refId": "A",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "SELECT COUNT(*) AS \"Utilisateurs\" FROM users;"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "color": { "mode": "thresholds" },
+          "thresholds": { "mode": "absolute", "steps": [{ "color": "blue", "value": null }] }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 2,
+      "type": "stat",
+      "title": "Utilisateurs Vérifiés",
+      "gridPos": { "x": 4, "y": 1, "w": 4, "h": 4 },
+      "datasource": { "type": "postgres", "uid": "area-postgres" },
+      "targets": [
+        {
+          "refId": "A",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "SELECT COUNT(*) FILTER (WHERE is_verified AND is_active) AS \"Vérifiés & Actifs\" FROM users;"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "color": { "mode": "thresholds" },
+          "thresholds": { "mode": "absolute", "steps": [{ "color": "green", "value": null }] }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 3,
+      "type": "stat",
+      "title": "Moy. Workflows / Utilisateur",
+      "gridPos": { "x": 8, "y": 1, "w": 4, "h": 4 },
+      "datasource": { "type": "postgres", "uid": "area-postgres" },
+      "targets": [
+        {
+          "refId": "A",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "SELECT COALESCE(ROUND(COUNT(a.id)::numeric / NULLIF(COUNT(DISTINCT u.id), 0), 2), 0) AS \"Workflows / User\" FROM users u LEFT JOIN areas a ON a.user_id = u.id;"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "color": { "mode": "thresholds" },
+          "thresholds": { "mode": "absolute", "steps": [{ "color": "super-light-blue", "value": null }] }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 4,
+      "type": "stat",
+      "title": "Workflows (AREAs) Actifs",
+      "gridPos": { "x": 12, "y": 1, "w": 4, "h": 4 },
+      "datasource": { "type": "postgres", "uid": "area-postgres" },
+      "targets": [
+        {
+          "refId": "A",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "SELECT COUNT(*) FILTER (WHERE enabled) AS \"AREAs actifs\" FROM areas;"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "color": { "mode": "thresholds" },
+          "thresholds": { "mode": "absolute", "steps": [{ "color": "purple", "value": null }] }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 5,
+      "type": "stat",
+      "title": "Total Réactions Configurées",
+      "gridPos": { "x": 16, "y": 1, "w": 4, "h": 4 },
+      "datasource": { "type": "postgres", "uid": "area-postgres" },
+      "targets": [
+        {
+          "refId": "A",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "SELECT COALESCE(SUM(COALESCE(jsonb_array_length(reactions), 0) + COALESCE(jsonb_array_length(condition->'then_reactions'), 0) + COALESCE(jsonb_array_length(condition->'else_reactions'), 0)), 0) AS \"Réactions\" FROM areas;"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "color": { "mode": "thresholds" },
+          "thresholds": { "mode": "absolute", "steps": [{ "color": "orange", "value": null }] }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 6,
+      "type": "gauge",
+      "title": "Taux de Succès Exécutions",
+      "gridPos": { "x": 20, "y": 1, "w": 4, "h": 4 },
+      "datasource": { "type": "postgres", "uid": "area-postgres" },
+      "targets": [
+        {
+          "refId": "A",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "SELECT COALESCE(ROUND(100.0 * COUNT(*) FILTER (WHERE status = 'ok') / NULLIF(COUNT(*) FILTER (WHERE status IN ('ok', 'err')), 0), 1), 0) AS \"Succès (%)\" FROM execution_logs;"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "min": 0,
+          "max": 100,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "red", "value": null },
+              { "color": "orange", "value": 70 },
+              { "color": "green", "value": 90 }
+            ]
+          }
+        },
+        "overrides": []
+      }
+    },
+
+    {
+      "id": 101,
+      "type": "row",
+      "title": "Utilisateurs, Authentification & Sessions",
+      "gridPos": { "x": 0, "y": 5, "w": 24, "h": 1 },
+      "collapsed": false
+    },
+    {
+      "id": 7,
+      "type": "timeseries",
+      "title": "Inscriptions utilisateurs dans le temps",
+      "gridPos": { "x": 0, "y": 6, "w": 10, "h": 7 },
+      "datasource": { "type": "postgres", "uid": "area-postgres" },
+      "targets": [
+        {
+          "refId": "A",
+          "format": "time_series",
+          "rawQuery": true,
+          "rawSql": "SELECT $__timeGroupAlias(created_at, $__interval), COUNT(*) AS \"Nouveaux utilisateurs\" FROM users WHERE $__timeFilter(created_at) GROUP BY 1 ORDER BY 1;"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "custom": { "drawStyle": "bars", "fillOpacity": 60 }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 8,
+      "type": "piechart",
+      "title": "Répartition par Locale & Rôle",
+      "gridPos": { "x": 10, "y": 6, "w": 7, "h": 7 },
+      "datasource": { "type": "postgres", "uid": "area-postgres" },
+      "targets": [
+        {
+          "refId": "A",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "SELECT locale || ' (' || role || ')' AS \"Segment\", COUNT(*) AS \"Utilisateurs\" FROM users GROUP BY 1 ORDER BY 2 DESC;"
+        }
+      ],
+      "options": { "pieType": "donut", "legend": { "displayMode": "list", "placement": "bottom" } }
+    },
+    {
+      "id": 9,
+      "type": "piechart",
+      "title": "Méthodes d'authentification (Local vs OIDC)",
+      "gridPos": { "x": 17, "y": 6, "w": 7, "h": 7 },
+      "datasource": { "type": "postgres", "uid": "area-postgres" },
+      "targets": [
+        {
+          "refId": "A",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "SELECT COALESCE(o.provider, 'local') AS \"Méthode\", COUNT(DISTINCT u.id) AS \"Utilisateurs\" FROM users u LEFT JOIN oidc_accounts o ON o.user_id = u.id GROUP BY 1 ORDER BY 2 DESC;"
+        }
+      ],
+      "options": { "pieType": "pie", "legend": { "displayMode": "list", "placement": "bottom" } }
+    },
+    {
+      "id": 10,
+      "type": "bargauge",
+      "title": "État des Sessions & Tokens de vérification",
+      "gridPos": { "x": 0, "y": 13, "w": 10, "h": 7 },
+      "datasource": { "type": "postgres", "uid": "area-postgres" },
+      "targets": [
+        {
+          "refId": "A",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "SELECT 'Sessions actives' AS \"Métrique\", COUNT(*) AS \"Total\" FROM user_sessions WHERE revoked_at IS NULL AND expires_at > now() UNION ALL SELECT 'Sessions expirées/révoquées', COUNT(*) FROM user_sessions WHERE revoked_at IS NOT NULL OR expires_at <= now() UNION ALL SELECT 'Tokens vérif. en attente', COUNT(*) FROM email_verification_tokens WHERE used_at IS NULL AND expires_at > now();"
+        }
+      ],
+      "options": { "orientation": "horizontal", "displayMode": "gradient" }
+    },
+    {
+      "id": 11,
+      "type": "table",
+      "title": "Détail par Utilisateur (Workflows, Réactions, OAuth, Exécutions)",
+      "gridPos": { "x": 10, "y": 13, "w": 14, "h": 7 },
+      "datasource": { "type": "postgres", "uid": "area-postgres" },
+      "targets": [
+        {
+          "refId": "A",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "WITH area_stats AS (SELECT user_id, COUNT(*) AS nb_areas, COUNT(*) FILTER (WHERE enabled) AS active_areas, COALESCE(SUM(COALESCE(jsonb_array_length(reactions), 0) + COALESCE(jsonb_array_length(condition->'then_reactions'), 0) + COALESCE(jsonb_array_length(condition->'else_reactions'), 0)), 0) AS nb_reactions FROM areas GROUP BY user_id), oauth_stats AS (SELECT user_id, COUNT(DISTINCT service_id) FILTER (WHERE revoked_at IS NULL AND (expires_at IS NULL OR expires_at > now())) AS connected_services FROM oauth_tokens GROUP BY user_id), exec_stats AS (SELECT a.user_id, COUNT(l.id) AS nb_execs FROM execution_logs l JOIN areas a ON a.id = l.area_id GROUP BY a.user_id) SELECT u.email AS \"Utilisateur\", u.role AS \"Rôle\", u.is_verified AS \"Vérifié\", COALESCE(ast.nb_areas, 0) AS \"Workflows\", COALESCE(ast.active_areas, 0) AS \"Actifs\", COALESCE(ast.nb_reactions, 0) AS \"Réactions\", COALESCE(ROUND(ast.nb_reactions::numeric / NULLIF(ast.nb_areas, 0), 2), 0) AS \"Moy. Réact/WF\", COALESCE(os.connected_services, 0) AS \"Services OAuth\", COALESCE(es.nb_execs, 0) AS \"Exécutions\" FROM users u LEFT JOIN area_stats ast ON ast.user_id = u.id LEFT JOIN oauth_stats os ON os.user_id = u.id LEFT JOIN exec_stats es ON es.user_id = u.id ORDER BY \"Workflows\" DESC, \"Réactions\" DESC;"
+        }
+      ]
+    },
+
+    {
+      "id": 102,
+      "type": "row",
+      "title": "Workflows (AREAs) & Réactions",
+      "gridPos": { "x": 0, "y": 20, "w": 24, "h": 1 },
+      "collapsed": false
+    },
+    {
+      "id": 12,
+      "type": "barchart",
+      "title": "Top Triggers utilisés (Service · Action)",
+      "gridPos": { "x": 0, "y": 21, "w": 8, "h": 8 },
+      "datasource": { "type": "postgres", "uid": "area-postgres" },
+      "targets": [
+        {
+          "refId": "A",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "SELECT COALESCE(trigger->>'service', 'inconnu') || ' · ' || COALESCE(trigger->>'action', '?') AS \"Trigger\", COUNT(*) AS \"Workflows\" FROM areas GROUP BY 1 ORDER BY 2 DESC LIMIT 15;"
+        }
+      ]
+    },
+    {
+      "id": 13,
+      "type": "barchart",
+      "title": "Réactions configurées par Service",
+      "gridPos": { "x": 8, "y": 21, "w": 8, "h": 8 },
+      "datasource": { "type": "postgres", "uid": "area-postgres" },
+      "targets": [
+        {
+          "refId": "A",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "WITH all_reactions AS (SELECT jsonb_array_elements(reactions) AS r FROM areas UNION ALL SELECT jsonb_array_elements(condition->'then_reactions') AS r FROM areas WHERE condition ? 'then_reactions' UNION ALL SELECT jsonb_array_elements(condition->'else_reactions') AS r FROM areas WHERE condition ? 'else_reactions') SELECT COALESCE(r->>'service', 'inconnu') AS \"Service\", COUNT(*) AS \"Nb Réactions\" FROM all_reactions GROUP BY 1 ORDER BY 2 DESC;"
+        }
+      ]
+    },
+    {
+      "id": 14,
+      "type": "bargauge",
+      "title": "Top Actions de Réaction (Service · Réaction)",
+      "gridPos": { "x": 16, "y": 21, "w": 8, "h": 8 },
+      "datasource": { "type": "postgres", "uid": "area-postgres" },
+      "targets": [
+        {
+          "refId": "A",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "WITH all_reactions AS (SELECT jsonb_array_elements(reactions) AS r FROM areas UNION ALL SELECT jsonb_array_elements(condition->'then_reactions') AS r FROM areas WHERE condition ? 'then_reactions' UNION ALL SELECT jsonb_array_elements(condition->'else_reactions') AS r FROM areas WHERE condition ? 'else_reactions') SELECT COALESCE(r->>'service', '?') || ' · ' || COALESCE(r->>'reaction', '?') AS \"Réaction\", COUNT(*) AS \"Utilisations\" FROM all_reactions GROUP BY 1 ORDER BY 2 DESC LIMIT 12;"
+        }
+      ],
+      "options": { "orientation": "horizontal", "displayMode": "lcd" }
+    },
+    {
+      "id": 15,
+      "type": "piechart",
+      "title": "Workflows IF/ELSE vs Linéaires",
+      "gridPos": { "x": 0, "y": 29, "w": 6, "h": 7 },
+      "datasource": { "type": "postgres", "uid": "area-postgres" },
+      "targets": [
+        {
+          "refId": "A",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "SELECT CASE WHEN condition IS NOT NULL THEN 'Avec IF/ELSE' ELSE 'Linéaire' END AS \"Type\", COUNT(*) AS \"Workflows\" FROM areas GROUP BY 1;"
+        }
+      ],
+      "options": { "pieType": "donut", "legend": { "displayMode": "list", "placement": "bottom" } }
+    },
+    {
+      "id": 16,
+      "type": "piechart",
+      "title": "État des Workflows (Activés / Désactivés)",
+      "gridPos": { "x": 6, "y": 29, "w": 6, "h": 7 },
+      "datasource": { "type": "postgres", "uid": "area-postgres" },
+      "targets": [
+        {
+          "refId": "A",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "SELECT CASE WHEN enabled THEN 'Activé' ELSE 'Désactivé' END AS \"État\", COUNT(*) AS \"Workflows\" FROM areas GROUP BY 1;"
+        }
+      ],
+      "options": { "pieType": "donut", "legend": { "displayMode": "list", "placement": "bottom" } }
+    },
+    {
+      "id": 17,
+      "type": "table",
+      "title": "Top Workflows les plus complexes",
+      "gridPos": { "x": 12, "y": 29, "w": 12, "h": 7 },
+      "datasource": { "type": "postgres", "uid": "area-postgres" },
+      "targets": [
+        {
+          "refId": "A",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "SELECT a.name AS \"Workflow\", u.email AS \"Propriétaire\", a.trigger->>'service' || ' · ' || (a.trigger->>'action') AS \"Trigger\", (COALESCE(jsonb_array_length(a.reactions), 0) + COALESCE(jsonb_array_length(a.condition->'then_reactions'), 0) + COALESCE(jsonb_array_length(a.condition->'else_reactions'), 0)) AS \"Nb Réactions\", (a.condition IS NOT NULL) AS \"IF/ELSE\", a.enabled AS \"Actif\" FROM areas a JOIN users u ON u.id = a.user_id ORDER BY \"Nb Réactions\" DESC, a.created_at DESC LIMIT 20;"
+        }
+      ]
+    },
+
+    {
+      "id": 103,
+      "type": "row",
+      "title": "Services — Popularité, Adoption & Fiabilité",
+      "gridPos": { "x": 0, "y": 36, "w": 24, "h": 1 },
+      "collapsed": false
+    },
+    {
+      "id": 18,
+      "type": "barchart",
+      "title": "Services les plus utilisés (Triggers vs Réactions)",
+      "gridPos": { "x": 0, "y": 37, "w": 8, "h": 8 },
+      "datasource": { "type": "postgres", "uid": "area-postgres" },
+      "targets": [
+        {
+          "refId": "A",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "WITH usage AS (SELECT trigger->>'service' AS service, 'Trigger' AS kind FROM areas UNION ALL SELECT r->>'service' AS service, 'Réaction' AS kind FROM areas CROSS JOIN LATERAL jsonb_array_elements(reactions) r UNION ALL SELECT r->>'service' AS service, 'Réaction' AS kind FROM areas CROSS JOIN LATERAL jsonb_array_elements(condition->'then_reactions') r WHERE condition ? 'then_reactions' UNION ALL SELECT r->>'service' AS service, 'Réaction' AS kind FROM areas CROSS JOIN LATERAL jsonb_array_elements(condition->'else_reactions') r WHERE condition ? 'else_reactions') SELECT COALESCE(service, 'inconnu') AS \"Service\", COUNT(*) FILTER (WHERE kind = 'Trigger') AS \"En Trigger\", COUNT(*) FILTER (WHERE kind = 'Réaction') AS \"En Réaction\" FROM usage GROUP BY 1 ORDER BY COUNT(*) DESC;"
+        }
+      ],
+      "options": { "stacking": "normal" }
+    },
+    {
+      "id": 27,
+      "type": "bargauge",
+      "title": "Taux d'utilisation des Services (% utilisateurs)",
+      "gridPos": { "x": 8, "y": 37, "w": 8, "h": 8 },
+      "datasource": { "type": "postgres", "uid": "area-postgres" },
+      "targets": [
+        {
+          "refId": "A",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "WITH total_users AS (SELECT GREATEST(COUNT(*), 1) AS total FROM users), user_svc AS (SELECT DISTINCT user_id, trigger->>'service' AS svc FROM areas UNION SELECT DISTINCT a.user_id, r->>'service' AS svc FROM areas a CROSS JOIN LATERAL jsonb_array_elements(a.reactions) r UNION SELECT DISTINCT a.user_id, r->>'service' AS svc FROM areas a CROSS JOIN LATERAL jsonb_array_elements(a.condition->'then_reactions') r WHERE a.condition ? 'then_reactions' UNION SELECT DISTINCT a.user_id, r->>'service' AS svc FROM areas a CROSS JOIN LATERAL jsonb_array_elements(a.condition->'else_reactions') r WHERE a.condition ? 'else_reactions' UNION SELECT DISTINCT ot.user_id, s.name AS svc FROM oauth_tokens ot JOIN services s ON s.id = ot.service_id WHERE ot.revoked_at IS NULL) SELECT s.display_name AS \"Service\", ROUND(100.0 * COUNT(DISTINCT us.user_id) / tu.total, 1) AS \"Adoption (%)\" FROM services s CROSS JOIN total_users tu LEFT JOIN user_svc us ON us.svc = s.name GROUP BY s.id, s.display_name, tu.total ORDER BY 2 DESC;"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "min": 0,
+          "max": 100,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "blue", "value": null },
+              { "color": "green", "value": 50 }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": { "orientation": "horizontal", "displayMode": "gradient" }
+    },
+    {
+      "id": 28,
+      "type": "piechart",
+      "title": "Part d'utilisation globale des Services",
+      "gridPos": { "x": 16, "y": 37, "w": 8, "h": 8 },
+      "datasource": { "type": "postgres", "uid": "area-postgres" },
+      "targets": [
+        {
+          "refId": "A",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "WITH usage AS (SELECT trigger->>'service' AS service FROM areas UNION ALL SELECT r->>'service' AS service FROM areas CROSS JOIN LATERAL jsonb_array_elements(reactions) r UNION ALL SELECT r->>'service' AS service FROM areas CROSS JOIN LATERAL jsonb_array_elements(condition->'then_reactions') r WHERE condition ? 'then_reactions' UNION ALL SELECT r->>'service' AS service FROM areas CROSS JOIN LATERAL jsonb_array_elements(condition->'else_reactions') r WHERE condition ? 'else_reactions') SELECT COALESCE(service, 'inconnu') AS \"Service\", COUNT(*) AS \"Utilisations\" FROM usage GROUP BY 1 ORDER BY 2 DESC;"
+        }
+      ],
+      "options": { "pieType": "donut", "legend": { "displayMode": "list", "placement": "bottom" } }
+    },
+    {
+      "id": 29,
+      "type": "table",
+      "title": "Top Meilleurs Services (Classement Usage, Fiabilité & Latence)",
+      "gridPos": { "x": 0, "y": 45, "w": 12, "h": 7 },
+      "datasource": { "type": "postgres", "uid": "area-postgres" },
+      "targets": [
+        {
+          "refId": "A",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "WITH svc_usage AS (SELECT trigger->>'service' AS svc, id AS area_id FROM areas UNION SELECT r->>'service' AS svc, a.id AS area_id FROM areas a CROSS JOIN LATERAL jsonb_array_elements(a.reactions) r UNION SELECT r->>'service' AS svc, a.id AS area_id FROM areas a CROSS JOIN LATERAL jsonb_array_elements(a.condition->'then_reactions') r WHERE a.condition ? 'then_reactions' UNION SELECT r->>'service' AS svc, a.id AS area_id FROM areas a CROSS JOIN LATERAL jsonb_array_elements(a.condition->'else_reactions') r WHERE a.condition ? 'else_reactions') SELECT s.display_name AS \"Service\", COUNT(DISTINCT su.area_id) AS \"Workflows\", COUNT(DISTINCT a.user_id) AS \"Utilisateurs\", COUNT(l.id) AS \"Exécutions\", COALESCE(ROUND(100.0 * COUNT(l.id) FILTER (WHERE l.status = 'ok') / NULLIF(COUNT(l.id) FILTER (WHERE l.status IN ('ok', 'err')), 0), 1), 100.0) AS \"Fiabilité (%)\", ROUND(AVG(l.duration_ms), 1) AS \"Latence moy. (ms)\" FROM services s LEFT JOIN svc_usage su ON su.svc = s.name LEFT JOIN areas a ON a.id = su.area_id LEFT JOIN execution_logs l ON l.area_id = a.id GROUP BY s.id, s.display_name ORDER BY \"Workflows\" DESC, \"Fiabilité (%)\" DESC;"
+        }
+      ]
+    },
+    {
+      "id": 19,
+      "type": "barchart",
+      "title": "Tokens OAuth par Service (Actifs vs Expirés/Révoqués)",
+      "gridPos": { "x": 12, "y": 45, "w": 12, "h": 7 },
+      "datasource": { "type": "postgres", "uid": "area-postgres" },
+      "targets": [
+        {
+          "refId": "A",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "SELECT s.display_name AS \"Service\", COUNT(ot.id) FILTER (WHERE ot.revoked_at IS NULL AND (ot.expires_at IS NULL OR ot.expires_at > now())) AS \"Actifs\", COUNT(ot.id) FILTER (WHERE ot.revoked_at IS NOT NULL OR ot.expires_at <= now()) AS \"Expirés / Révoqués\" FROM services s LEFT JOIN oauth_tokens ot ON ot.service_id = s.id GROUP BY s.id, s.display_name ORDER BY 2 DESC;"
+        }
+      ]
+    },
+    {
+      "id": 30,
+      "type": "table",
+      "title": "Catalogue des Services & Hooks rattachés",
+      "gridPos": { "x": 0, "y": 52, "w": 24, "h": 6 },
+      "datasource": { "type": "postgres", "uid": "area-postgres" },
+      "targets": [
+        {
+          "refId": "A",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "SELECT s.display_name AS \"Service\", s.name AS \"Slug\", s.auth_type AS \"Auth\", s.is_enabled AS \"Activé\", COUNT(DISTINCT ot.user_id) FILTER (WHERE ot.revoked_at IS NULL) AS \"Users connectés\", COUNT(DISTINCT h.id) AS \"Hooks\" FROM services s LEFT JOIN oauth_tokens ot ON ot.service_id = s.id LEFT JOIN hooks h ON h.service_id = s.id GROUP BY s.id, s.display_name, s.name, s.auth_type, s.is_enabled ORDER BY \"Hooks\" DESC, \"Users connectés\" DESC;"
+        }
+      ]
+    },
+
+    {
+      "id": 104,
+      "type": "row",
+      "title": "Hooks Autonomes & Événements",
+      "gridPos": { "x": 0, "y": 58, "w": 24, "h": 1 },
+      "collapsed": false
+    },
+    {
+      "id": 20,
+      "type": "piechart",
+      "title": "Hooks par mode (Poll vs Webhook)",
+      "gridPos": { "x": 0, "y": 59, "w": 6, "h": 7 },
+      "datasource": { "type": "postgres", "uid": "area-postgres" },
+      "targets": [
+        {
+          "refId": "A",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "SELECT trigger_type AS \"Type\", COUNT(*) AS \"Hooks\" FROM hooks GROUP BY 1;"
+        }
+      ],
+      "options": { "pieType": "donut", "legend": { "displayMode": "list", "placement": "bottom" } }
+    },
+    {
+      "id": 21,
+      "type": "timeseries",
+      "title": "Événements de hooks reçus par source",
+      "gridPos": { "x": 6, "y": 59, "w": 10, "h": 7 },
+      "datasource": { "type": "postgres", "uid": "area-postgres" },
+      "targets": [
+        {
+          "refId": "A",
+          "format": "time_series",
+          "rawQuery": true,
+          "rawSql": "SELECT $__timeGroupAlias(received_at, $__interval), source AS metric, COUNT(*) AS value FROM hook_events WHERE $__timeFilter(received_at) GROUP BY 1, 2 ORDER BY 1;"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "custom": { "drawStyle": "bars", "stacking": { "mode": "normal" }, "fillOpacity": 70 }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 22,
+      "type": "table",
+      "title": "Santé des Hooks (erreurs consécutives)",
+      "gridPos": { "x": 16, "y": 59, "w": 8, "h": 7 },
+      "datasource": { "type": "postgres", "uid": "area-postgres" },
+      "targets": [
+        {
+          "refId": "A",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "SELECT a.name AS \"Workflow\", s.display_name AS \"Service\", h.trigger_type AS \"Type\", h.consecutive_errors AS \"Erreurs\", h.last_error_code AS \"Dernier code\", h.last_polled_at AS \"Dernier poll\" FROM hooks h JOIN areas a ON a.id = h.area_id JOIN services s ON s.id = h.service_id ORDER BY h.consecutive_errors DESC, h.last_polled_at DESC NULLS LAST LIMIT 20;"
+        }
+      ]
+    },
+
+    {
+      "id": 105,
+      "type": "row",
+      "title": "Exécutions & Performance",
+      "gridPos": { "x": 0, "y": 66, "w": 24, "h": 1 },
+      "collapsed": false
+    },
+    {
+      "id": 23,
+      "type": "timeseries",
+      "title": "Exécutions par statut dans le temps",
+      "gridPos": { "x": 0, "y": 67, "w": 12, "h": 8 },
+      "datasource": { "type": "postgres", "uid": "area-postgres" },
+      "targets": [
+        {
+          "refId": "A",
+          "format": "time_series",
+          "rawQuery": true,
+          "rawSql": "SELECT $__timeGroupAlias(executed_at, $__interval), status AS metric, COUNT(*) AS value FROM execution_logs WHERE $__timeFilter(executed_at) GROUP BY 1, 2 ORDER BY 1;"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "custom": { "drawStyle": "bars", "stacking": { "mode": "normal" }, "fillOpacity": 75 }
+        },
+        "overrides": [
+          { "matcher": { "id": "byName", "options": "ok" }, "properties": [{ "id": "color", "value": { "fixedColor": "green", "mode": "fixed" } }] },
+          { "matcher": { "id": "byName", "options": "err" }, "properties": [{ "id": "color", "value": { "fixedColor": "red", "mode": "fixed" } }] }
+        ]
+      }
+    },
+    {
+      "id": 24,
+      "type": "timeseries",
+      "title": "Latence des exécutions (Moyenne & P95 en ms)",
+      "gridPos": { "x": 12, "y": 67, "w": 12, "h": 8 },
+      "datasource": { "type": "postgres", "uid": "area-postgres" },
+      "targets": [
+        {
+          "refId": "A",
+          "format": "time_series",
+          "rawQuery": true,
+          "rawSql": "SELECT $__timeGroupAlias(executed_at, $__interval), ROUND(AVG(duration_ms), 1) AS \"Moyenne (ms)\", ROUND(PERCENTILE_CONT(0.95) WITHIN GROUP (ORDER BY duration_ms)::numeric, 1) AS \"P95 (ms)\" FROM execution_logs WHERE $__timeFilter(executed_at) AND duration_ms IS NOT NULL GROUP BY 1 ORDER BY 1;"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": { "unit": "ms" },
+        "overrides": []
+      }
+    },
+    {
+      "id": 25,
+      "type": "table",
+      "title": "Exécutions & latence par Utilisateur",
+      "gridPos": { "x": 0, "y": 75, "w": 12, "h": 8 },
+      "datasource": { "type": "postgres", "uid": "area-postgres" },
+      "targets": [
+        {
+          "refId": "A",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "SELECT u.email AS \"Utilisateur\", COUNT(l.id) AS \"Exécutions\", COUNT(l.id) FILTER (WHERE l.status = 'ok') AS \"Succès\", COUNT(l.id) FILTER (WHERE l.status = 'err') AS \"Erreurs\", ROUND(AVG(l.duration_ms), 1) AS \"Durée moy. (ms)\", ROUND(AVG(l.steps_count), 1) AS \"Étapes moy.\" FROM users u LEFT JOIN areas a ON a.user_id = u.id LEFT JOIN execution_logs l ON l.area_id = a.id GROUP BY u.id, u.email ORDER BY \"Exécutions\" DESC;"
+        }
+      ]
+    },
+    {
+      "id": 26,
+      "type": "table",
+      "title": "Dernières exécutions en erreur",
+      "gridPos": { "x": 12, "y": 75, "w": 12, "h": 8 },
+      "datasource": { "type": "postgres", "uid": "area-postgres" },
+      "targets": [
+        {
+          "refId": "A",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "SELECT l.executed_at AS \"Date\", a.name AS \"Workflow\", u.email AS \"Utilisateur\", l.duration_ms AS \"Durée (ms)\", l.error_message AS \"Erreur\" FROM execution_logs l JOIN areas a ON a.id = l.area_id JOIN users u ON u.id = a.user_id WHERE l.status = 'err' ORDER BY l.executed_at DESC LIMIT 25;"
+        }
+      ]
+    }
+  ]
+}

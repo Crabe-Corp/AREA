@@ -1,0 +1,106 @@
+---
+title: AREA — Mercury
+description: Open-source IFTTT/Zapier-style automation platform by Crabe-Corp. FastAPI, Redis async worker, pluggable connectors, React Web & Flutter Android.
+template: splash
+hero:
+  tagline: The open-source automation platform by Crabe-Corp. Connect GitHub, Discord, Schedule & custom connectors with an async Redis worker, isolated microservices, and Web + Android clients.
+  image:
+    file: ../../assets/logo.svg
+  actions:
+    - text: Get started
+      link: /AREA/start/installation/
+      icon: right-arrow
+    - text: Add a connector
+      link: /AREA/guides/connectors/
+      icon: pencil
+      variant: secondary
+    - text: GitHub
+      link: https://github.com/Crabe-Corp/AREA
+      icon: external
+      variant: minimal
+---
+
+import { Card, CardGrid, LinkCard, Steps } from '@astrojs/starlight/components';
+
+## Up and running in three commands
+
+<Steps>
+1. **Configure your environment.**
+   Copy `.env.example` to `.env` and replace every `[PUT_..._HERE]` placeholder (Postgres, JWT secret, internal service secret).
+
+2. **Boot the full stack with Docker Compose.**
+   `docker compose up --build` starts Nginx, React Web, FastAPI API, the async Redis Worker, PostgreSQL 16, Redis 7.4, Mailpit, and the isolated Discord & GitHub connector microservices.
+
+3. **Open the Web UI or `/docs`.**
+   Visit `http://localhost:8081` for the Web app, `http://localhost:8080/docs` for the OpenAPI v3 Swagger UI, or `http://localhost:8080/about.json` for Service Discovery.
+</Steps>
+
+## A connector is a few lines of Python
+
+```python title="backend/src/connectors/echo.py"
+from typing import Any
+from src.engine.registry import BaseReaction, BaseService, ServiceRegistry
+
+class EchoReplyReaction(BaseReaction):
+    name = "reply"
+    description = "Echo back a formatted message"
+    output_keys = frozenset({"echoed"})
+    required_params = frozenset({"text"})
+
+    async def execute(self, *, credentials: dict[str, Any], config: dict[str, Any], timeout_sec: float | None = None) -> dict[str, Any]:
+        return {"echoed": str(config["text"])}
+
+class EchoService(BaseService):
+    name = "echo"
+    display_name = "Echo"
+    auth_type = "none"
+    execution_mode = "internal"
+    reactions = (EchoReplyReaction(),)
+
+def register(registry: ServiceRegistry) -> None:
+    registry.register(EchoService())
+```
+
+Drop the file into `backend/src/connectors/` and `ServiceRegistry` auto-discovers it, validates `{{ trigger.* }}` interpolation, and exposes it in `/about.json` with zero changes to the engine.
+
+## What Mercury gives you
+
+<CardGrid>
+  <Card title="Async Redis Worker" icon="rocket">
+    API requests and hook events enqueue `WorkflowJob` payloads onto Redis and return immediately (`<100ms`), while `src.worker` executes reactions with configurable timeouts and retries.
+  </Card>
+  <Card title="Pluggable Service Registry" icon="puzzle">
+    Define `BaseService`, `BaseTrigger`, and `BaseReaction` plugins or isolated microservices — `/about.json`, preflight checks, and the runner pick them up automatically.
+  </Card>
+  <Card title="Autonomous Hooks & Webhooks" icon="random">
+    Hybrid Redis + PostgreSQL event deduplication, distributed polling locks, cron/interval schedules, and AES-256-GCM encrypted HMAC webhook secrets.
+  </Card>
+  <Card title="Isolated 3-Network Docker Stack" icon="approve-check-circle">
+    `Solar_network` (public), `TauCeti_network` (Postgres, Redis, Mailpit), and `Epsilon_network` (stateless connector microservices) with fail-fast environment validation.
+  </Card>
+</CardGrid>
+
+## Find your way
+
+<CardGrid>
+  <LinkCard
+    title="I want to run AREA locally"
+    description="Docker Compose setup, environment variables, and Flutter APK build."
+    href="/AREA/start/installation/"
+  />
+  <LinkCard
+    title="I want to understand the architecture"
+    description="Three-network isolation, workflow engine, Redis broker, and hooks."
+    href="/AREA/architecture/overview/"
+  />
+  <LinkCard
+    title="I want to add a service connector"
+    description="In-process BaseService plugins and isolated Epsilon_network microservices."
+    href="/AREA/guides/connectors/"
+  />
+  <LinkCard
+    title="I want the API & /about.json reference"
+    description="OpenAPI v3 endpoints, workflow schemas, and execution logs."
+    href="/AREA/guides/api-reference/"
+  />
+</CardGrid>

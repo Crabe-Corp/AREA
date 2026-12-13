@@ -1,7 +1,7 @@
 # ==============================================================================
 # AREA — MVP (Milestone 2)
 # ==============================================================================
-# Architecture inspirée de poc/infra/docker-infra-schema.drawio.png :
+# Architecture inspirée de archives/poc/infra/docker-infra-schema.drawio.png :
 # - 3 réseaux isolés : Solar_network, TauCeti_network, Epsilon_network
 # - Reverse Proxy Nginx unique + volume partagé /apk pour le client mobile
 # - Versions verrouillées (zéro tag :latest / :stable)
@@ -42,11 +42,13 @@ services:
   # ----------------------------------------------------------------------------
   client_web:
     build:
-      context: ./web
+      context: ./frontend/src/web
       dockerfile: Dockerfile
     image: mercury-web:1.0.0
     container_name: mercury-web
     restart: unless-stopped
+    ports:
+      - "${WEB_PORT:-3000}:80"
     networks:
       - Solar_network
 
@@ -83,10 +85,46 @@ services:
       - DATABASE_URL=postgresql://${POSTGRES_USER:?POSTGRES_USER doit être défini dans .env}:${POSTGRES_PASSWORD:?POSTGRES_PASSWORD doit être défini dans .env}@postgres:5432/${POSTGRES_DB:?POSTGRES_DB doit être défini dans .env}
       - REDIS_URL=redis://redis:6379
       - JWT_SECRET=${JWT_SECRET:?JWT_SECRET doit être défini dans .env}
+      - SMTP_HOST=${SMTP_HOST:-mailpit}
+      - SMTP_PORT=${SMTP_PORT:-1025}
+      - SMTP_USE_TLS=${SMTP_USE_TLS:-false}
+      - SMTP_FROM=${SMTP_FROM:-no-reply@area.local}
+      - SMTP_USER=${SMTP_USER:-}
+      - SMTP_PASSWORD=${SMTP_PASSWORD:-}
+      - APP_BASE_URL=${APP_BASE_URL:-http://localhost:8081}
+      - SVC_DISCORD_URL=http://svc_discord:8000
+      - SVC_GITHUB_URL=http://svc_github:8000
+      - INTERNAL_SERVICE_SECRET=${INTERNAL_SERVICE_SECRET:?INTERNAL_SERVICE_SECRET doit être défini dans .env}
+      - HOOK_SECRET_ENCRYPTION_KEY=${HOOK_SECRET_ENCRYPTION_KEY:-}
+      - HOOKS_SCHEDULER_ENABLED=${HOOKS_SCHEDULER_ENABLED:-true}
+      - HOOKS_TICK_INTERVAL_SEC=${HOOKS_TICK_INTERVAL_SEC:-5.0}
+      - GOOGLE_CLIENT_ID=${GOOGLE_CLIENT_ID:-}
+      - GOOGLE_CLIENT_SECRET=${GOOGLE_CLIENT_SECRET:-}
+      - GOOGLE_REDIRECT_URI=${GOOGLE_REDIRECT_URI:-http://localhost:8081/login}
+      - WORKER_QUEUE_NAME=${WORKER_QUEUE_NAME:-area:workflow:jobs}
+      - WORKER_ASYNC_EXECUTION_ENABLED=${WORKER_ASYNC_EXECUTION_ENABLED:-true}
+      - WORKER_ASYNC_API_DEFAULT=${WORKER_ASYNC_API_DEFAULT:-true}
+      - WORKER_STEP_TIMEOUT_SEC=${WORKER_STEP_TIMEOUT_SEC:-10.0}
+      - WORKER_RUN_TIMEOUT_SEC=${WORKER_RUN_TIMEOUT_SEC:-60.0}
+      - WORKER_MAX_RETRIES=${WORKER_MAX_RETRIES:-2}
+      - WORKER_RETRY_BASE_DELAY_SEC=${WORKER_RETRY_BASE_DELAY_SEC:-0.25}
+      - TOKEN_ENCRYPTION_KEY=${TOKEN_ENCRYPTION_KEY:-}
+      - GITHUB_CLIENT_ID=${GITHUB_CLIENT_ID:-}
+      - GITHUB_CLIENT_SECRET=${GITHUB_CLIENT_SECRET:-}
+      - GOOGLE_CLIENT_ID=${GOOGLE_CLIENT_ID:-}
+      - GOOGLE_CLIENT_SECRET=${GOOGLE_CLIENT_SECRET:-}
+      - NOTION_CLIENT_ID=${NOTION_CLIENT_ID:-}
+      - NOTION_CLIENT_SECRET=${NOTION_CLIENT_SECRET:-}
     depends_on:
       postgres:
         condition: service_healthy
       redis:
+        condition: service_healthy
+      mailpit:
+        condition: service_started
+      svc_discord:
+        condition: service_healthy
+      svc_github:
         condition: service_healthy
     networks:
       - Solar_network
@@ -98,6 +136,52 @@ services:
       timeout: 5s
       retries: 3
       start_period: 10s
+
+  # ----------------------------------------------------------------------------
+  # 4b. Worker Asynchrone (Consomme la queue Redis et exécute les REActions)
+  # ----------------------------------------------------------------------------
+  worker:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    image: mercury-worker:1.0.0
+    container_name: mercury-worker
+    restart: unless-stopped
+    command: ["python", "-m", "src.worker"]
+    environment:
+      - DATABASE_URL=postgresql://${POSTGRES_USER:?POSTGRES_USER doit être défini dans .env}:${POSTGRES_PASSWORD:?POSTGRES_PASSWORD doit être défini dans .env}@postgres:5432/${POSTGRES_DB:?POSTGRES_DB doit être défini dans .env}
+      - REDIS_URL=redis://redis:6379
+      - SVC_DISCORD_URL=http://svc_discord:8000
+      - SVC_GITHUB_URL=http://svc_github:8000
+      - INTERNAL_SERVICE_SECRET=${INTERNAL_SERVICE_SECRET:?INTERNAL_SERVICE_SECRET doit être défini dans .env}
+      - WORKER_QUEUE_NAME=${WORKER_QUEUE_NAME:-area:workflow:jobs}
+      - WORKER_BRPOP_TIMEOUT_SEC=${WORKER_BRPOP_TIMEOUT_SEC:-2}
+      - WORKER_MAX_CONCURRENT_JOBS=${WORKER_MAX_CONCURRENT_JOBS:-10}
+      - WORKER_STEP_TIMEOUT_SEC=${WORKER_STEP_TIMEOUT_SEC:-10.0}
+      - WORKER_RUN_TIMEOUT_SEC=${WORKER_RUN_TIMEOUT_SEC:-60.0}
+      - WORKER_MAX_RETRIES=${WORKER_MAX_RETRIES:-2}
+      - WORKER_RETRY_BASE_DELAY_SEC=${WORKER_RETRY_BASE_DELAY_SEC:-0.25}
+      - TOKEN_ENCRYPTION_KEY=${TOKEN_ENCRYPTION_KEY:-}
+      - GITHUB_CLIENT_ID=${GITHUB_CLIENT_ID:-}
+      - GITHUB_CLIENT_SECRET=${GITHUB_CLIENT_SECRET:-}
+      - GOOGLE_CLIENT_ID=${GOOGLE_CLIENT_ID:-}
+      - GOOGLE_CLIENT_SECRET=${GOOGLE_CLIENT_SECRET:-}
+      - NOTION_CLIENT_ID=${NOTION_CLIENT_ID:-}
+      - NOTION_CLIENT_SECRET=${NOTION_CLIENT_SECRET:-}
+      - WORKER_RETRY_MAX_WAIT_SEC=${WORKER_RETRY_MAX_WAIT_SEC:-2.0}
+      - WORKER_SHUTDOWN_GRACE_SEC=${WORKER_SHUTDOWN_GRACE_SEC:-10.0}
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      svc_discord:
+        condition: service_healthy
+      svc_github:
+        condition: service_healthy
+    networks:
+      - TauCeti_network
+      - Epsilon_network
 
   # ----------------------------------------------------------------------------
   # 5. Base de données PostgreSQL (isolée sur TauCeti_network)
@@ -139,8 +223,136 @@ services:
       retries: 5
       start_period: 5s
 
+  # ----------------------------------------------------------------------------
+  # 7. Serveur SMTP de dev (Mailpit — capture les emails de confirmation sur :8025)
+  # ----------------------------------------------------------------------------
+  mailpit:
+    image: axllent/mailpit:v1.22.3
+    container_name: mercury-mailpit
+    restart: unless-stopped
+    ports:
+      - "${MAILPIT_UI_PORT:-8025}:8025"
+    networks:
+      - TauCeti_network
+  
+  # 7. Microservice Connecteur Discord (isolé sur Epsilon_network, stateless)
+  # Les tokens Discord sont configurés par chaque utilisateur, jamais en .env.
+  # ----------------------------------------------------------------------------
+  svc_discord:
+    build:
+      context: ./services/discord
+      dockerfile: Dockerfile
+    image: mercury-svc-discord:1.0.0
+    container_name: mercury-svc-discord
+    restart: unless-stopped
+    environment:
+      - INTERNAL_SERVICE_SECRET=${INTERNAL_SERVICE_SECRET:?INTERNAL_SERVICE_SECRET doit être défini dans .env}
+    networks:
+      - Epsilon_network
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+
+  # ----------------------------------------------------------------------------
+  # 8. Microservice Connecteur GitHub (isolé sur Epsilon_network, stateless)
+  # Les tokens GitHub et secrets webhook sont configurés par utilisateur/hook.
+  # ----------------------------------------------------------------------------
+  svc_github:
+    build:
+      context: ./services/github
+      dockerfile: Dockerfile
+    image: mercury-svc-github:1.0.0
+    container_name: mercury-svc-github
+    restart: unless-stopped
+    environment:
+      - INTERNAL_SERVICE_SECRET=${INTERNAL_SERVICE_SECRET:?INTERNAL_SERVICE_SECRET doit être défini dans .env}
+    networks:
+      - Epsilon_network
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+
+  # ----------------------------------------------------------------------------
+  # 9. Monitoring Grafana (connecté à PostgreSQL sur TauCeti_network)
+  # ----------------------------------------------------------------------------
+  grafana:
+    image: grafana/grafana:11.5.2
+    container_name: mercury-grafana
+    restart: unless-stopped
+    ports:
+      - "${GRAFANA_PORT:-3001}:3000"
+    environment:
+      - GF_SECURITY_ADMIN_USER=${GRAFANA_ADMIN_USER:-admin}
+      - GF_SECURITY_ADMIN_PASSWORD=${GRAFANA_ADMIN_PASSWORD:-admin}
+      - GF_USERS_ALLOW_SIGN_UP=false
+      - POSTGRES_USER=${POSTGRES_USER:?POSTGRES_USER doit être défini dans .env}
+      - POSTGRES_PASSWORD=${POSTGRES_PASSWORD:?POSTGRES_PASSWORD doit être défini dans .env}
+      - POSTGRES_DB=${POSTGRES_DB:?POSTGRES_DB doit être défini dans .env}
+    volumes:
+      - grafana_data:/var/lib/grafana
+      - ./monitoring/grafana/provisioning/datasources:/etc/grafana/provisioning/datasources:ro
+      - ./monitoring/grafana/provisioning/dashboards:/etc/grafana/provisioning/dashboards:ro
+      - ./monitoring/grafana/dashboards:/var/lib/grafana/dashboards:ro
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks:
+      - Solar_network
+      - TauCeti_network
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://localhost:3000/api/health || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
+
+  # ----------------------------------------------------------------------------
+  # 10. Blackbox Exporter (sondes HTTP & TCP sur tous les services)
+  # ----------------------------------------------------------------------------
+  blackbox_exporter:
+    image: prom/blackbox-exporter:v0.25.0
+    container_name: mercury-blackbox
+    restart: unless-stopped
+    command:
+      - "--config.file=/etc/blackbox_exporter/config.yml"
+    volumes:
+      - ./monitoring/blackbox/blackbox.yml:/etc/blackbox_exporter/config.yml:ro
+    networks:
+      - Solar_network
+      - TauCeti_network
+      - Epsilon_network
+
+  # ----------------------------------------------------------------------------
+  # 11. Prometheus (collecte les métriques Blackbox & disponibilité live)
+  # ----------------------------------------------------------------------------
+  prometheus:
+    image: prom/prometheus:v2.55.1
+    container_name: mercury-prometheus
+    restart: unless-stopped
+    ports:
+      - "${PROMETHEUS_PORT:-9090}:9090"
+    command:
+      - "--config.file=/etc/prometheus/prometheus.yml"
+      - "--storage.tsdb.path=/prometheus"
+      - "--storage.tsdb.retention.time=15d"
+    volumes:
+      - ./monitoring/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus_data:/prometheus
+    depends_on:
+      - blackbox_exporter
+    networks:
+      - Solar_network
+      - TauCeti_network
+      - Epsilon_network
+
 # ==============================================================================
-# Réseaux isolés (alignés sur poc/infra/docker-infra-schema.drawio.png)
+# Réseaux isolés (alignés sur archives/poc/infra/docker-infra-schema.drawio.png)
 # ==============================================================================
 networks:
   Solar_network:
@@ -159,4 +371,8 @@ volumes:
   redis_data:
     driver: local
   apk_data:
+    driver: local
+  grafana_data:
+    driver: local
+  prometheus_data:
     driver: local

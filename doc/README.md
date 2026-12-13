@@ -27,18 +27,17 @@
 ## 📂 Workspace Navigation
 The databases and sub-pages below centralize all preparation for **Milestone 1 (Plan)**, **MVP**, and **Final**.
 ### 🗄️ Databases (Tracking & Quotas)
-> 📋 **Active Kanban**: [Kanban - Additional Features (D ≥ 8)](milestone-1/catalogue-additional-features.md#-kanban--additional-features-d--8) *and *[Detailed Catalog & Criteria](milestone-1/catalogue-additional-features.md)
+> 📋 **Active Kanban**: [Kanban - Additional Features (D ≥ 8)](milestone-1/catalogue-additional-features.md#-kanban--additional-features-d--8) *and* [Detailed Catalog & Criteria](milestone-1/catalogue-additional-features.md)
 - [🔌 Services, Actions & REActions (S ≥ 5, A+R ≥ 10)](services.md)
 - [👥 Team & Individual Defense](equipe.md)
 - [✅ Backlog & Tasks (Plan / MVP / Final)](backlog.md)
 ---
 ### 📁 Folders & Documentation
-**Milestone 3 — Final Product & Defense**
-**Milestone 2 — Minimum Viable Product (W+4)**
-**Milestone 1 — Plan (D+7)**
+- [Milestone 3 — Final Product & Defense](milestone-3/README.md)
+- [Milestone 2 — Minimum Viable Product (W+4)](milestone-2/README.md)
+- [Milestone 1 — Plan (D+7)](milestone-1/README.md)
 ---
 ### 📎 Official Subject Files
-- `area-project.pdf`
-- `area-additional_features.pdf`
-- `area-security_evidence.pdf`
-mvp=create_an_area_end_to_end+docker_running_web_and_mobile+1_action_1_reaction
+- [area-project.pdf](../area-project.pdf)
+- [area-additional_features.pdf](../area-additional_features.pdf)
+- [area-security_evidence.pdf](../area-security_evidence.pdf)

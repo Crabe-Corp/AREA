@@ -1,0 +1,34 @@
+name: Summary
+
+# Reusable: last job of each CI workflow, writes one table of job results to the run summary.
+on:
+  workflow_call:
+    inputs:
+      results:
+        description: "toJSON(needs) of the calling job"
+        required: true
+        type: string
+
+jobs:
+  summary:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Write job results
+        env:
+          RESULTS: ${{ inputs.results }}
+          WORKFLOW: ${{ github.workflow }}
+        run: |
+          FAILED=$(echo "$RESULTS" | jq '[.[] | select(.result == "failure" or .result == "cancelled")] | length')
+          {
+            if [ "$FAILED" -eq 0 ]; then
+              echo "## ✅ $WORKFLOW: all jobs passed"
+            else
+              echo "## ❌ $WORKFLOW: $FAILED job(s) failed"
+            fi
+            echo ""
+            echo "| Job | Result |"
+            echo "|---|---|"
+            echo "$RESULTS" | jq -r 'to_entries[] | "| \(.key) | \({"success":"✅ success","failure":"❌ failure","cancelled":"🚫 cancelled","skipped":"⏭️ skipped"}[.value.result] // .value.result) |"'
+            echo ""
+            echo "Details (test counts, skipped parts, lint errors) are in each job's summary and annotations below."
+          } >> "$GITHUB_STEP_SUMMARY"

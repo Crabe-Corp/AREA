@@ -1,0 +1,46 @@
+<mxfile host="app.diagrams.net" modified="2026-12-13T16:58:00.000Z" agent="Antigravity" version="24.0.0">
+  <diagram id="web-arch" name="Architecture Web React">
+    <mxGraphModel dx="1200" dy="800" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1169" pageHeight="827" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="layer_ui" value="1. Presentation (features/, components/ui/, styles/, i18n/)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#e3ecfa;strokeColor=#234b89;fontStyle=1;verticalAlign=top;" vertex="1" parent="1">
+          <mxGeometry x="80" y="60" width="960" height="170" as="geometry" />
+        </mxCell>
+        <mxCell id="ui_auth" value="Auth (Login / Register)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#234b89;" vertex="1" parent="1">
+          <mxGeometry x="110" y="110" width="160" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="ui_studio" value="Workflow Studio&#xa;(@xyflow/react)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#234b89;" vertex="1" parent="1">
+          <mxGeometry x="290" y="110" width="170" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="ui_routines" value="Routines &amp; Hooks&#xa;(Logs, Dry-run, Poll)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#234b89;" vertex="1" parent="1">
+          <mxGeometry x="480" y="110" width="170" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="ui_services" value="Services&#xa;(OAuth2 &amp; API Keys)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#234b89;" vertex="1" parent="1">
+          <mxGeometry x="670" y="110" width="160" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="ui_a11y" value="Accessibilite, Aide,&#xa;Three.js Sun, i18n" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#234b89;" vertex="1" parent="1">
+          <mxGeometry x="850" y="110" width="160" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="layer_state" value="2. Etat &amp; Routage (App.tsx, lib/router.ts, i18n/index.tsx)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#fcf1d8;strokeColor=#795200;fontStyle=1;" vertex="1" parent="1">
+          <mxGeometry x="80" y="270" width="960" height="90" as="geometry" />
+        </mxCell>
+        <mxCell id="layer_data" value="3. Client HTTP &amp; Donnees (lib/api/client.ts, types/api.ts, data/seedData.ts, data/mockDatabase.ts)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#e3f1f7;strokeColor=#205c78;fontStyle=1;" vertex="1" parent="1">
+          <mxGeometry x="80" y="400" width="960" height="90" as="geometry" />
+        </mxCell>
+        <mxCell id="layer_back" value="Backend FastAPI (OpenAPI v3) : /about.json, /api/v1/auth/*, /api/v1/services/*, /api/v1/workflows/*" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f4e8f7;strokeColor=#773d82;fontStyle=1;" vertex="1" parent="1">
+          <mxGeometry x="80" y="540" width="960" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="e1" style="edgeStyle=orthogonalEdgeStyle;html=1;" edge="1" parent="1" source="layer_ui" target="layer_state">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e2" style="edgeStyle=orthogonalEdgeStyle;html=1;" edge="1" parent="1" source="layer_state" target="layer_data">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e3" style="edgeStyle=orthogonalEdgeStyle;html=1;" edge="1" parent="1" source="layer_data" target="layer_back">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

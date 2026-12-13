@@ -33,45 +33,88 @@ jobs:
 
       - name: Run Pytest suite
         working-directory: ./backend
-        run: pytest -v
+        run: |
+          set -o pipefail
+          pytest -v | tee pytest.log
+          echo "**${{ github.job }}:** $(tail -n 1 pytest.log)" >> "$GITHUB_STEP_SUMMARY"
 
-  test-web:
+  test-service-discord:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
         uses: actions/checkout@v5
 
-      - name: Check if ./web/package.json exists
-        id: check_web
+      - name: Setup Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: "pip"
+          cache-dependency-path: services/discord/requirements.txt
+
+      - name: Install dependencies & test tools
+        working-directory: ./services/discord
         run: |
-          if [ -f "web/package.json" ]; then
-            echo "exists=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "exists=false" >> "$GITHUB_OUTPUT"
-            echo "./web/package.json non encore présent — tests Web ignorés pour le moment."
-          fi
+          pip install -r requirements.txt
+          pip install pytest pytest-asyncio
+
+      - name: Run Pytest suite (Discord microservice)
+        working-directory: ./services/discord
+        run: |
+          set -o pipefail
+          pytest -v | tee pytest.log
+          echo "**${{ github.job }}:** $(tail -n 1 pytest.log)" >> "$GITHUB_STEP_SUMMARY"
+
+  test-service-github:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v5
+
+      - name: Setup Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: "pip"
+          cache-dependency-path: services/github/requirements.txt
+
+      - name: Install dependencies & test tools
+        working-directory: ./services/github
+        run: |
+          pip install -r requirements.txt
+          pip install pytest pytest-asyncio
+
+      - name: Run Pytest suite (GitHub microservice)
+        working-directory: ./services/github
+        run: |
+          set -o pipefail
+          pytest -v | tee pytest.log
+          echo "**${{ github.job }}:** $(tail -n 1 pytest.log)" >> "$GITHUB_STEP_SUMMARY"
+
+  test-web:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: ./frontend/src/web
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v5
 
       - name: Setup Node.js 22
-        if: steps.check_web.outputs.exists == 'true'
         uses: actions/setup-node@v4
         with:
           node-version: "22"
           cache: "npm"
-          cache-dependency-path: web/package-lock.json
+          cache-dependency-path: frontend/src/web/package-lock.json
 
-      - name: Install & Run Web Tests
-        if: steps.check_web.outputs.exists == 'true'
-        working-directory: ./web
+      - name: Install & Run Web Tests (Vitest)
         env:
           CI: "true"
+          NO_COLOR: "1"
         run: |
+          set -o pipefail
           npm ci
-          if node -e 'const p = require("./package.json"); process.exit(p.scripts && p.scripts.test ? 0 : 1)'; then
-            npm test
-          else
-            echo "Aucun script 'test' défini dans web/package.json — vérification via npm run build."
-            npm run build
-          fi
+          npm test | tee vitest.log
+          echo "**${{ github.job }}:** $(grep -E '^ +Tests ' vitest.log | sed 's/^ *//')" >> "$GITHUB_STEP_SUMMARY"
 
   test-mobile:
     runs-on: ubuntu-latest
@@ -86,7 +129,7 @@ jobs:
             echo "exists=true" >> "$GITHUB_OUTPUT"
           else
             echo "exists=false" >> "$GITHUB_OUTPUT"
-            echo "./mobile/pubspec.yaml non encore présent — tests Mobile ignorés pour le moment."
+            echo "::notice title=Skipped::./mobile/pubspec.yaml non encore présent — tests Mobile ignorés pour le moment."
           fi
 
       - name: Setup Flutter
@@ -103,5 +146,12 @@ jobs:
           if [ -d "test" ] && [ -n "$(find test -name '*_test.dart')" ]; then
             flutter test
           else
-            echo "Aucun fichier *_test.dart trouvé dans mobile/test/ pour le moment."
+            echo "::notice title=Skipped::Aucun fichier *_test.dart trouvé dans mobile/test/ pour le moment."
           fi
+
+  summary:
+    if: always()
+    needs: [test-backend, test-service-discord, test-service-github, test-web, test-mobile]
+    uses: ./.github/workflows/_summary.yml
+    with:
+      results: ${{ toJSON(needs) }}
