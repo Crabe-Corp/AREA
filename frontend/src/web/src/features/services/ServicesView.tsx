@@ -12,11 +12,16 @@ import { OAuthConfigForm } from './OAuthConfigForm';
 
 interface ServicesViewProps {
   services: ServiceConnectionStatus[];
-  onToggleService: (service: ServiceConnectionStatus) => void;
+  onToggleService: (service: ServiceConnectionStatus) => Promise<void> | void;
+  onRefreshServices?: () => Promise<void> | void;
 }
 
-export function ServicesView({ services, onToggleService }: ServicesViewProps) {
-  const { dict, locale } = useI18n();
+export function ServicesView({
+  services,
+  onToggleService,
+  onRefreshServices,
+}: ServicesViewProps) {
+  const { dict, fmt, locale } = useI18n();
   const [configuringOAuth, setConfiguringOAuth] = useState<string | null | undefined>(
     undefined,
   );
@@ -25,6 +30,31 @@ export function ServicesView({ services, onToggleService }: ServicesViewProps) {
     displayName: string;
   } | null>(null);
   const [locallyConnected, setLocallyConnected] = useState<Record<string, boolean>>({});
+  const [busyService, setBusyService] = useState<string | null>(null);
+  const [serviceError, setServiceError] = useState<string | null>(null);
+
+  async function handleToggle(srv: ServiceConnectionStatus, connected: boolean, displayName: string) {
+    setServiceError(null);
+    setBusyService(srv.service);
+    try {
+      await onToggleService({ ...srv, connected });
+      if (connected) {
+        setLocallyConnected((prev) => {
+          const next = { ...prev };
+          delete next[srv.service];
+          return next;
+        });
+      }
+    } catch (err) {
+      setServiceError(
+        err instanceof Error
+          ? err.message
+          : fmt(dict.services.oauthToggleFailed, { name: displayName }),
+      );
+    } finally {
+      setBusyService(null);
+    }
+  }
 
   return (
     <section aria-label={dict.services.sectionAria}>
@@ -43,15 +73,24 @@ export function ServicesView({ services, onToggleService }: ServicesViewProps) {
             setConfiguringOAuth(null);
           }}
         >
-          + Ajouter un service OAuth2
+          {dict.services.addOAuthBtn}
         </button>
       </div>
+
+      {serviceError && (
+        <div role="alert" className="error-summary" style={{ marginBottom: 16 }}>
+          {serviceError}
+        </div>
+      )}
 
       {configuringOAuth !== undefined && (
         <OAuthConfigForm
           key={configuringOAuth ?? '__new__'}
           serviceSlug={configuringOAuth}
           onClose={() => setConfiguringOAuth(undefined)}
+          onSaved={() => {
+            void onRefreshServices?.();
+          }}
         />
       )}
 
@@ -62,6 +101,7 @@ export function ServicesView({ services, onToggleService }: ServicesViewProps) {
           onClose={() => setConfiguringApiKey(null)}
           onConnected={(svc) => {
             setLocallyConnected((prev) => ({ ...prev, [svc]: true }));
+            void onRefreshServices?.();
           }}
         />
       )}
@@ -103,20 +143,15 @@ export function ServicesView({ services, onToggleService }: ServicesViewProps) {
                 <button
                   type="button"
                   className={`secondary-btn ${connected ? 'is-neutral' : ''}`}
+                  disabled={busyService === srv.service}
                   onClick={() => {
                     if (isApiKey && !connected) {
+                      setServiceError(null);
                       setConfiguringOAuth(undefined);
                       setConfiguringApiKey({ service: srv.service, displayName });
                       return;
                     }
-                    if (connected) {
-                      setLocallyConnected((prev) => {
-                        const next = { ...prev };
-                        delete next[srv.service];
-                        return next;
-                      });
-                    }
-                    onToggleService({ ...srv, connected });
+                    void handleToggle(srv, connected, displayName);
                   }}
                 >
                   {connected ? dict.services.disconnectBtn : dict.services.connectBtn}
@@ -126,11 +161,12 @@ export function ServicesView({ services, onToggleService }: ServicesViewProps) {
                     type="button"
                     className="ghost-btn"
                     onClick={() => {
+                      setServiceError(null);
                       setConfiguringApiKey(null);
                       setConfiguringOAuth(srv.service);
                     }}
                   >
-                    Configurer OAuth2
+                    {dict.services.configureOAuthBtn}
                   </button>
                 )}
                 {isApiKey && (
@@ -138,11 +174,12 @@ export function ServicesView({ services, onToggleService }: ServicesViewProps) {
                     type="button"
                     className="ghost-btn"
                     onClick={() => {
+                      setServiceError(null);
                       setConfiguringOAuth(undefined);
                       setConfiguringApiKey({ service: srv.service, displayName });
                     }}
                   >
-                    Clés API
+                    {dict.services.apiKeysBtn}
                   </button>
                 )}
               </div>

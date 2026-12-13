@@ -859,6 +859,14 @@ export async function consumeOAuthCallbackFromUrl(): Promise<{
   note: string;
 } | null> {
   const params = new URLSearchParams(window.location.search);
+  const oauthError = params.get('error');
+  if (oauthError) {
+    const description = params.get('error_description') || oauthError;
+    window.localStorage.removeItem(OAUTH_PENDING_KEY);
+    window.history.replaceState(null, '', window.location.pathname);
+    throw new Error(description);
+  }
+
   const code = params.get('code');
   const state = params.get('state');
   if (!code) return null;

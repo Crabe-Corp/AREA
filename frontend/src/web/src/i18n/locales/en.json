@@ -341,6 +341,10 @@
     "fallbackDesc": "{name} integration",
     "disconnectBtn": "Disconnect",
     "connectBtn": "Connect",
+    "addOAuthBtn": "+ Add OAuth2 service",
+    "configureOAuthBtn": "Configure OAuth2",
+    "apiKeysBtn": "API keys",
+    "oauthToggleFailed": "Unable to update connection for {name}.",
     "catalog": {
       "github": {
         "displayName": "GitHub",

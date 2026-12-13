@@ -304,8 +304,26 @@ export default function App() {
           },
           ...prev,
         ]);
-      } catch {
-        return;
+      } catch (err) {
+        if (err instanceof Error && err.message) {
+          setLogs((prev) => [
+            {
+              id: Date.now(),
+              area_id: 'system',
+              area_name: dict.common.brand,
+              summary: err.message,
+              status: 'failed',
+              steps_count: 1,
+              trigger_payload: {},
+              step_results: [],
+              error_message: err.message,
+              duration_ms: 0,
+              executed_at: dict.api.justNow,
+            },
+            ...prev,
+          ]);
+          setShowNotifications(true);
+        }
       }
     })();
   }, [dict.api.justNow, dict.common.brand, navigate, refreshServerData]);
@@ -856,7 +874,11 @@ export default function App() {
               )}
 
               {route === 'services' && (
-                <ServicesView services={services} onToggleService={handleToggleService} />
+                <ServicesView
+                  services={services}
+                  onToggleService={handleToggleService}
+                  onRefreshServices={refreshServerData}
+                />
               )}
 
               {route === 'settings' && (
