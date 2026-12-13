@@ -33,7 +33,6 @@ export function LoginPage({
   const errorRef = useRef<HTMLDivElement>(null);
   const [info, setInfo] = useState<string | null>(null);
 
-  // Link from the verification email: /verify-email?token=...
   useEffect(() => {
     if (window.location.pathname !== '/verify-email') return;
     const token = new URLSearchParams(window.location.search).get('token');

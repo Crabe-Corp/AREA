@@ -549,7 +549,6 @@ class WorkflowRunner:
                 )
             return
 
-        # Resume directly inside a branch
         if resume_from_step is not None and condition is not None and resume_from_step in then_ids:
             await self._execute_reaction_sequence(
                 condition.then_reactions,
@@ -570,7 +569,6 @@ class WorkflowRunner:
             )
             return
 
-        # Step 1: Linear reactions (unless resuming directly at condition)
         if resume_from_step != "condition" and workflow.reactions:
             await self._execute_reaction_sequence(
                 workflow.reactions,
@@ -582,7 +580,6 @@ class WorkflowRunner:
             if state.deferred or state.stopped:
                 return
 
-        # Step 2: Condition + THEN / ELSE branch
         if condition is not None:
             matched = self._evaluate_condition_step(workflow, state)
             if matched is None:

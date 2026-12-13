@@ -38,5 +38,5 @@ Returns the client IP, server Unix timestamp, and all active services with their
 | `/about.json` | Dynamic AREA Service Discovery |
 | `/api/v1/auth/*` | Registration, email confirmation, JWT login, OIDC SSO |
 | `/api/v1/services/*` | OAuth2 & API key connections per user |
-| `/api/v1/workflows/*` | CRUD, `preflight`, `dry-run`, `execute`, `toggle`, paginated `logs` |
-| `/api/v1/hooks/*` & `/api/v1/webhooks/*` | Autonomous hook status and inbound HMAC webhooks |
+| `/api/v1/workflows/*` | CRUD, `preflight`, `dry-run`, `execute`, `toggle`, paginated `logs`, and workflow hook controls (`/{id}/hook`, `rotate-secret`, `poll-now`) |
+| `/api/v1/webhooks/github/{hook_id}` | Inbound HMAC-SHA256 verified GitHub webhooks |

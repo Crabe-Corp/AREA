@@ -1,28 +1,28 @@
-# Documentation Technique — Authentification Locale (`MVP-07`)
+# Technical Documentation — Local Authentication (`MVP-07`)
 
-Ce document décrit l'architecture, la sécurité, les endpoints et l'intégration du système d'authentification locale du back-end **AREA** (`mercury-api`).
+This document describes the architecture, security model, endpoints, and client integration of the **AREA** back-end (`mercury-api`) local authentication system.
 
 ---
 
-## 1. Vue d'ensemble & Choix Techniques
+## 1. Overview & Technical Choices
 
-L'authentification combine des **JWT courts (stateless)** pour les appels API Web/Mobile et des **Refresh Tokens stockés en base (révocables)** pour le contrôle des sessions :
+Authentication combines **short-lived stateless JWTs** for Web/Mobile API calls with **database-backed revocable Refresh Tokens** for session control:
 
-| Composant | Choix technique | Durée / Paramètre | Justification |
+| Component | Technical Choice | Duration / Parameters | Rationale |
 |---|---|---|---|
-| **Hash mot de passe** | **Argon2id** (`argon2-cffi`) | Paramètres OWASP par défaut + `check_needs_rehash()` | Résistant aux attaques GPU/ASIC, aucun mot de passe stocké en clair |
-| **Access Token** | **JWT signé `HS256`** (`PyJWT`) | **15 minutes** (`900 s`) | Compatible Web (React) + Mobile (Flutter), vérification stateless rapide via `JWT_SECRET` |
-| **Refresh Token** | Token opaque (`secrets.token_urlsafe(32)`) | **7 jours**, **rotation** à chaque `/refresh` | Stocké **hashé en SHA-256** dans `user_sessions`, révocable par appareil (`/logout`) |
-| **Confirmation email** | Token opaque à **usage unique** | **24 heures**, invalidé si `/resend-verification` | Stocké **hashé en SHA-256** dans `email_verification_tokens` |
-| **Envoi d'emails** | `smtplib` (stdlib Python) | **Mailpit** (`mailpit:1025`) en local / SMTP TLS en prod | Zéro dépendance externe supplémentaire, captures locales sur `http://localhost:8025` |
+| **Password hashing** | **Argon2id** (`argon2-cffi`) | OWASP default parameters + `check_needs_rehash()` | GPU/ASIC resistant; no plaintext password ever stored |
+| **Access Token** | **HS256-signed JWT** (`PyJWT`) | **15 minutes** (`900 s`) | Compatible with Web (React) + Mobile (Flutter); fast stateless verification via `JWT_SECRET` |
+| **Refresh Token** | Opaque token (`secrets.token_urlsafe(32)`) | **7 days**, **rotated** on every `/refresh` | Stored as **SHA-256 hash** in `user_sessions`; revocable per device (`/logout`) |
+| **Email confirmation** | **Single-use** opaque token | **24 hours**, invalidated on `/resend-verification` | Stored as **SHA-256 hash** in `email_verification_tokens` |
+| **Email delivery** | `smtplib` (Python stdlib) | **Mailpit** (`mailpit:1025`) locally / SMTP TLS in prod | Zero extra external dependency; local captures at `http://localhost:8025` |
 
 ---
 
-## 2. Cycle de Vie Complet (Diagramme de Séquence)
+## 2. Full Lifecycle (Sequence Diagram)
 
 ```mermaid
 sequenceDiagram
-    actor User as Utilisateur (Web / Mobile)
+    actor User as User (Web / Mobile)
     participant API as mercury-api (FastAPI)
     participant DB as mercury-postgres
     participant Mail as mercury-mailpit / SMTP
@@ -30,26 +30,26 @@ sequenceDiagram
     User->>API: POST /api/v1/auth/register (name, email, password)
     API->>DB: INSERT users (is_verified=false, password_hash=Argon2id)
     API->>DB: INSERT email_verification_tokens (token_hash=SHA-256, exp=24h)
-    API->>Mail: Envoi email avec lien /verify-email?token=RAW_TOKEN
+    API->>Mail: Send email with link /verify-email?token=RAW_TOKEN
     API-->>User: 201 Created
 
     User->>API: POST /api/v1/auth/verify (token=RAW_TOKEN)
-    API->>DB: Vérifie token_hash, used_at IS NULL, expires_at > now
+    API->>DB: Verify token_hash, used_at IS NULL, expires_at > now
     API->>DB: UPDATE users SET is_verified=true & used_at=now
     API-->>User: 200 OK
 
     User->>API: POST /api/v1/auth/login (email, password)
-    API->>DB: Vérifie Argon2id + is_active + is_verified
-    API->>DB: INSERT user_sessions (refresh_token_hash=SHA-256, exp=7j)
+    API->>DB: Verify Argon2id + is_active + is_verified
+    API->>DB: INSERT user_sessions (refresh_token_hash=SHA-256, exp=7d)
     API-->>User: 200 OK (access_token JWT + refresh_token)
 
     User->>API: GET /api/v1/auth/me (Authorization: Bearer JWT)
-    API->>DB: Charge User actif par user_id (claim sub)
+    API->>DB: Load active User by user_id (sub claim)
     API-->>User: 200 OK (UserProfileResponse)
 
     User->>API: POST /api/v1/auth/refresh (refresh_token)
-    API->>DB: Révoque ancienne session + crée nouvelle session (rotation)
-    API-->>User: 200 OK (nouveau JWT + nouveau refresh_token)
+    API->>DB: Revoke old session + create new session (rotation)
+    API-->>User: 200 OK (new JWT + new refresh_token)
 
     User->>API: POST /api/v1/auth/logout (refresh_token)
     API->>DB: UPDATE user_sessions SET revoked_at=now
@@ -58,87 +58,87 @@ sequenceDiagram
 
 ---
 
-## 3. Architecture du Code (`backend/src/auth/`)
+## 3. Code Architecture (`backend/src/auth/`)
 
-| Fichier | Responsabilité |
+| File | Responsibility |
 |---|---|
-| `backend/src/auth/config.py` | `AuthSettings` (`pydantic-settings`) : charge `JWT_SECRET` (**fail-fast**, refuse le placeholder `[PUT_JWT_SECRET_HERE]`), durées d'expiration et paramètres SMTP optionnels |
-| `backend/src/auth/security.py` | Primitives cryptographiques : `hash_password`, `verify_password`, `generate_opaque_token`, `hash_token` (SHA-256), `create_access_token`, `decode_access_token` |
-| `backend/src/auth/repository.py` | `AuthRepository` : requêtes PostgreSQL SQLAlchemy async sur `users`, `email_verification_tokens` et `user_sessions` |
-| `backend/src/auth/dependencies.py` | Dépendance FastAPI réutilisable `get_current_user` (`HTTPBearer` → validation JWT → chargement `User` actif) |
-| `backend/src/auth/email.py` | `EmailSender` : envoi SMTP (FR/EN) avec lien de confirmation, fallback propre sans fuite de secrets si `SMTP_HOST` absent |
-| `backend/src/schemas/auth.py` | Contrats Pydantic : `RegisterRequest`, `VerifyEmailRequest`, `ResendVerificationRequest`, `LoginRequest`, `RefreshRequest`, `LogoutRequest`, `TokenResponse`, `UserProfileResponse` |
-| `backend/src/routes/auth.py` | Implémentation des 6 routes locales `/api/v1/auth/*` (plus le stub `/oidc/{provider}` réservé à `MVP-08`) |
+| `backend/src/auth/config.py` | `AuthSettings` (`pydantic-settings`): loads `JWT_SECRET` (**fail-fast**, rejects `[PUT_JWT_SECRET_HERE]`), expiration durations, and optional SMTP settings |
+| `backend/src/auth/security.py` | Cryptographic primitives: `hash_password`, `verify_password`, `generate_opaque_token`, `hash_token` (SHA-256), `create_access_token`, `decode_access_token` |
+| `backend/src/auth/repository.py` | `AuthRepository`: async SQLAlchemy PostgreSQL queries on `users`, `email_verification_tokens`, and `user_sessions` |
+| `backend/src/auth/dependencies.py` | Reusable FastAPI dependency `get_current_user` (`HTTPBearer` → JWT validation → active `User` lookup) |
+| `backend/src/auth/email.py` | `EmailSender`: SMTP delivery (FR/EN) with confirmation link; clean fallback with zero secret leaks if `SMTP_HOST` is unset |
+| `backend/src/schemas/auth.py` | Pydantic contracts: `RegisterRequest`, `VerifyEmailRequest`, `ResendVerificationRequest`, `LoginRequest`, `RefreshRequest`, `LogoutRequest`, `TokenResponse`, `UserProfileResponse` |
+| `backend/src/routes/auth.py` | Implementation of the 6 local `/api/v1/auth/*` routes (plus the `/oidc/{provider}` stub reserved for `MVP-08`) |
 
 ---
 
-## 4. Contrat des Endpoints (`/api/v1/auth`)
+## 4. Endpoint Contract (`/api/v1/auth`)
 
-| Méthode & Route | Auth requise | Body JSON | Codes HTTP |
+| Method & Route | Auth Required | JSON Body | HTTP Status Codes |
 |---|---|---|---|
-| `POST /api/v1/auth/register` | Non | `{name, email, password, locale}` | `201` créé, `409` email déjà pris, `422` validation |
-| `POST /api/v1/auth/verify` | Non | `{token}` | `200` vérifié, `400` token invalide/expiré/déjà utilisé |
-| `POST /api/v1/auth/resend-verification` | Non | `{email}` | `200` toujours générique (anti-énumération) ; invalide les anciens tokens et renvoie un lien si compte non vérifié |
-| `POST /api/v1/auth/login` | Non | `{email, password}` | `200` (`TokenResponse`), `401` identifiants invalides, `403` compte non vérifié ou désactivé |
-| `POST /api/v1/auth/refresh` | Non | `{refresh_token}` | `200` (nouvelle paire + rotation), `401` token invalide/révoqué/expiré |
-| `GET /api/v1/auth/me` | **Bearer JWT** | — | `200` (`UserProfileResponse`), `401` token absent/invalide/expiré ou compte inactif |
-| `POST /api/v1/auth/logout` | Non | `{refresh_token}` | `200` (idempotent, révoque la session en BDD) |
+| `POST /api/v1/auth/register` | No | `{name, email, password, locale}` | `201` created, `409` email already taken, `422` validation error |
+| `POST /api/v1/auth/verify` | No | `{token}` | `200` verified, `400` invalid/expired/already-used token |
+| `POST /api/v1/auth/resend-verification` | No | `{email}` | `200` always generic (anti-enumeration); invalidates previous tokens and resends a link if unverified |
+| `POST /api/v1/auth/login` | No | `{email, password}` | `200` (`TokenResponse`), `401` invalid credentials, `403` unverified or disabled account |
+| `POST /api/v1/auth/refresh` | No | `{refresh_token}` | `200` (new pair + rotation), `401` invalid/revoked/expired token |
+| `GET /api/v1/auth/me` | **Bearer JWT** | — | `200` (`UserProfileResponse`), `401` missing/invalid/expired token or inactive account |
+| `POST /api/v1/auth/logout` | No | `{refresh_token}` | `200` (idempotent, revokes session in DB) |
 
 ---
 
-## 5. Guide d'Intégration Front-end (Web React & Mobile Flutter)
+## 5. Front-end Integration Guide (Web React & Mobile Flutter)
 
-1. **Page de confirmation email (Web)** :
-   - Créer une route front **`/verify-email`**.
-   - Lire le paramètre `?token=...` dans l'URL et envoyer automatiquement `POST /api/v1/auth/verify` avec `{"token": "..."}`.
-   - En cas de `400` (lien expiré), proposer un bouton appelant `POST /api/v1/auth/resend-verification` avec `{"email": "..."}`.
-2. **Appels authentifiés** :
-   - Ajouter le header `Authorization: Bearer <access_token>` sur toutes les routes protégées (`/me`, `/workflows`, `/services`, etc.).
-3. **Renouvellement automatique** :
-   - Sur réception d'un `401` (JWT expiré après 15 min), appeler `POST /api/v1/auth/refresh` avec le `refresh_token` stocké, puis **remplacer les deux tokens** (rotation obligatoire : l'ancien `refresh_token` est immédiatement révoqué).
-4. **Déconnexion** :
-   - Appeler `POST /api/v1/auth/logout` avec `{"refresh_token": "..."}` puis supprimer les tokens du stockage local.
-
----
-
-## 6. Sécurité & Conformité (`SYS-SECRETS`)
-
-- **Zéro secret en clair en base de données** :
-  - `users.password_hash` stocke un hash Argon2id (`$argon2id$...`).
-  - `email_verification_tokens.token_hash` et `user_sessions.refresh_token_hash` stockent uniquement le digest SHA-256.
-- **Zéro secret dans les logs** : aucun mot de passe, JWT, refresh token ou token de vérification n'est jamais écrit dans les logs.
-- **Politique *Fail-Fast*** : `AuthSettings` bloque le démarrage si `JWT_SECRET` est vide ou vaut `[PUT_JWT_SECRET_HERE]`.
-- **Anti-énumération** :
-  - `/login` renvoie le même message générique (`"Invalid email or password."`) que l'email existe ou non.
-  - `/resend-verification` renvoie toujours `200 OK` quel que soit l'état du compte.
-- **Rotation des Refresh Tokens** : chaque appel à `/refresh` marque l'ancienne session `revoked_at = now()` ; toute tentative de réutilisation d'un ancien token échoue en `401`.
+1. **Email confirmation page (Web)**:
+   - Expose a front-end route **`/verify-email`**.
+   - Read the `?token=...` query parameter and automatically send `POST /api/v1/auth/verify` with `{"token": "..."}`.
+   - On `400` (expired link), offer a button calling `POST /api/v1/auth/resend-verification` with `{"email": "..."}`.
+2. **Authenticated requests**:
+   - Send `Authorization: Bearer <access_token>` on all protected routes (`/me`, `/workflows`, `/services`, etc.).
+3. **Automatic renewal**:
+   - On `401` (JWT expired after 15 min), call `POST /api/v1/auth/refresh` with the stored `refresh_token`, then **replace both tokens** (mandatory rotation: the previous `refresh_token` is immediately revoked).
+4. **Logout**:
+   - Call `POST /api/v1/auth/logout` with `{"refresh_token": "..."}` and clear tokens from local storage.
 
 ---
 
-## 7. Variables d'Environnement
+## 6. Security & Compliance (`SYS-SECRETS`)
 
-| Variable | Obligatoire | Valeur par défaut (Docker dev) | Description |
+- **Zero plaintext secrets in the database**:
+  - `users.password_hash` stores an Argon2id hash (`$argon2id$...`).
+  - `email_verification_tokens.token_hash` and `user_sessions.refresh_token_hash` store only SHA-256 digests.
+- **Zero secrets in logs**: no password, JWT, refresh token, or verification token is ever written to logs.
+- **Fail-Fast policy**: `AuthSettings` refuses to start if `JWT_SECRET` is empty or still set to `[PUT_JWT_SECRET_HERE]`.
+- **Anti-enumeration**:
+  - `/login` returns the exact same generic message (`"Invalid email or password."`) whether the email exists or not.
+  - `/resend-verification` always returns `200 OK` regardless of account status.
+- **Refresh Token rotation**: every `/refresh` call sets `revoked_at = now()` on the old session; any replay attempt fails with `401`.
+
+---
+
+## 7. Environment Variables
+
+| Variable | Required | Default (Docker dev) | Description |
 |---|---|---|---|
-| `JWT_SECRET` | **Oui** | *(aucune — fail-fast)* | Clé secrète de signature HS256 des JWT |
-| `SMTP_HOST` | Non | `mailpit` | Hôte SMTP (`mailpit` en local, serveur SMTP externe en prod) |
-| `SMTP_PORT` | Non | `1025` | Port SMTP (`1025` Mailpit, `587` STARTTLS en prod) |
-| `SMTP_USE_TLS` | Non | `false` | Active STARTTLS (`true` en prod) |
-| `SMTP_FROM` | Non | `no-reply@area.local` | Adresse expéditrice |
-| `SMTP_USER` / `SMTP_PASSWORD` | Non | *(vides)* | Identifiants SMTP (inutiles avec Mailpit) |
-| `APP_BASE_URL` | Non | `http://localhost:8081` | URL de base utilisée pour construire le lien `/verify-email?token=...` |
+| `JWT_SECRET` | **Yes** | *(none — fail-fast)* | Secret key for HS256 JWT signing |
+| `SMTP_HOST` | No | `mailpit` | SMTP host (`mailpit` locally, external SMTP server in prod) |
+| `SMTP_PORT` | No | `1025` | SMTP port (`1025` Mailpit, `587` STARTTLS in prod) |
+| `SMTP_USE_TLS` | No | `false` | Enable STARTTLS (`true` in prod) |
+| `SMTP_FROM` | No | `no-reply@area.local` | Sender address |
+| `SMTP_USER` / `SMTP_PASSWORD` | No | *(empty)* | SMTP credentials (not needed with Mailpit) |
+| `APP_BASE_URL` | No | `http://localhost:8081` | Base URL used to build the `/verify-email?token=...` link |
 
 ---
 
 ## 8. Tests
 
-### Tests automatisés (`pytest` / CI **JamesWebb**)
+### Automated tests (`pytest` / **JamesWebb** CI)
 ```bash
 cd backend && pytest -v tests/test_auth.py
 ```
-Couvre la validation `AuthSettings`, Argon2id, SHA-256, JWT (valide, mauvaise signature, expiré), le cycle complet `register → verify → login → me → refresh → logout` et `resend-verification` sans dépendre d'un serveur PostgreSQL externe.
+Covers `AuthSettings` validation, Argon2id, SHA-256, JWT (valid, bad signature, expired), the full `register → verify → login → me → refresh → logout` lifecycle, and `resend-verification` without requiring an external PostgreSQL server.
 
-### Test manuel rapide avec Mailpit
-1. Démarrer la stack back-end : `docker compose up -d --build postgres redis mailpit api`
-2. Appeler `POST http://localhost:8080/api/v1/auth/register`
-3. Ouvrir **`http://localhost:8025`** (Mailpit) pour récupérer le token dans le mail de confirmation
-4. Enchaîner `/verify` → `/login` → `/me` → `/refresh` → `/logout`
+### Quick manual test with Mailpit
+1. Start the back-end stack: `docker compose up -d --build postgres redis mailpit svc_discord svc_github api worker`
+2. Call `POST http://localhost:8080/api/v1/auth/register`
+3. Open **`http://localhost:8025`** (Mailpit) to retrieve the token from the confirmation email
+4. Chain `/verify` → `/login` → `/me` → `/refresh` → `/logout`
