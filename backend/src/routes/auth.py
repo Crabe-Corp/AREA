@@ -14,6 +14,13 @@ from src.auth.oidc import (
     get_google_oidc_client,
 )
 from src.auth.repository import AuthRepository, get_auth_repository
+from src.auth.sec_auth import (
+    AuthRateLimiter,
+    OidcStateReplayStore,
+    is_valid_pkce_challenge,
+    validate_redirect_uri,
+    verify_pkce_s256,
+)
 from src.auth.security import (
     InvalidAccessTokenError,
     create_access_token,
@@ -26,6 +33,7 @@ from src.auth.security import (
     verify_password,
 )
 from src.db.models.auth import User
+from src.logger.logger import logger as AppLogger
 from src.schemas.auth import (
     LoginRequest,
     LogoutRequest,
@@ -62,6 +70,26 @@ def _client_metadata(request: Request) -> tuple[str | None, str | None]:
     return user_agent, ip_address
 
 
+_rate_limiter = AuthRateLimiter()
+_replay_store = OidcStateReplayStore()
+_auth_log = AppLogger("auth.routes")
+
+
+async def _enforce_rate_limit(scope: str, request: Request, settings: AuthSettings) -> None:
+    client_ip = request.client.host if request.client else "unknown"
+    retry_after = await _rate_limiter.check(scope, client_ip, settings)
+    if retry_after is not None:
+        _auth_log.log(
+            f"SEC-AUTH rate_limit_blocked scope={scope} ip={client_ip} retry_after={retry_after}s",
+            "WARNING",
+        )
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail="Too many authentication attempts. Please retry later.",
+            headers={"Retry-After": str(retry_after)},
+        )
+
+
 async def _issue_token_pair(
     *,
     user: User,
@@ -94,13 +122,19 @@ async def _issue_token_pair(
     response_model=MessageResponse,
     status_code=status.HTTP_201_CREATED,
     summary="Register a local user (MVP-07)",
-    responses={409: {"model": ErrorResponse, "description": "Email already registered"}},
+    responses={
+        409: {"model": ErrorResponse, "description": "Email already registered"},
+        429: {"model": ErrorResponse, "description": "Too many registration attempts"},
+    },
 )
 async def register(
     payload: RegisterRequest,
+    request: Request,
     repo: Annotated[AuthRepository, Depends(get_auth_repository)],
     email_sender: Annotated[EmailSender, Depends(get_email_sender)],
 ) -> MessageResponse:
+    settings = get_auth_settings()
+    await _enforce_rate_limit("register", request, settings)
     normalized_email = str(payload.email).lower().strip()
     existing_user = await repo.get_user_by_email(normalized_email)
     if existing_user is not None:
@@ -109,7 +143,6 @@ async def register(
             detail="An account with this email already exists.",
         )
 
-    settings = get_auth_settings()
     raw_verify_token = generate_opaque_token()
     expires_at = datetime.now(UTC) + timedelta(hours=settings.email_verify_expire_hours)
 
@@ -176,16 +209,19 @@ async def verify_email(
     response_model=MessageResponse,
     status_code=status.HTTP_200_OK,
     summary="Resend email verification link (MVP-07)",
+    responses={429: {"model": ErrorResponse, "description": "Too many verification requests"}},
 )
 async def resend_verification(
     payload: ResendVerificationRequest,
+    request: Request,
     repo: Annotated[AuthRepository, Depends(get_auth_repository)],
     email_sender: Annotated[EmailSender, Depends(get_email_sender)],
 ) -> MessageResponse:
+    settings = get_auth_settings()
+    await _enforce_rate_limit("resend_verification", request, settings)
     normalized_email = str(payload.email).lower().strip()
     user = await repo.get_user_by_email(normalized_email)
     if user is not None and user.is_active and not user.is_verified:
-        settings = get_auth_settings()
         now = datetime.now(UTC)
         raw_verify_token = generate_opaque_token()
         await repo.replace_verification_token(
@@ -210,13 +246,18 @@ async def resend_verification(
     "/login",
     response_model=TokenResponse,
     summary="Authenticate with email and password (MVP-07)",
-    responses={403: {"model": ErrorResponse, "description": "Account unverified or disabled"}},
+    responses={
+        403: {"model": ErrorResponse, "description": "Account unverified or disabled"},
+        429: {"model": ErrorResponse, "description": "Too many login attempts"},
+    },
 )
 async def login(
     payload: LoginRequest,
     request: Request,
     repo: Annotated[AuthRepository, Depends(get_auth_repository)],
 ) -> TokenResponse:
+    settings = get_auth_settings()
+    await _enforce_rate_limit("login", request, settings)
     normalized_email = str(payload.email).lower().strip()
     user = await repo.get_user_by_email(normalized_email)
     if user is None or user.password_hash is None or not verify_password(payload.password, user.password_hash):
@@ -338,6 +379,9 @@ async def logout(
 async def oidc_authorize(
     provider: str,
     oidc_client: Annotated[GoogleOidcClient, Depends(get_google_oidc_client)],
+    redirect_uri: str | None = None,
+    code_challenge: str | None = None,
+    code_challenge_method: str | None = None,
 ) -> OAuthAuthorizeResponse:
     if provider == "github":
         raise _not_implemented()
@@ -348,9 +392,49 @@ async def oidc_authorize(
         )
 
     settings = get_auth_settings()
-    state = create_oidc_state_token(provider="google", settings=settings)
+    validated_redirect: str | None = None
+    if redirect_uri is not None:
+        try:
+            validated_redirect = validate_redirect_uri(redirect_uri, settings)
+        except ValueError as exc:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail=str(exc),
+            ) from exc
+
+    effective_method: str | None = None
+    if code_challenge is not None:
+        effective_method = code_challenge_method or "S256"
+        if effective_method != "S256":
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Only PKCE code_challenge_method=S256 is supported.",
+            )
+        if not is_valid_pkce_challenge(code_challenge):
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Invalid PKCE code_challenge format.",
+            )
+    elif code_challenge_method is not None:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="code_challenge is required when code_challenge_method is provided.",
+        )
+
+    state = create_oidc_state_token(
+        provider="google",
+        settings=settings,
+        code_challenge=code_challenge,
+        redirect_uri=validated_redirect,
+    )
     try:
-        authorization_url = oidc_client.build_authorization_url(settings, state)
+        authorization_url = oidc_client.build_authorization_url(
+            settings,
+            state,
+            code_challenge=code_challenge,
+            code_challenge_method=effective_method,
+            redirect_uri=validated_redirect,
+        )
     except OidcConfigurationError as exc:
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
@@ -371,6 +455,8 @@ async def oidc_callback(
     request: Request,
     repo: Annotated[AuthRepository, Depends(get_auth_repository)],
     oidc_client: Annotated[GoogleOidcClient, Depends(get_google_oidc_client)],
+    code_verifier: str | None = None,
+    redirect_uri: str | None = None,
 ) -> TokenResponse:
     if provider == "github":
         raise _not_implemented()
@@ -382,15 +468,54 @@ async def oidc_callback(
 
     settings = get_auth_settings()
     try:
-        decode_oidc_state_token(state, expected_provider="google", settings=settings)
+        state_claims = decode_oidc_state_token(state, expected_provider="google", settings=settings)
     except InvalidAccessTokenError as exc:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Invalid or expired OIDC state.",
         ) from exc
 
+    nonce = str(state_claims.get("nonce", ""))
+    ttl_seconds = settings.oidc_state_expire_minutes * 60
+    if not nonce or not await _replay_store.consume_nonce(nonce, ttl_seconds):
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="OIDC state has already been used.",
+        )
+
+    bound_redirect = state_claims.get("redirect_uri")
+    effective_redirect: str | None = None
+    if redirect_uri is not None:
+        try:
+            effective_redirect = validate_redirect_uri(redirect_uri, settings)
+        except ValueError as exc:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail=str(exc),
+            ) from exc
+        if isinstance(bound_redirect, str) and effective_redirect != bound_redirect:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="OIDC redirect_uri mismatch.",
+            )
+    elif isinstance(bound_redirect, str):
+        effective_redirect = bound_redirect
+
+    bound_challenge = state_claims.get("code_challenge")
+    if isinstance(bound_challenge, str) and bound_challenge:
+        if not code_verifier or not verify_pkce_s256(code_verifier, bound_challenge):
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail="Invalid or missing PKCE code_verifier.",
+            )
+
     try:
-        profile = await oidc_client.exchange_code(code, settings)
+        profile = await oidc_client.exchange_code(
+            code,
+            settings,
+            code_verifier=code_verifier,
+            redirect_uri=effective_redirect,
+        )
     except OidcConfigurationError as exc:
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,

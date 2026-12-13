@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import 'l10n/app_localizations.dart';
 import 'l10n/app_strings.dart';
 import 'models/api_models.dart';
 import 'screens/main_shell.dart';
@@ -403,6 +404,9 @@ class _AreaAppState extends State<AreaApp> {
           return MaterialApp(
             title: 'SOLAR · AREA',
             debugShowCheckedModeBanner: false,
+            locale: Locale(_state.locale),
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
             theme: SolarTheme.light(_state.palette),
             darkTheme: SolarTheme.dark(_state.palette),
             themeMode: _state.themeMode,

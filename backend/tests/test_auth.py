@@ -11,6 +11,7 @@ from src.auth.config import AuthSettings
 from src.auth.email import get_email_sender
 from src.auth.oidc import GoogleOidcClient, OidcUserInfo, get_google_oidc_client
 from src.auth.repository import get_auth_repository
+from src.auth.sec_auth import compute_pkce_s256_challenge, reset_in_memory_sec_auth_stores
 from src.auth.security import (
     InvalidAccessTokenError,
     create_access_token,
@@ -251,6 +252,7 @@ def auth_env(
     monkeypatch: pytest.MonkeyPatch,
 ) -> Generator[tuple[TestClient, InMemoryAuthRepository, CapturingEmailSender], None, None]:
     monkeypatch.setenv("JWT_SECRET", TEST_JWT_SECRET)
+    reset_in_memory_sec_auth_stores()
     repo = InMemoryAuthRepository()
     mailer = CapturingEmailSender()
     app.dependency_overrides[get_auth_repository] = lambda: repo
@@ -258,6 +260,7 @@ def auth_env(
     try:
         yield TestClient(app), repo, mailer
     finally:
+        reset_in_memory_sec_auth_stores()
         app.dependency_overrides.clear()
 
 
@@ -475,7 +478,14 @@ class FakeGoogleOidcClient(GoogleOidcClient):
     def __init__(self, profile: OidcUserInfo) -> None:
         self._profile = profile
 
-    async def exchange_code(self, code: str, settings: AuthSettings) -> OidcUserInfo:
+    async def exchange_code(
+        self,
+        code: str,
+        settings: AuthSettings,
+        *,
+        code_verifier: str | None = None,
+        redirect_uri: str | None = None,
+    ) -> OidcUserInfo:
         assert code == "valid-google-code"
         return self._profile
 
@@ -530,7 +540,7 @@ def test_google_oidc_authorize_and_callback_lifecycle(
     assert me_res.json()["is_verified"] is True
     assert ("google", "google-sub-12345") in repo.oidc_accounts
 
-    # 4. Unverified Google email is rejected
+    # 4. Unverified Google email is rejected (using a fresh single-use state)
     unverified_profile = OidcUserInfo(
         provider="google",
         provider_user_id="google-sub-999",
@@ -539,5 +549,122 @@ def test_google_oidc_authorize_and_callback_lifecycle(
         name="Unverified",
     )
     app.dependency_overrides[get_google_oidc_client] = lambda: FakeGoogleOidcClient(unverified_profile)
-    unverified_cb = client.get(f"/api/v1/auth/oidc/google?code=valid-google-code&state={state}")
+    fresh_state = client.get("/api/v1/auth/oidc/google/authorize").json()["state"]
+    unverified_cb = client.get(f"/api/v1/auth/oidc/google?code=valid-google-code&state={fresh_state}")
     assert unverified_cb.status_code == 403
+
+
+def test_sec_auth_redirect_uri_allow_list(
+    monkeypatch: pytest.MonkeyPatch,
+    auth_env: tuple[TestClient, InMemoryAuthRepository, CapturingEmailSender],
+) -> None:
+    client, _repo, _mailer = auth_env
+    monkeypatch.setenv("GOOGLE_CLIENT_ID", "test-google-client-id.apps.googleusercontent.com")
+    monkeypatch.setenv("GOOGLE_CLIENT_SECRET", "test-google-client-secret")
+
+    for allowed in (
+        "http://localhost:8081/login",
+        "solar://oidc/callback",
+        "http://127.0.0.1:43210/callback",
+    ):
+        res = client.get("/api/v1/auth/oidc/google/authorize", params={"redirect_uri": allowed})
+        assert res.status_code == 200
+
+    evil = client.get(
+        "/api/v1/auth/oidc/google/authorize",
+        params={"redirect_uri": "https://evil.example/steal"},
+    )
+    assert evil.status_code == 400
+
+
+def test_sec_auth_pkce_s256_and_anti_replay(
+    monkeypatch: pytest.MonkeyPatch,
+    auth_env: tuple[TestClient, InMemoryAuthRepository, CapturingEmailSender],
+) -> None:
+    client, _repo, _mailer = auth_env
+    monkeypatch.setenv("GOOGLE_CLIENT_ID", "test-google-client-id.apps.googleusercontent.com")
+    monkeypatch.setenv("GOOGLE_CLIENT_SECRET", "test-google-client-secret")
+    profile = OidcUserInfo(
+        provider="google",
+        provider_user_id="google-pkce-1",
+        email="pkce@gmail.com",
+        email_verified=True,
+        name="PKCE User",
+    )
+    app.dependency_overrides[get_google_oidc_client] = lambda: FakeGoogleOidcClient(profile)
+
+    verifier = "a" * 64
+    challenge = compute_pkce_s256_challenge(verifier)
+
+    # Reject plain method
+    plain_res = client.get(
+        "/api/v1/auth/oidc/google/authorize",
+        params={"code_challenge": challenge, "code_challenge_method": "plain"},
+    )
+    assert plain_res.status_code == 400
+
+    # Valid S256 authorize embeds code_challenge
+    auth_res = client.get(
+        "/api/v1/auth/oidc/google/authorize",
+        params={"code_challenge": challenge, "code_challenge_method": "S256"},
+    )
+    assert auth_res.status_code == 200
+    data = auth_res.json()
+    assert f"code_challenge={challenge}" in data["authorization_url"]
+    assert "code_challenge_method=S256" in data["authorization_url"]
+    state = data["state"]
+
+    # Wrong code_verifier fails (and consumes the single-use state!)
+    bad_verifier = client.get(
+        "/api/v1/auth/oidc/google",
+        params={"code": "valid-google-code", "state": state, "code_verifier": "b" * 64},
+    )
+    assert bad_verifier.status_code == 401
+
+    # Replaying the consumed state even with valid verifier fails (anti-replay)
+    replay_res = client.get(
+        "/api/v1/auth/oidc/google",
+        params={"code": "valid-google-code", "state": state, "code_verifier": verifier},
+    )
+    assert replay_res.status_code == 401
+
+    # Fresh authorize + valid code_verifier succeeds once, then replay fails
+    state2 = client.get(
+        "/api/v1/auth/oidc/google/authorize",
+        params={"code_challenge": challenge, "code_challenge_method": "S256"},
+    ).json()["state"]
+    ok_res = client.get(
+        "/api/v1/auth/oidc/google",
+        params={"code": "valid-google-code", "state": state2, "code_verifier": verifier},
+    )
+    assert ok_res.status_code == 200
+    assert "access_token" in ok_res.json()
+
+    replay2 = client.get(
+        "/api/v1/auth/oidc/google",
+        params={"code": "valid-google-code", "state": state2, "code_verifier": verifier},
+    )
+    assert replay2.status_code == 401
+
+
+def test_sec_auth_login_rate_limit_429(
+    monkeypatch: pytest.MonkeyPatch,
+    auth_env: tuple[TestClient, InMemoryAuthRepository, CapturingEmailSender],
+) -> None:
+    client, _repo, _mailer = auth_env
+    monkeypatch.setenv("AUTH_RATE_LIMIT_MAX_ATTEMPTS", "3")
+    monkeypatch.setenv("AUTH_RATE_LIMIT_WINDOW_SEC", "60")
+
+    for _ in range(3):
+        res = client.post(
+            "/api/v1/auth/login",
+            json={"email": "nobody@example.com", "password": "wrong"},
+        )
+        assert res.status_code == 401
+
+    limited = client.post(
+        "/api/v1/auth/login",
+        json={"email": "nobody@example.com", "password": "wrong"},
+    )
+    assert limited.status_code == 429
+    assert int(limited.headers["Retry-After"]) >= 1

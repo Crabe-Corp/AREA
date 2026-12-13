@@ -1,9 +1,29 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:math';
 
+import 'package:crypto/crypto.dart';
 import 'package:http/http.dart' as http;
 
 import '../models/api_models.dart';
+
+class PkcePair {
+  const PkcePair({required this.codeVerifier, required this.codeChallenge});
+
+  final String codeVerifier;
+  final String codeChallenge;
+
+  static PkcePair generate() {
+    const chars =
+        'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-._~';
+    final rng = Random.secure();
+    final verifier =
+        List.generate(64, (_) => chars[rng.nextInt(chars.length)]).join();
+    final digest = sha256.convert(utf8.encode(verifier)).bytes;
+    final challenge = base64UrlEncode(digest).replaceAll('=', '');
+    return PkcePair(codeVerifier: verifier, codeChallenge: challenge);
+  }
+}
 
 class RateLimitException implements Exception {
   const RateLimitException(
@@ -263,12 +283,24 @@ class AreaApiClient {
     refreshToken = null;
   }
 
-  Future<OAuthAuthorizeInfo> getOidcAuthorizeUrl(String provider) async {
+  Future<OAuthAuthorizeInfo> getOidcAuthorizeUrl(
+    String provider, {
+    String? codeChallenge,
+    String codeChallengeMethod = 'S256',
+    String? redirectUri,
+  }) async {
+    final qp = <String, String>{};
+    if (codeChallenge != null && codeChallenge.isNotEmpty) {
+      qp['code_challenge'] = codeChallenge;
+      qp['code_challenge_method'] = codeChallengeMethod;
+    }
+    if (redirectUri != null && redirectUri.isNotEmpty) {
+      qp['redirect_uri'] = redirectUri;
+    }
+    final uri = Uri.parse('$_cleanBase/api/v1/auth/oidc/$provider/authorize')
+        .replace(queryParameters: qp.isEmpty ? null : qp);
     final res = await _http
-        .get(
-          Uri.parse('$_cleanBase/api/v1/auth/oidc/$provider/authorize'),
-          headers: _headers(auth: false),
-        )
+        .get(uri, headers: _headers(auth: false))
         .timeout(const Duration(seconds: 6));
     if (res.statusCode >= 200 && res.statusCode < 300) {
       return OAuthAuthorizeInfo.fromJson(
@@ -285,10 +317,19 @@ class AreaApiClient {
     String provider, {
     required String code,
     required String state,
+    String? codeVerifier,
+    String? redirectUri,
   }) async {
-    final uri = Uri.parse('$_cleanBase/api/v1/auth/oidc/$provider').replace(
-      queryParameters: {'code': code, 'state': state},
-    );
+    final qp = <String, String>{
+      'code': code,
+      'state': state,
+      if (codeVerifier != null && codeVerifier.isNotEmpty)
+        'code_verifier': codeVerifier,
+      if (redirectUri != null && redirectUri.isNotEmpty)
+        'redirect_uri': redirectUri,
+    };
+    final uri = Uri.parse('$_cleanBase/api/v1/auth/oidc/$provider')
+        .replace(queryParameters: qp);
     final res = await _http
         .get(uri, headers: _headers(auth: false))
         .timeout(const Duration(seconds: 8));

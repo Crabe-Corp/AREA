@@ -20,7 +20,7 @@ void main() {
     expect(find.text('Connexion'), findsOneWidget);
     expect(find.text('Continuer avec GitHub'), findsOneWidget);
 
-    await tester.pageBack();
+    await tester.tap(find.byType(BackButton));
     await tester.pumpAndSettle();
 
     await tester.tap(find.text('Mode démo (données mockées)'));
@@ -91,8 +91,8 @@ void main() {
       ),
     );
 
-    expect(find.text('Trop de tentatives (HTTP 429)'), findsOneWidget);
-    expect(find.text('Retry-After: 42s'), findsOneWidget);
+    expect(find.text('Trop de tentatives'), findsOneWidget);
+    expect(find.text('Réessayer dans 42s'), findsOneWidget);
   });
 
   testWidgets('i18n switches live between FR and EN in Settings',
