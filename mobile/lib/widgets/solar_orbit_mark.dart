@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 
 class SolarOrbitMark extends StatelessWidget {
   const SolarOrbitMark({
@@ -22,57 +23,13 @@ class SolarOrbitMark extends StatelessWidget {
     return RepaintBoundary(
       child: Transform.rotate(
         angle: radians,
-        child: CustomPaint(
-          size: Size.square(size),
-          painter: _SolarOrbitPainter(color: color),
+        child: SvgPicture.asset(
+          'assets/icons/solar_orbit.svg',
+          width: size,
+          height: size,
+          colorFilter: ColorFilter.mode(color, BlendMode.srcIn),
         ),
       ),
     );
   }
-}
-
-class _SolarOrbitPainter extends CustomPainter {
-  const _SolarOrbitPainter({required this.color});
-
-  final Color color;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final cx = size.width / 2;
-    final cy = size.height / 2;
-    final strokeW = (size.width * 0.056).clamp(1.6, 3.0);
-
-    final strokePaint = Paint()
-      ..color = color
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = strokeW
-      ..strokeCap = StrokeCap.round;
-
-    final fillPaint = Paint()
-      ..color = color
-      ..style = PaintingStyle.fill;
-
-    canvas.save();
-    canvas.translate(cx, cy);
-    canvas.rotate(-28 * math.pi / 180);
-    final orbitRect = Rect.fromCenter(
-      center: Offset.zero,
-      width: size.width * 0.90,
-      height: size.height * 0.48,
-    );
-    canvas.drawOval(orbitRect, strokePaint);
-
-    canvas.drawCircle(
-      Offset(size.width * 0.36, -size.height * 0.14),
-      size.width * 0.068,
-      fillPaint,
-    );
-    canvas.restore();
-
-    canvas.drawCircle(Offset(cx, cy), size.width * 0.14, strokePaint);
-  }
-
-  @override
-  bool shouldRepaint(covariant _SolarOrbitPainter oldDelegate) =>
-      oldDelegate.color != color;
 }
