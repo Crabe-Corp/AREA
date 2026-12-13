@@ -762,19 +762,49 @@ export async function loginUser(
   }
 }
 
+async function generatePkcePair(): Promise<{ codeVerifier: string; codeChallenge: string }> {
+  const bytes = new Uint8Array(48);
+  window.crypto.getRandomValues(bytes);
+  const codeVerifier = btoa(String.fromCharCode(...bytes))
+    .replace(/\+/g, '-')
+    .replace(/\//g, '_')
+    .replace(/=+$/, '');
+  const encoded = new TextEncoder().encode(codeVerifier);
+  const digest = new Uint8Array(await window.crypto.subtle.digest('SHA-256', encoded));
+  const codeChallenge = btoa(String.fromCharCode(...digest))
+    .replace(/\+/g, '-')
+    .replace(/\//g, '_')
+    .replace(/=+$/, '');
+  return { codeVerifier, codeChallenge };
+}
+
 export async function loginOidcUser(
   provider: 'github' | 'google',
   code?: string,
   state?: string,
+  codeVerifier?: string,
 ): Promise<UserProfileResponse | null> {
   if (!code || !state) {
     try {
+      const pkce = await generatePkcePair();
+      const redirectUri = `${window.location.origin}/login`;
+      const query = new URLSearchParams({
+        code_challenge: pkce.codeChallenge,
+        code_challenge_method: 'S256',
+        redirect_uri: redirectUri,
+      });
       const auth = await requestJson<OAuthAuthorizeResponse>(
-        `/api/v1/auth/oidc/${provider}/authorize`,
+        `/api/v1/auth/oidc/${provider}/authorize?${query.toString()}`,
       );
       window.localStorage.setItem(
         OAUTH_PENDING_KEY,
-        JSON.stringify({ kind: 'oidc', target: provider, state: auth.state }),
+        JSON.stringify({
+          kind: 'oidc',
+          target: provider,
+          state: auth.state,
+          codeVerifier: pkce.codeVerifier,
+          redirectUri,
+        }),
       );
       window.location.assign(auth.authorization_url);
       return null;
@@ -792,6 +822,9 @@ export async function loginOidcUser(
 
   try {
     const query = new URLSearchParams({ code, state });
+    if (codeVerifier) {
+      query.set('code_verifier', codeVerifier);
+    }
     const tokens = await requestJson<TokenResponse>(
       `/api/v1/auth/oidc/${provider}?${query.toString()}`,
     );
@@ -821,10 +854,22 @@ export async function consumeOAuthCallbackFromUrl(): Promise<{
   const state = params.get('state');
   if (!code) return null;
 
-  let pending: { kind?: string; target?: string; state?: string } | null = null;
+  let pending: {
+    kind?: string;
+    target?: string;
+    state?: string;
+    codeVerifier?: string;
+  } | null = null;
   try {
     const raw = window.localStorage.getItem(OAUTH_PENDING_KEY);
-    if (raw) pending = JSON.parse(raw) as { kind?: string; target?: string; state?: string };
+    if (raw) {
+      pending = JSON.parse(raw) as {
+        kind?: string;
+        target?: string;
+        state?: string;
+        codeVerifier?: string;
+      };
+    }
   } catch {
     pending = null;
   } finally {
@@ -845,7 +890,7 @@ export async function consumeOAuthCallbackFromUrl(): Promise<{
   ) {
     const provider =
       explicitProvider === 'google' || pending?.target === 'google' ? 'google' : 'github';
-    const user = await loginOidcUser(provider, code, state);
+    const user = await loginOidcUser(provider, code, state, pending?.codeVerifier);
     if (!user) return null;
     return { user, note: formatMessage(dict.api.oauthValidatedNote, { provider }) };
   }
