@@ -249,6 +249,45 @@ services:
       retries: 3
       start_period: 15s
 
+  # ----------------------------------------------------------------------------
+  # 10. Blackbox Exporter (sondes HTTP & TCP sur tous les services)
+  # ----------------------------------------------------------------------------
+  blackbox_exporter:
+    image: prom/blackbox-exporter:v0.25.0
+    container_name: mercury-blackbox
+    restart: unless-stopped
+    command:
+      - "--config.file=/etc/blackbox_exporter/config.yml"
+    volumes:
+      - ./monitoring/blackbox/blackbox.yml:/etc/blackbox_exporter/config.yml:ro
+    networks:
+      - Solar_network
+      - TauCeti_network
+      - Epsilon_network
+
+  # ----------------------------------------------------------------------------
+  # 11. Prometheus (collecte les métriques Blackbox & disponibilité live)
+  # ----------------------------------------------------------------------------
+  prometheus:
+    image: prom/prometheus:v2.55.1
+    container_name: mercury-prometheus
+    restart: unless-stopped
+    ports:
+      - "${PROMETHEUS_PORT:-9090}:9090"
+    command:
+      - "--config.file=/etc/prometheus/prometheus.yml"
+      - "--storage.tsdb.path=/prometheus"
+      - "--storage.tsdb.retention.time=15d"
+    volumes:
+      - ./monitoring/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus_data:/prometheus
+    depends_on:
+      - blackbox_exporter
+    networks:
+      - Solar_network
+      - TauCeti_network
+      - Epsilon_network
+
 # ==============================================================================
 # Réseaux isolés (alignés sur poc/infra/docker-infra-schema.drawio.png)
 # ==============================================================================
@@ -271,4 +310,6 @@ volumes:
   apk_data:
     driver: local
   grafana_data:
+    driver: local
+  prometheus_data:
     driver: local
