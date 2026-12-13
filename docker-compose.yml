@@ -278,6 +278,79 @@ services:
       retries: 3
       start_period: 10s
 
+  # ----------------------------------------------------------------------------
+  # 9. Monitoring Grafana (connecté à PostgreSQL sur TauCeti_network)
+  # ----------------------------------------------------------------------------
+  grafana:
+    image: grafana/grafana:11.5.2
+    container_name: mercury-grafana
+    restart: unless-stopped
+    ports:
+      - "${GRAFANA_PORT:-3001}:3000"
+    environment:
+      - GF_SECURITY_ADMIN_USER=${GRAFANA_ADMIN_USER:-admin}
+      - GF_SECURITY_ADMIN_PASSWORD=${GRAFANA_ADMIN_PASSWORD:-admin}
+      - GF_USERS_ALLOW_SIGN_UP=false
+      - POSTGRES_USER=${POSTGRES_USER:?POSTGRES_USER doit être défini dans .env}
+      - POSTGRES_PASSWORD=${POSTGRES_PASSWORD:?POSTGRES_PASSWORD doit être défini dans .env}
+      - POSTGRES_DB=${POSTGRES_DB:?POSTGRES_DB doit être défini dans .env}
+    volumes:
+      - grafana_data:/var/lib/grafana
+      - ./monitoring/grafana/provisioning/datasources:/etc/grafana/provisioning/datasources:ro
+      - ./monitoring/grafana/provisioning/dashboards:/etc/grafana/provisioning/dashboards:ro
+      - ./monitoring/grafana/dashboards:/var/lib/grafana/dashboards:ro
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks:
+      - Solar_network
+      - TauCeti_network
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://localhost:3000/api/health || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
+
+  # ----------------------------------------------------------------------------
+  # 10. Blackbox Exporter (sondes HTTP & TCP sur tous les services)
+  # ----------------------------------------------------------------------------
+  blackbox_exporter:
+    image: prom/blackbox-exporter:v0.25.0
+    container_name: mercury-blackbox
+    restart: unless-stopped
+    command:
+      - "--config.file=/etc/blackbox_exporter/config.yml"
+    volumes:
+      - ./monitoring/blackbox/blackbox.yml:/etc/blackbox_exporter/config.yml:ro
+    networks:
+      - Solar_network
+      - TauCeti_network
+      - Epsilon_network
+
+  # ----------------------------------------------------------------------------
+  # 11. Prometheus (collecte les métriques Blackbox & disponibilité live)
+  # ----------------------------------------------------------------------------
+  prometheus:
+    image: prom/prometheus:v2.55.1
+    container_name: mercury-prometheus
+    restart: unless-stopped
+    ports:
+      - "${PROMETHEUS_PORT:-9090}:9090"
+    command:
+      - "--config.file=/etc/prometheus/prometheus.yml"
+      - "--storage.tsdb.path=/prometheus"
+      - "--storage.tsdb.retention.time=15d"
+    volumes:
+      - ./monitoring/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus_data:/prometheus
+    depends_on:
+      - blackbox_exporter
+    networks:
+      - Solar_network
+      - TauCeti_network
+      - Epsilon_network
+
 # ==============================================================================
 # Réseaux isolés (alignés sur archives/poc/infra/docker-infra-schema.drawio.png)
 # ==============================================================================
@@ -298,4 +371,8 @@ volumes:
   redis_data:
     driver: local
   apk_data:
+    driver: local
+  grafana_data:
+    driver: local
+  prometheus_data:
     driver: local
