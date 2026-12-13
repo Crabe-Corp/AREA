@@ -195,7 +195,7 @@ async function requestJson<T>(
   if (!headers.has('Content-Type') && init?.body) {
     headers.set('Content-Type', 'application/json');
   }
-  if (token) {
+  if (token && !token.startsWith('mock-')) {
     headers.set('Authorization', `Bearer ${token}`);
   }
   if (currentUser?.id) {
@@ -234,12 +234,18 @@ async function requestJson<T>(
 
   if (response.status === 422) {
     const payload = (await response.json().catch(() => null)) as
-      | (PreflightReport & { detail?: string })
+      | (PreflightReport & { detail?: string | Array<{ msg?: string }> })
       | null;
     if (payload && Array.isArray(payload.blocking_errors)) {
       throw new PreflightHttpError(payload);
     }
-    throw new Error(payload?.detail ?? dict.api.invalidWorkflow422);
+    const detailMessage = Array.isArray(payload?.detail)
+      ? payload.detail
+          .map((item) => item.msg)
+          .filter((msg): msg is string => Boolean(msg))
+          .join('; ')
+      : payload?.detail;
+    throw new Error(detailMessage || dict.api.invalidWorkflow422);
   }
 
   if (!response.ok) {

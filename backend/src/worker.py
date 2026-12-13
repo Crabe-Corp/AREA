@@ -6,6 +6,8 @@ from contextlib import AbstractAsyncContextManager
 from datetime import UTC, datetime
 from typing import Any
 
+from redis.asyncio import Redis
+
 from src.clients.connectors import get_connector_client
 from src.db.session import dispose_engine, get_session_factory
 from src.dependencies.auth import get_credential_provider
@@ -13,7 +15,6 @@ from src.engine.broker import RedisWorkflowBroker, WorkflowJob
 from src.engine.policies import IConnectorGateway, ICredentialProvider, IExecutionLogSink
 from src.engine.runner import WorkflowRunner
 from src.hooks.config import get_hook_settings
-from src.hooks.redis_client import close_redis_client, get_redis_client
 from src.logger.logger import logger as AppLogger
 from src.repositories.workflow_repository import PostgresWorkflowRepository
 from src.schemas.workflows import WorkflowRunResponse
@@ -199,9 +200,21 @@ async def main() -> None:
     """Entrypoint for the standalone AREA worker container (`python -m src.worker`)."""
     worker_settings = get_worker_settings()
     hook_settings = get_hook_settings()
-    redis_client = get_redis_client(hook_settings)
-    if redis_client is None:
+    if not hook_settings.redis_url:
         raise RuntimeError("REDIS_URL must be configured to run the AREA worker.")
+
+    # BRPOP blocks up to worker_brpop_timeout_sec; socket_timeout must strictly exceed it.
+    brpop_socket_timeout = max(
+        hook_settings.redis_socket_timeout_sec,
+        float(worker_settings.worker_brpop_timeout_sec) + 2.0,
+    )
+    redis_client = Redis.from_url(
+        hook_settings.redis_url,
+        encoding="utf-8",
+        decode_responses=True,
+        socket_connect_timeout=hook_settings.redis_socket_timeout_sec,
+        socket_timeout=brpop_socket_timeout,
+    )
 
     broker = RedisWorkflowBroker(redis_client, worker_settings)
     connectors = get_connector_client()
@@ -222,7 +235,7 @@ async def main() -> None:
     try:
         await worker.run_forever(stop_event=stop_event)
     finally:
-        await close_redis_client()
+        await redis_client.aclose()
         await connectors.aclose()
         await dispose_engine()
 

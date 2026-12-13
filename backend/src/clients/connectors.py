@@ -178,7 +178,7 @@ class ConnectorClient:
 
     async def check_health(self, service_name: str) -> bool:
         """Return True if the connector microservice responds 200 OK on /health."""
-        base_url = self._service_urls.get(service_name)
+        base_url = self._service_urls.get(service_name) or self._registry.list_microservice_urls().get(service_name)
         if not base_url:
             return False
         client = self._get_client()

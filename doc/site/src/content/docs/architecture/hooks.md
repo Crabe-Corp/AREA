@@ -44,7 +44,7 @@ sequenceDiagram
 
 ```mermaid
 flowchart LR
-  Ext["GitHub Webhook"] --> Route["POST /api/v1/webhooks/{hook_id}"]
+  Ext["GitHub Webhook"] --> Route["POST /api/v1/webhooks/github/{hook_id}"]
   Route --> Cipher["WebhookSecretCipher (Decrypt AES-256-GCM)"]
   Cipher --> HMAC["Verify X-Hub-Signature-256 (HMAC-SHA256)"]
   HMAC --> Dedup["HybridEventDeduplicator"]

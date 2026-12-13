@@ -1,7 +1,9 @@
+import os
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
 
 from src.clients.connectors import get_connector_client
 from src.db.session import dispose_engine, get_session_factory
@@ -63,6 +65,20 @@ def create_app(*, enable_scheduler: bool | None = None) -> FastAPI:
         version="0.2.0",
         openapi_tags=OPENAPI_TAGS,
         lifespan=lifespan,
+    )
+    default_origins = (
+        "http://localhost:8081,http://localhost:3000,http://localhost:5173,"
+        "http://127.0.0.1:8081,http://127.0.0.1:3000,http://127.0.0.1:5173"
+    )
+    cors_origins = [
+        origin.strip() for origin in os.getenv("CORS_ALLOW_ORIGINS", default_origins).split(",") if origin.strip()
+    ]
+    application.add_middleware(
+        CORSMiddleware,
+        allow_origins=cors_origins,
+        allow_credentials=True,
+        allow_methods=["*"],
+        allow_headers=["*"],
     )
     application.state.hook_scheduler = scheduler
 

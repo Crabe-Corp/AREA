@@ -1,5 +1,5 @@
 # Dockerfile — Builder Client Mobile Flutter (Maquette AREA)
-# Aligné avec poc/infra : compile l'APK et le dépose dans le volume partagé /apk
+# Aligné avec archives/poc/infra : compile l'APK et le dépose dans le volume partagé /apk
 FROM ghcr.io/cirruslabs/flutter:3.29.3
 
 WORKDIR /app
