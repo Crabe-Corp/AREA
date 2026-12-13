@@ -265,13 +265,21 @@ export function buildReactionConfig(
   const cleanTpl = template.trim() || dict.api.defaultNotification;
 
   if (service === 'github') {
-    const { owner, repo } = splitOwnerRepo(cleanTarget);
+    const [repoPart, issuePart] = cleanTarget.split('#', 2);
+    const { owner, repo } = splitOwnerRepo(repoPart ?? '');
     if (reaction === 'comment_pr_or_issue') {
-      return { owner, repo, number: 42, body: cleanTpl };
+      const parsedNum = issuePart ? Number.parseInt(issuePart.trim(), 10) : Number.NaN;
+      const numberValue: number | string = Number.isFinite(parsedNum)
+        ? parsedNum
+        : issuePart?.trim() || 42;
+      return { owner, repo, number: numberValue, body: cleanTpl };
     }
     return { owner, repo, title: cleanTpl };
   }
   if (service === 'discord') {
+    if (cleanTarget.startsWith('https://')) {
+      return { webhook_url: cleanTarget, content: cleanTpl };
+    }
     return { channel_id: cleanTarget || '987654321098765432', content: cleanTpl };
   }
   if (service === 'google') {
@@ -323,9 +331,12 @@ export function extractReactionFields(reaction: ReactionSpec): {
   const cfg = reaction.config ?? {};
   const target =
     typeof cfg.owner === 'string' && typeof cfg.repo === 'string'
-      ? `${cfg.owner}/${cfg.repo}`
+      ? cfg.number !== undefined && cfg.number !== null
+        ? `${cfg.owner}/${cfg.repo}#${String(cfg.number)}`
+        : `${cfg.owner}/${cfg.repo}`
       : String(
           cfg.channel_id ??
+            cfg.webhook_url ??
             cfg.to ??
             cfg.database_id ??
             cfg.job_name ??

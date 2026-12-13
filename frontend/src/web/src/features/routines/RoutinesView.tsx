@@ -55,6 +55,7 @@ export function RoutinesView({
   const [hasMoreLogs, setHasMoreLogs] = useState(false);
   const [loadingPanel, setLoadingPanel] = useState(false);
   const [preflight, setPreflight] = useState<PreflightReport | null>(null);
+  const [dryRunNotice, setDryRunNotice] = useState<string | null>(null);
   const [hookInfo, setHookInfo] = useState<HookResponse | null>(null);
   const [pollIntervalInput, setPollIntervalInput] = useState('60');
   const [rotatedSecret, setRotatedSecret] = useState<WebhookSecretRotateResponse | null>(null);
@@ -123,8 +124,10 @@ export function RoutinesView({
 
   async function handleDryRun(wf: WorkflowResponse) {
     setBusyAction('dry-run');
+    setDryRunNotice(null);
     try {
       await onSimulateWorkflow(wf);
+      setDryRunNotice(fmt(dict.common.workflowDryRunDone, { name: wf.name }));
     } finally {
       setBusyAction(null);
     }
@@ -469,6 +472,11 @@ export function RoutinesView({
                   >
                   {panelTab === 'logs' ? (
                     <>
+                      {dryRunNotice && (
+                        <div className="notice-banner" role="status" style={{ marginBottom: 12 }}>
+                          {dryRunNotice}
+                        </div>
+                      )}
                       {preflight && (
                         <div
                           className={preflight.ok ? 'notice-banner' : 'error-summary'}

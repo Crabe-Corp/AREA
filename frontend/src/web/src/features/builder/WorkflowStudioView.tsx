@@ -1679,6 +1679,15 @@ function StudioInner({
                       id="dr-react-target"
                       className="form-input"
                       value={selectedNode.data.target}
+                      placeholder={
+                        selectedNode.data.service === 'github'
+                          ? selectedNode.data.reaction === 'comment_pr_or_issue'
+                            ? 'owner/repo#42'
+                            : 'owner/repo'
+                          : selectedNode.data.service === 'discord'
+                            ? 'channel_id / https://discord.com/api/webhooks/...'
+                            : ''
+                      }
                       onChange={(e) =>
                         updateNodeData(selectedNode.id, { target: e.target.value })
                       }

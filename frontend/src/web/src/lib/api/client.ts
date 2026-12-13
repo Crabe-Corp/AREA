@@ -253,17 +253,17 @@ async function requestJson<T>(
 }
 
 function mergeCatalogWithFallback(discovered: ServiceItem[]): ServiceItem[] {
-  const byName = new Map<string, ServiceItem>();
-  for (const fallback of getFallbackServiceCatalog()) {
-    byName.set(fallback.name, fallback);
+  if (discovered.length === 0) {
+    return getFallbackServiceCatalog();
   }
-  for (const live of discovered) {
-    const existing = byName.get(live.name);
-    if (!existing) {
-      byName.set(live.name, live);
-      continue;
-    }
-    byName.set(live.name, {
+  const fallbackByName = new Map<string, ServiceItem>();
+  for (const fallback of getFallbackServiceCatalog()) {
+    fallbackByName.set(fallback.name, fallback);
+  }
+  return discovered.map((live) => {
+    const existing = fallbackByName.get(live.name);
+    if (!existing) return live;
+    return {
       ...existing,
       actions: live.actions.map((a) => {
         const fbAct = existing.actions.find((x) => x.name === a.name);
@@ -283,9 +283,8 @@ function mergeCatalogWithFallback(discovered: ServiceItem[]): ServiceItem[] {
           defaultConfig: fbReact?.defaultConfig,
         };
       }),
-    });
-  }
-  return Array.from(byName.values());
+    };
+  });
 }
 
 export async function fetchDiscoveryCatalog(): Promise<{
