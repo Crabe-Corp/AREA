@@ -32,6 +32,10 @@ import { formatMessage, getDictionary, readStoredLocale } from '../../i18n';
 import type {
   AboutResponse,
   BackendSyncMode,
+  CredentialCreateRequest,
+  CredentialSummary,
+  CredentialTestResponse,
+  CredentialUpdateRequest,
   ExecutionLogResponse,
   HookPollNowResponse,
   HookResponse,
@@ -775,6 +779,44 @@ export async function saveServiceCredentials(
       method: 'POST',
       body: JSON.stringify({ credentials }),
     },
+  );
+}
+
+export async function listCredentials(service?: string): Promise<CredentialSummary[]> {
+  const qs = service ? `?service=${encodeURIComponent(service)}` : '';
+  const data = await requestJson<{ credentials: CredentialSummary[] }>(`/api/v1/credentials${qs}`);
+  return data.credentials;
+}
+
+export async function createCredential(
+  payload: CredentialCreateRequest,
+): Promise<CredentialSummary> {
+  return requestJson<CredentialSummary>('/api/v1/credentials', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+}
+
+export async function updateCredential(
+  credentialId: string,
+  payload: CredentialUpdateRequest,
+): Promise<CredentialSummary> {
+  return requestJson<CredentialSummary>(`/api/v1/credentials/${encodeURIComponent(credentialId)}`, {
+    method: 'PATCH',
+    body: JSON.stringify(payload),
+  });
+}
+
+export async function deleteCredential(credentialId: string): Promise<{ message: string }> {
+  return requestJson<{ message: string }>(`/api/v1/credentials/${encodeURIComponent(credentialId)}`, {
+    method: 'DELETE',
+  });
+}
+
+export async function testCredential(credentialId: string): Promise<CredentialTestResponse> {
+  return requestJson<CredentialTestResponse>(
+    `/api/v1/credentials/${encodeURIComponent(credentialId)}/test`,
+    { method: 'POST' },
   );
 }
 

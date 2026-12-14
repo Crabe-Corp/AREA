@@ -2348,3 +2348,164 @@ html[data-crabe-blackout='true'] .sun-bg-canvas {
     transform: none !important;
   }
 }
+
+/* --- Connections / Services View (Maquette A) --- */
+.connections-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  flex-wrap: wrap;
+  gap: var(--space-4);
+  margin-bottom: var(--space-5);
+}
+
+.connections-toolbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  padding-bottom: var(--space-4);
+  margin-bottom: var(--space-5);
+  border-bottom: 1px solid var(--color-outline-soft);
+}
+
+.connections-tabs {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.connections-tab {
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--color-secondary-text);
+  padding: 8px 14px;
+  border-radius: 10px;
+  font-size: 13.5px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background-color 140ms ease, color 140ms ease, border-color 140ms ease;
+}
+
+.connections-tab:hover {
+  color: var(--color-on-surface);
+  background: var(--color-surface);
+}
+
+.connections-tab.is-active {
+  background: var(--color-primary-container);
+  color: var(--color-on-primary-container);
+  border-color: var(--color-outline-soft);
+  font-weight: 600;
+}
+
+.connections-search {
+  min-width: 240px;
+  max-width: 320px;
+  width: 100%;
+  padding: 8px 14px;
+  border-radius: 10px;
+  border: 1px solid var(--color-outline-soft);
+  background: var(--color-surface);
+  color: var(--color-on-surface);
+  font-size: 13.5px;
+}
+
+.connections-search::placeholder {
+  color: var(--color-secondary-text);
+}
+
+.connection-list {
+  display: grid;
+  gap: 12px;
+}
+
+.connection-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 14px;
+  padding: 16px 18px;
+  border-radius: var(--radius-card);
+  border: 1px solid var(--color-outline-soft);
+  background: var(--color-surface);
+  transition: border-color 140ms ease;
+}
+
+.connection-row:hover {
+  border-color: var(--color-outline);
+}
+
+.connection-row-main {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-width: 220px;
+  flex: 1 1 auto;
+}
+
+.connection-row-title {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.connection-row-subtitle {
+  margin: 3px 0 0;
+  font-size: 12.5px;
+  color: var(--color-secondary-text);
+}
+
+.connection-row-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.connections-empty {
+  text-align: center;
+  padding: 40px 24px;
+  border-radius: var(--radius-card);
+  border: 1px dashed var(--color-outline-soft);
+  background: var(--color-surface);
+}
+
+.connections-footer {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: var(--space-6);
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--color-outline-soft);
+  font-size: 12.5px;
+  color: var(--color-secondary-text);
+}
+
+.connections-admin-link {
+  background: transparent;
+  border: none;
+  padding: 4px 6px;
+  color: var(--color-primary);
+  font-size: 12.5px;
+  font-weight: 500;
+  cursor: pointer;
+  border-radius: 6px;
+}
+
+.connections-admin-link:hover {
+  text-decoration: underline;
+}
+
+.connections-admin-panel {
+  margin-top: var(--space-4);
+  padding: 18px;
+  border-radius: var(--radius-card);
+  border: 1px solid var(--color-outline-soft);
+  background: var(--color-surface);
+}
