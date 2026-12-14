@@ -7,13 +7,16 @@ from src.schemas import (
     BuildActionConfig,
     ExecuteReactionRequest,
     ExecuteReactionResponse,
+    GetBuildLogReactionConfig,
     JenkinsCredentials,
+    JobToggleReactionConfig,
     ManifestAction,
     ManifestParameter,
     ManifestReaction,
     PollActionRequest,
     PollActionResponse,
     ServiceManifest,
+    StopBuildReactionConfig,
     TriggerEvent,
     TriggerJobReactionConfig,
     VerifyCredentialsResponse,
@@ -22,10 +25,22 @@ from src.schemas import (
 )
 
 BUILD_OUTPUT_KEYS = ["job", "build_number", "status", "duration", "url"]
+JOB_NAME_PARAM = ManifestParameter(
+    name="job_name",
+    description="Jenkins job name (supports folder/job).",
+    type="string",
+    required=True,
+)
+BUILD_NUMBER_PARAM = ManifestParameter(
+    name="build_number",
+    description="Optional build number (defaults to lastBuild).",
+    type="string",
+    required=False,
+)
 
 
 def build_manifest() -> ServiceManifest:
-    """Build the Service Discovery manifest for Jenkins (2 Actions + 1 REAction)."""
+    """Build the Service Discovery manifest for Jenkins (5 Actions + 5 REActions)."""
     return ServiceManifest(
         name="jenkins",
         display_name="Jenkins",
@@ -36,7 +51,7 @@ def build_manifest() -> ServiceManifest:
                 description="Triggered when a Jenkins job build finishes (SUCCESS, FAILURE, UNSTABLE, ABORTED).",
                 trigger_types=["poll", "webhook"],
                 parameters=[
-                    ManifestParameter(name="job", description="Jenkins job name (or folder/job).", type="string", required=True),
+                    JOB_NAME_PARAM,
                     ManifestParameter(
                         name="status_filter",
                         description="Optional status filter (ANY, SUCCESS, FAILURE, UNSTABLE, ABORTED).",
@@ -47,12 +62,31 @@ def build_manifest() -> ServiceManifest:
                 output_keys=BUILD_OUTPUT_KEYS,
             ),
             ManifestAction(
+                name="build_failed",
+                description="Triggered when a Jenkins job build finishes with status FAILURE.",
+                trigger_types=["poll", "webhook"],
+                parameters=[JOB_NAME_PARAM],
+                output_keys=BUILD_OUTPUT_KEYS,
+            ),
+            ManifestAction(
+                name="build_unstable",
+                description="Triggered when a Jenkins job build finishes with status UNSTABLE.",
+                trigger_types=["poll", "webhook"],
+                parameters=[JOB_NAME_PARAM],
+                output_keys=BUILD_OUTPUT_KEYS,
+            ),
+            ManifestAction(
+                name="build_started",
+                description="Triggered as soon as a Jenkins job build starts.",
+                trigger_types=["poll", "webhook"],
+                parameters=[JOB_NAME_PARAM],
+                output_keys=BUILD_OUTPUT_KEYS,
+            ),
+            ManifestAction(
                 name="deployment_started",
                 description="Triggered when a Jenkins deployment job build starts.",
                 trigger_types=["poll", "webhook"],
-                parameters=[
-                    ManifestParameter(name="job", description="Jenkins deployment job name.", type="string", required=True),
-                ],
+                parameters=[JOB_NAME_PARAM],
                 output_keys=BUILD_OUTPUT_KEYS,
             ),
         ],
@@ -61,7 +95,7 @@ def build_manifest() -> ServiceManifest:
                 name="trigger_job",
                 description="Trigger a Jenkins job build (with optional build parameters).",
                 parameters=[
-                    ManifestParameter(name="job", description="Jenkins job name to trigger.", type="string", required=True),
+                    JOB_NAME_PARAM,
                     ManifestParameter(
                         name="parameters",
                         description="Optional key-value build parameters.",
@@ -69,7 +103,40 @@ def build_manifest() -> ServiceManifest:
                         required=False,
                     ),
                 ],
-                output_keys=["job", "queue_url", "status_code"],
+                output_keys=["queue_id", "job", "queue_url", "status_code"],
+            ),
+            ManifestReaction(
+                name="stop_build",
+                description="Abort a running Jenkins build (specific build number or lastBuild).",
+                parameters=[JOB_NAME_PARAM, BUILD_NUMBER_PARAM],
+                output_keys=["job", "build_number", "stopped"],
+            ),
+            ManifestReaction(
+                name="get_build_log",
+                description="Fetch the tail of the console log for a Jenkins build.",
+                parameters=[
+                    JOB_NAME_PARAM,
+                    BUILD_NUMBER_PARAM,
+                    ManifestParameter(
+                        name="tail_lines",
+                        description="Number of trailing log lines to return (default 30).",
+                        type="integer",
+                        required=False,
+                    ),
+                ],
+                output_keys=["job", "build_number", "log_tail", "line_count"],
+            ),
+            ManifestReaction(
+                name="disable_job",
+                description="Disable a Jenkins job so no further builds can run.",
+                parameters=[JOB_NAME_PARAM],
+                output_keys=["job", "enabled"],
+            ),
+            ManifestReaction(
+                name="enable_job",
+                description="Re-enable a previously disabled Jenkins job.",
+                parameters=[JOB_NAME_PARAM],
+                output_keys=["job", "enabled"],
             ),
         ],
     )
@@ -95,8 +162,12 @@ class JenkinsConnectorService:
             jenkins_version=result.get("jenkins_version"),
         )
 
-    async def poll_build_finished(self, request: PollActionRequest) -> PollActionResponse:
-        """Poll a Jenkins job's lastBuild and emit an event when a new finished build appears."""
+    async def _poll_completed_build(
+        self,
+        request: PollActionRequest,
+        *,
+        forced_status: str | None = None,
+    ) -> PollActionResponse:
         cfg = BuildActionConfig.model_validate(request.config)
         build = await self._client.get_last_build(request.credentials, cfg.job)
         if build is None or build.get("building", False):
@@ -107,7 +178,8 @@ class JenkinsConnectorService:
         if not build_number or build_number == request.cursor:
             return PollActionResponse(events=[], next_cursor=request.cursor, last_event_hash=request.last_event_hash)
 
-        if cfg.status_filter != "ANY" and build_status != cfg.status_filter:
+        required_status = forced_status or cfg.status_filter
+        if required_status != "ANY" and build_status != required_status:
             return PollActionResponse(events=[], next_cursor=build_number, last_event_hash=request.last_event_hash)
 
         payload = {
@@ -124,7 +196,19 @@ class JenkinsConnectorService:
         event = TriggerEvent(event_id=f"{cfg.job}#{build_number}", event_hash=event_hash, payload=payload)
         return PollActionResponse(events=[event], next_cursor=build_number, last_event_hash=event_hash)
 
-    async def poll_deployment_started(self, request: PollActionRequest) -> PollActionResponse:
+    async def poll_build_finished(self, request: PollActionRequest) -> PollActionResponse:
+        """Poll a Jenkins job's lastBuild and emit an event when a new finished build appears."""
+        return await self._poll_completed_build(request)
+
+    async def poll_build_failed(self, request: PollActionRequest) -> PollActionResponse:
+        """Poll a Jenkins job's lastBuild and emit an event only when a build finishes in FAILURE."""
+        return await self._poll_completed_build(request, forced_status="FAILURE")
+
+    async def poll_build_unstable(self, request: PollActionRequest) -> PollActionResponse:
+        """Poll a Jenkins job's lastBuild and emit an event only when a build finishes in UNSTABLE."""
+        return await self._poll_completed_build(request, forced_status="UNSTABLE")
+
+    async def poll_build_started(self, request: PollActionRequest) -> PollActionResponse:
         """Poll a Jenkins job's lastBuild and emit an event when a new build starts."""
         cfg = BuildActionConfig.model_validate(request.config)
         build = await self._client.get_last_build(request.credentials, cfg.job)
@@ -147,18 +231,72 @@ class JenkinsConnectorService:
         event = TriggerEvent(event_id=f"{cfg.job}#{build_number}", event_hash=event_hash, payload=payload)
         return PollActionResponse(events=[event], next_cursor=build_number, last_event_hash=event_hash)
 
+    async def poll_deployment_started(self, request: PollActionRequest) -> PollActionResponse:
+        """Poll a Jenkins deployment job's lastBuild and emit an event when a new build starts."""
+        return await self.poll_build_started(request)
+
     async def execute_trigger_job(self, request: ExecuteReactionRequest) -> ExecuteReactionResponse:
         """Trigger a Jenkins job build via REST API."""
         cfg = TriggerJobReactionConfig.model_validate(request.config)
         result = await self._client.trigger_job(request.credentials, cfg.job, cfg.parameters or None)
+        queue_url = result.get("queue_url") or ""
+        queue_id = queue_url.rstrip("/").split("/")[-1] if queue_url else ""
         return ExecuteReactionResponse(
             status="success",
-            external_id=result.get("queue_url"),
+            external_id=queue_url or None,
             output={
+                "queue_id": queue_id,
                 "job": cfg.job,
-                "queue_url": result.get("queue_url"),
+                "queue_url": queue_url or None,
                 "status_code": result.get("status_code"),
             },
+        )
+
+    async def execute_stop_build(self, request: ExecuteReactionRequest) -> ExecuteReactionResponse:
+        """Stop a running Jenkins build via REST API."""
+        cfg = StopBuildReactionConfig.model_validate(request.config)
+        result = await self._client.stop_build(request.credentials, cfg.job, cfg.build_number)
+        return ExecuteReactionResponse(
+            status="success",
+            external_id=f"{cfg.job}#{result['build_number']}",
+            output={
+                "job": cfg.job,
+                "build_number": result["build_number"],
+                "stopped": True,
+            },
+        )
+
+    async def execute_get_build_log(self, request: ExecuteReactionRequest) -> ExecuteReactionResponse:
+        """Fetch and tail the console log of a Jenkins build."""
+        cfg = GetBuildLogReactionConfig.model_validate(request.config)
+        result = await self._client.get_build_log(request.credentials, cfg.job, cfg.build_number)
+        lines = result["text"].splitlines()
+        tailed = lines[-cfg.tail_lines :]
+        log_tail = "\n".join(tailed)[-cfg.max_chars :]
+        return ExecuteReactionResponse(
+            status="success",
+            external_id=f"{cfg.job}#{result['build_number']}",
+            output={
+                "job": cfg.job,
+                "build_number": result["build_number"],
+                "log_tail": log_tail,
+                "line_count": len(tailed),
+            },
+        )
+
+    async def execute_set_job_enabled(
+        self,
+        request: ExecuteReactionRequest,
+        *,
+        enabled: bool,
+    ) -> ExecuteReactionResponse:
+        """Enable or disable a Jenkins job."""
+        cfg = JobToggleReactionConfig.model_validate(request.config)
+        await self._client.set_job_enabled(request.credentials, cfg.job, enabled=enabled)
+        return ExecuteReactionResponse(
+            status="success",
+            external_id=cfg.job,
+            output={"job": cfg.job, "enabled": enabled},
         )
 
     async def parse_webhook(self, request: WebhookParseRequest) -> WebhookParseResponse:
@@ -169,9 +307,16 @@ class JenkinsConnectorService:
         phase = str(build.get("phase") or "").upper()
         status_val = str(build.get("status") or phase or "UNKNOWN").upper()
 
-        if request.action_name == "build_finished" and phase and phase not in {"COMPLETED", "FINALIZED"}:
+        completed_actions = {"build_finished", "build_failed", "build_unstable"}
+        started_actions = {"build_started", "deployment_started"}
+
+        if request.action_name in completed_actions and phase and phase not in {"COMPLETED", "FINALIZED"}:
             return WebhookParseResponse(events=[])
-        if request.action_name == "deployment_started" and phase and phase != "STARTED":
+        if request.action_name == "build_failed" and status_val != "FAILURE":
+            return WebhookParseResponse(events=[])
+        if request.action_name == "build_unstable" and status_val != "UNSTABLE":
+            return WebhookParseResponse(events=[])
+        if request.action_name in started_actions and phase and phase != "STARTED":
             return WebhookParseResponse(events=[])
 
         payload = {

@@ -1,6 +1,6 @@
 from typing import Any, Literal
 
-from pydantic import BaseModel, Field, SecretStr, field_validator
+from pydantic import AliasChoices, BaseModel, Field, SecretStr, field_validator, model_validator
 
 from src.security import validate_jenkins_url, validate_job_name
 
@@ -59,6 +59,18 @@ class JenkinsCredentials(BaseModel):
     api_token: SecretStr
     webhook_secret: SecretStr | None = None
 
+    @model_validator(mode="before")
+    @classmethod
+    def split_combined_api_token(cls, data: Any) -> Any:
+        """Support 'username:api_token' packed into api_token when username is omitted."""
+        if isinstance(data, dict) and not data.get("username"):
+            raw_token = data.get("api_token")
+            if isinstance(raw_token, str) and ":" in raw_token:
+                user, tok = raw_token.split(":", 1)
+                if user.strip() and tok.strip():
+                    data = {**data, "username": user.strip(), "api_token": tok.strip()}
+        return data
+
     @field_validator("base_url")
     @classmethod
     def check_base_url(cls, value: str) -> str:
@@ -82,13 +94,20 @@ class VerifyCredentialsResponse(BaseModel):
 class BuildActionConfig(BaseModel):
     """Configuration for jenkins.build_finished and jenkins.deployment_started triggers."""
 
-    job: str
+    job: str = Field(validation_alias=AliasChoices("job_name", "job"))
     status_filter: Literal["ANY", "SUCCESS", "FAILURE", "UNSTABLE", "ABORTED"] = "ANY"
 
     @field_validator("job")
     @classmethod
     def check_job(cls, value: str) -> str:
         return validate_job_name(value)
+
+    @field_validator("status_filter", mode="before")
+    @classmethod
+    def normalize_status_filter(cls, value: Any) -> Any:
+        if value is None or (isinstance(value, str) and not value.strip()):
+            return "ANY"
+        return str(value).strip().upper()
 
 
 class PollActionRequest(BaseModel):
@@ -119,8 +138,65 @@ class PollActionResponse(BaseModel):
 class TriggerJobReactionConfig(BaseModel):
     """Configuration for the jenkins.trigger_job REAction."""
 
-    job: str
+    job: str = Field(validation_alias=AliasChoices("job_name", "job"))
     parameters: dict[str, Any] = Field(default_factory=dict)
+
+    @field_validator("job")
+    @classmethod
+    def check_job(cls, value: str) -> str:
+        return validate_job_name(value)
+
+
+class StopBuildReactionConfig(BaseModel):
+    """Configuration for the jenkins.stop_build REAction."""
+
+    job: str = Field(validation_alias=AliasChoices("job_name", "job"))
+    build_number: int | str | None = None
+
+    @field_validator("job")
+    @classmethod
+    def check_job(cls, value: str) -> str:
+        return validate_job_name(value)
+
+    @field_validator("build_number", mode="before")
+    @classmethod
+    def normalize_build_number(cls, value: Any) -> str | None:
+        if value is None or (isinstance(value, str) and not value.strip()):
+            return None
+        cleaned = str(value).strip()
+        if not cleaned.isdigit():
+            raise ValueError("build_number must be a positive integer.")
+        return cleaned
+
+
+class GetBuildLogReactionConfig(BaseModel):
+    """Configuration for the jenkins.get_build_log REAction."""
+
+    job: str = Field(validation_alias=AliasChoices("job_name", "job"))
+    build_number: int | str | None = None
+    tail_lines: int = Field(default=30, ge=1, le=200)
+    max_chars: int = Field(default=1500, ge=100, le=8000)
+
+    @field_validator("job")
+    @classmethod
+    def check_job(cls, value: str) -> str:
+        return validate_job_name(value)
+
+    @field_validator("build_number", mode="before")
+    @classmethod
+    def normalize_build_number(cls, value: Any) -> str | None:
+        if value is None or (isinstance(value, str) and not value.strip()):
+            return None
+        cleaned = str(value).strip()
+        if not cleaned.isdigit():
+            raise ValueError("build_number must be a positive integer.")
+        return cleaned
+
+
+class JobToggleReactionConfig(BaseModel):
+    """Configuration for jenkins.disable_job and jenkins.enable_job REActions."""
+
+    job: str = Field(validation_alias=AliasChoices("job_name", "job"))
 
     @field_validator("job")
     @classmethod

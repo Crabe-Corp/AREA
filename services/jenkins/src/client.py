@@ -111,3 +111,44 @@ class JenkinsRestClient:
             "queue_url": response.headers.get("Location"),
             "status_code": response.status_code,
         }
+
+    async def stop_build(
+        self,
+        credentials: JenkinsCredentials,
+        job: str,
+        build_number: str | None = None,
+    ) -> dict[str, Any]:
+        """Abort a running Jenkins build (specific build_number or lastBuild)."""
+        crumb_headers = await self.get_crumb_headers(credentials)
+        target = build_number or "lastBuild"
+        url = f"{credentials.base_url}{_job_url_path(job)}/{target}/stop"
+        response = await self._http.post(url, auth=self._auth(credentials), headers=crumb_headers)
+        self._raise_for_status(response, f"stopping build '{target}' for job '{job}'")
+        return {"build_number": target, "stopped": True, "status_code": response.status_code}
+
+    async def get_build_log(
+        self,
+        credentials: JenkinsCredentials,
+        job: str,
+        build_number: str | None = None,
+    ) -> dict[str, Any]:
+        """Fetch raw consoleText log for a Jenkins build (specific build_number or lastBuild)."""
+        target = build_number or "lastBuild"
+        url = f"{credentials.base_url}{_job_url_path(job)}/{target}/consoleText"
+        response = await self._http.get(url, auth=self._auth(credentials))
+        self._raise_for_status(response, f"fetching consoleText for '{job}' build '{target}'")
+        return {"build_number": target, "text": response.text}
+
+    async def set_job_enabled(
+        self,
+        credentials: JenkinsCredentials,
+        job: str,
+        enabled: bool,
+    ) -> dict[str, Any]:
+        """Enable or disable a Jenkins job via POST /enable or /disable."""
+        crumb_headers = await self.get_crumb_headers(credentials)
+        action = "enable" if enabled else "disable"
+        url = f"{credentials.base_url}{_job_url_path(job)}/{action}"
+        response = await self._http.post(url, auth=self._auth(credentials), headers=crumb_headers)
+        self._raise_for_status(response, f"{action} job '{job}'")
+        return {"enabled": enabled, "status_code": response.status_code}
