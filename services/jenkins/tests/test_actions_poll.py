@@ -115,6 +115,55 @@ def test_poll_deployment_started_supports_folder_job() -> None:
     assert data["events"][0]["payload"]["status"] == "BUILDING"
 
 
+def test_poll_build_failed_and_unstable_and_started() -> None:
+    def success_handler(_request: httpx.Request) -> httpx.Response:
+        return httpx.Response(200, json={"number": 60, "building": False, "result": "SUCCESS"})
+
+    with _make_app(success_handler) as client:
+        res_skip = client.post(
+            "/actions/build_failed/poll",
+            json={"credentials": CREDS, "config": {"job_name": "TEST/deploy_job"}, "cursor": "59"},
+        )
+    assert res_skip.status_code == 200
+    assert res_skip.json()["events"] == []
+
+    def fail_handler(_request: httpx.Request) -> httpx.Response:
+        return httpx.Response(200, json={"number": 61, "building": False, "result": "FAILURE"})
+
+    with _make_app(fail_handler) as client:
+        res_fail = client.post(
+            "/actions/build_failed/poll",
+            json={"credentials": CREDS, "config": {"job_name": "TEST/deploy_job"}, "cursor": "60"},
+        )
+    assert res_fail.status_code == 200
+    assert len(res_fail.json()["events"]) == 1
+    assert res_fail.json()["events"][0]["payload"]["status"] == "FAILURE"
+
+    def unstable_handler(_request: httpx.Request) -> httpx.Response:
+        return httpx.Response(200, json={"number": 62, "building": False, "result": "UNSTABLE"})
+
+    with _make_app(unstable_handler) as client:
+        res_unstable = client.post(
+            "/actions/build_unstable/poll",
+            json={"credentials": CREDS, "config": {"job_name": "TEST/deploy_job"}, "cursor": "61"},
+        )
+    assert res_unstable.status_code == 200
+    assert len(res_unstable.json()["events"]) == 1
+    assert res_unstable.json()["events"][0]["payload"]["status"] == "UNSTABLE"
+
+    def started_handler(_request: httpx.Request) -> httpx.Response:
+        return httpx.Response(200, json={"number": 63, "building": True, "result": None})
+
+    with _make_app(started_handler) as client:
+        res_started = client.post(
+            "/actions/build_started/poll",
+            json={"credentials": CREDS, "config": {"job_name": "TEST/deploy_job"}, "cursor": "62"},
+        )
+    assert res_started.status_code == 200
+    assert len(res_started.json()["events"]) == 1
+    assert res_started.json()["events"][0]["payload"]["status"] == "BUILDING"
+
+
 def test_poll_unknown_action_returns_404() -> None:
     with _make_app(lambda _req: httpx.Response(200, json={})) as client:
         res = client.post("/actions/unknown_action/poll", json={"credentials": CREDS, "config": {}})

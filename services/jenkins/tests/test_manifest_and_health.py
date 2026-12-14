@@ -26,9 +26,21 @@ def test_manifest_exposes_actions_and_reaction() -> None:
     data = response.json()
     assert data["name"] == "jenkins"
     assert data["auth_type"] == "api_key"
-    assert [a["name"] for a in data["actions"]] == ["build_finished", "deployment_started"]
+    assert [a["name"] for a in data["actions"]] == [
+        "build_finished",
+        "build_failed",
+        "build_unstable",
+        "build_started",
+        "deployment_started",
+    ]
     assert set(data["actions"][0]["output_keys"]) == {"job", "build_number", "status", "duration", "url"}
-    assert [r["name"] for r in data["reactions"]] == ["trigger_job"]
+    assert [r["name"] for r in data["reactions"]] == [
+        "trigger_job",
+        "stop_build",
+        "get_build_log",
+        "disable_job",
+        "enable_job",
+    ]
 
 
 def test_internal_token_guard_enforced(monkeypatch: pytest.MonkeyPatch) -> None:
