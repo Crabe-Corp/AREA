@@ -1,7 +1,7 @@
-import { useEffect, useState, type FormEvent } from 'react';
-import { ServiceGlyph } from '../../components/ui/Icons';
-import { formatServiceLabel, resolveServiceIcon } from '../../data/seedData';
-import { useI18n } from '../../i18n';
+import { useEffect, useMemo, useState, type FormEvent, type KeyboardEvent as ReactKeyboardEvent } from 'react';
+import { BrandLogo } from '../../components/ui/BrandLogo';
+import { formatServiceLabel } from '../../data/seedData';
+import { useI18n, type LocaleCode } from '../../i18n';
 import { createCredential, updateCredential } from '../../lib/api/client';
 import type { CredentialSummary } from '../../types/api';
 
@@ -22,7 +22,16 @@ export function getCredentialDocsUrl(service: string): string {
   return known.has(service) ? `${DOCS_BASE_URL}/${service}/` : `${DOCS_BASE_URL}/overview/`;
 }
 
-type DiscordMode = 'webhook' | 'bot';
+export interface CredentialType {
+  id: string;
+  name: string;
+  service: string;
+  fields: CredentialFieldSpec[];
+  /** Constant values merged into the payload (e.g. the LLM provider). */
+  fixed?: Record<string, string>;
+  /** OAuth2 types are not filled in a form: they start the provider consent flow. */
+  oauth?: boolean;
+}
 
 const DISCORD_WEBHOOK_FIELDS: CredentialFieldSpec[] = [
   {
@@ -46,144 +55,152 @@ const DISCORD_BOT_FIELDS: CredentialFieldSpec[] = [
   },
 ];
 
-const SERVICE_CREDENTIAL_SCHEMAS: Record<string, CredentialFieldSpec[]> = {
-  ai: [
-    {
-      key: 'provider',
-      label: 'Fournisseur LLM',
-      type: 'select',
-      required: true,
-      options: [
-        { value: 'gemini', label: 'Google Gemini' },
-        { value: 'anthropic', label: 'Claude (Anthropic)' },
-        { value: 'openai', label: 'ChatGPT (OpenAI)' },
-        { value: 'openai_compatible', label: 'OpenAI-compatible (Groq, Mistral, OpenRouter, Ollama…)' },
-      ],
-    },
-    {
-      key: 'api_key',
-      label: 'Clé API personnelle',
-      type: 'password',
-      placeholder: 'AIza… / sk-ant-… / sk-…',
-      required: true,
-    },
-    {
-      key: 'model',
-      label: 'Modèle par défaut (optionnel)',
-      type: 'text',
-      placeholder: 'gemini-2.5-flash / claude-sonnet-4-5-20250929 / gpt-4o-mini',
-    },
-    {
-      key: 'base_url',
-      label: 'URL de base API (optionnel — OpenAI-compatible)',
-      type: 'url',
-      placeholder: 'https://api.groq.com/openai/v1',
-    },
-  ],
-  jenkins: [
-    {
-      key: 'base_url',
-      label: "URL de l'instance Jenkins",
-      type: 'url',
-      placeholder: 'https://jenkins.example.com',
-      required: true,
-    },
-    {
-      key: 'username',
-      label: "Nom d'utilisateur Jenkins",
-      type: 'text',
-      placeholder: 'admin',
-      required: true,
-    },
-    {
-      key: 'api_token',
-      label: 'API Token Jenkins',
-      type: 'password',
-      placeholder: 'Token généré dans Jenkins → Configure → API Token',
-      required: true,
-    },
-  ],
-  github: [
-    {
-      key: 'access_token',
-      label: 'Personal Access Token (PAT)',
-      type: 'password',
-      placeholder: 'ghp_… ou github_pat_…',
-      required: true,
-      hint: 'Requis pour accéder à tous les nœuds GitHub du Studio (scopes recommandés : repo, read:user).',
-    },
-  ],
-  notion: [
-    {
-      key: 'api_token',
-      label: 'Internal Integration Secret',
-      type: 'password',
-      placeholder: 'ntn_… ou secret_…',
-      required: true,
-      hint: 'Crée une intégration sur notion.so/my-integrations puis partage la base/page avec elle.',
-    },
-  ],
-};
+const aiFields = (keyPlaceholder: string, modelPlaceholder: string, withBaseUrl = false): CredentialFieldSpec[] => [
+  { key: 'api_key', label: 'Clé API personnelle', type: 'password', placeholder: keyPlaceholder, required: true },
+  { key: 'model', label: 'Modèle par défaut (optionnel)', type: 'text', placeholder: modelPlaceholder },
+  ...(withBaseUrl
+    ? [
+        {
+          key: 'base_url',
+          label: 'URL de base API',
+          type: 'url' as const,
+          placeholder: 'https://api.groq.com/openai/v1',
+          required: true,
+          hint: 'Groq, Mistral, OpenRouter, Ollama… tout endpoint compatible OpenAI.',
+        },
+      ]
+    : []),
+];
 
-const DEFAULT_FIELDS: CredentialFieldSpec[] = [
+export const API_CREDENTIAL_TYPES: CredentialType[] = [
+  { id: 'discord_bot', name: 'Discord Bot API', service: 'discord', fields: DISCORD_BOT_FIELDS },
+  { id: 'discord_webhook', name: 'Discord Webhook', service: 'discord', fields: DISCORD_WEBHOOK_FIELDS },
+  {
+    id: 'github_pat',
+    name: 'GitHub PAT API',
+    service: 'github',
+    fields: [
+      {
+        key: 'access_token',
+        label: 'Personal Access Token (PAT)',
+        type: 'password',
+        placeholder: 'ghp_… ou github_pat_…',
+        required: true,
+        hint: 'Scopes recommandés : repo, read:user.',
+      },
+    ],
+  },
+  {
+    id: 'jenkins',
+    name: 'Jenkins API',
+    service: 'jenkins',
+    fields: [
+      { key: 'base_url', label: "URL de l'instance Jenkins", type: 'url', placeholder: 'https://jenkins.example.com', required: true },
+      { key: 'username', label: "Nom d'utilisateur Jenkins", type: 'text', placeholder: 'admin', required: true },
+      {
+        key: 'api_token',
+        label: 'API Token Jenkins',
+        type: 'password',
+        placeholder: 'Jenkins → Configure → API Token',
+        required: true,
+      },
+    ],
+  },
+  {
+    id: 'notion',
+    name: 'Notion API',
+    service: 'notion',
+    fields: [
+      {
+        key: 'api_token',
+        label: 'Internal Integration Secret',
+        type: 'password',
+        placeholder: 'ntn_… ou secret_…',
+        required: true,
+        hint: 'Crée une intégration sur notion.so/my-integrations puis partage la base/page avec elle.',
+      },
+    ],
+  },
+  { id: 'ai_gemini', name: 'Google Gemini API', service: 'ai', fixed: { provider: 'gemini' }, fields: aiFields('AIza…', 'gemini-2.5-flash') },
+  { id: 'ai_anthropic', name: 'Anthropic API (Claude)', service: 'ai', fixed: { provider: 'anthropic' }, fields: aiFields('sk-ant-…', 'claude-sonnet-4-5-20250929') },
+  { id: 'ai_openai', name: 'OpenAI API (ChatGPT)', service: 'ai', fixed: { provider: 'openai' }, fields: aiFields('sk-…', 'gpt-4o-mini') },
+  { id: 'ai_compatible', name: 'OpenAI-compatible API', service: 'ai', fixed: { provider: 'openai_compatible' }, fields: aiFields('sk-…', 'llama-3.3-70b-versatile', true) },
+];
+
+const GENERIC_FIELDS: CredentialFieldSpec[] = [
   { key: 'api_token', label: 'API Token / Key', type: 'password', placeholder: "Token d'accès", required: true },
   { key: 'base_url', label: "URL de l'instance (optionnel)", type: 'url', placeholder: 'https://…' },
 ];
 
-const SELECTABLE_SERVICES = ['discord', 'github', 'jenkins', 'ai', 'notion', 'google'];
+function genericType(service: string, locale: LocaleCode): CredentialType {
+  return { id: `generic_${service}`, name: `${formatServiceLabel(service, locale)} API`, service, fields: GENERIC_FIELDS };
+}
+
+export function detectType(cred: CredentialSummary, types: CredentialType[], locale: LocaleCode): CredentialType {
+  const sameService = types.filter((t) => t.service === cred.service && !t.oauth);
+  const found =
+    cred.service === 'discord'
+      ? sameService.find((t) => t.id === (cred.scopes.includes('bot_token') && !cred.scopes.includes('webhook_url') ? 'discord_bot' : 'discord_webhook'))
+      : cred.service === 'ai'
+        ? sameService.find((t) => t.fixed?.provider === cred.metadata?.provider)
+        : sameService[0];
+  return found ?? genericType(cred.service, locale);
+}
 
 interface CredentialModalProps {
-  /** Lock modal to a specific service (e.g. when opened from a Workflow Studio node). */
+  /** Restrict the picker to one service (e.g. when opened from a Workflow Studio node). */
   lockedService?: string;
   /** Existing credential to edit/rename/rotate. */
   editing?: CredentialSummary | null;
+  /** Services offering an OAuth2 flow, listed in the picker as "<Service> OAuth2 API". */
+  oauthServices?: string[];
+  /** Called when an OAuth2 type is picked. Without it, OAuth2 types are hidden. */
+  onOAuth?: (service: string) => void;
   onClose: () => void;
   onSaved: (credential: CredentialSummary) => void;
-}
-
-function detectDiscordMode(editing?: CredentialSummary | null): DiscordMode {
-  if (!editing) return 'webhook';
-  if (editing.scopes.includes('bot_token') && !editing.scopes.includes('webhook_url')) {
-    return 'bot';
-  }
-  return 'webhook';
 }
 
 export function CredentialModal({
   lockedService,
   editing,
+  oauthServices = [],
+  onOAuth,
   onClose,
   onSaved,
 }: CredentialModalProps) {
   const { locale } = useI18n();
-  const [service, setService] = useState(editing?.service ?? lockedService ?? 'discord');
-  const [discordMode, setDiscordMode] = useState<DiscordMode>(() => detectDiscordMode(editing));
-  const [label, setLabel] = useState(editing?.label ?? '');
-  const [values, setValues] = useState<Record<string, string>>(() => {
-    const init: Record<string, string> = {};
-    if (editing?.metadata) {
-      for (const [k, v] of Object.entries(editing.metadata)) {
-        init[k] = v;
+
+  const types = useMemo(() => {
+    const list = [...API_CREDENTIAL_TYPES];
+    if (onOAuth) {
+      for (const service of oauthServices) {
+        list.push({
+          id: `oauth_${service}`,
+          name: `${formatServiceLabel(service, locale)} OAuth2 API`,
+          service,
+          fields: [],
+          oauth: true,
+        });
       }
     }
-    if ((editing?.service ?? lockedService ?? 'discord') === 'ai' && !init.provider) {
-      init.provider = 'gemini';
+    return lockedService ? list.filter((t) => t.service === lockedService) : list;
+  }, [lockedService, oauthServices, onOAuth, locale]);
+
+  const [selected, setSelected] = useState<CredentialType | null>(() => {
+    if (editing) return detectType(editing, API_CREDENTIAL_TYPES, locale);
+    if (lockedService) {
+      const apiTypes = types.filter((t) => !t.oauth);
+      if (apiTypes.length === 1 || types.length === 0) return apiTypes[0] ?? genericType(lockedService, locale);
     }
-    return init;
+    return null;
   });
+  const [query, setQuery] = useState('');
+  const [highlight, setHighlight] = useState(0);
+  const [label, setLabel] = useState(editing?.label ?? '');
+  const [values, setValues] = useState<Record<string, string>>({ ...(editing?.metadata ?? {}) });
   const [showSecrets, setShowSecrets] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
-
-  const fields =
-    service === 'discord'
-      ? discordMode === 'bot'
-        ? DISCORD_BOT_FIELDS
-        : DISCORD_WEBHOOK_FIELDS
-      : (SERVICE_CREDENTIAL_SCHEMAS[service] ?? DEFAULT_FIELDS);
-
-  const displayName = formatServiceLabel(service, locale);
-  const docsUrl = getCredentialDocsUrl(service);
 
   useEffect(() => {
     function onKey(e: KeyboardEvent) {
@@ -193,55 +210,66 @@ export function CredentialModal({
     return () => window.removeEventListener('keydown', onKey);
   }, [onClose]);
 
-  function handleServiceChange(nextService: string) {
-    setService(nextService);
-    setDiscordMode('webhook');
-    setValues(nextService === 'ai' ? { provider: 'gemini' } : {});
-    setError(null);
-  }
+  const matches = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    return q ? types.filter((t) => t.name.toLowerCase().includes(q)) : types;
+  }, [types, query]);
 
-  function handleDiscordModeChange(nextMode: DiscordMode) {
-    setDiscordMode(nextMode);
+  function pick(type: CredentialType) {
+    if (type.oauth) {
+      onOAuth?.(type.service);
+      onClose();
+      return;
+    }
+    setSelected(type);
     setValues({});
     setError(null);
   }
 
+  function onPickerKey(e: ReactKeyboardEvent<HTMLInputElement>) {
+    if (e.key === 'ArrowDown') {
+      e.preventDefault();
+      setHighlight((h) => Math.min(h + 1, matches.length - 1));
+    } else if (e.key === 'ArrowUp') {
+      e.preventDefault();
+      setHighlight((h) => Math.max(h - 1, 0));
+    } else if (e.key === 'Enter' && matches[highlight]) {
+      e.preventDefault();
+      pick(matches[highlight]);
+    }
+  }
+
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
+    if (!selected) return;
     setError(null);
 
-    const trimmedLabel = label.trim() || `${displayName} Credential`;
+    const trimmedLabel = label.trim() || selected.name;
     const cleaned: Record<string, string> = {};
-    for (const field of fields) {
+    for (const field of selected.fields) {
       const val = (values[field.key] ?? '').trim();
       if (val) cleaned[field.key] = val;
     }
 
     if (!editing) {
-      for (const field of fields) {
+      for (const field of selected.fields) {
         if (field.required && !cleaned[field.key]) {
           setError(`Le champ « ${field.label} » est obligatoire.`);
           return;
         }
       }
-      if (Object.keys(cleaned).length === 0) {
-        setError('Renseigne au moins un champ de connexion.');
-        return;
-      }
     }
+    const hasInput = Object.keys(cleaned).length > 0;
+    const credentials = hasInput || !editing ? { ...cleaned, ...selected.fixed } : {};
 
     setSaving(true);
     try {
       const saved = editing
         ? await updateCredential(editing.id, {
             label: trimmedLabel,
-            ...(Object.keys(cleaned).length > 0 ? { credentials: cleaned } : {}),
+            ...(hasInput ? { credentials } : {}),
           })
-        : await createCredential({
-            service,
-            label: trimmedLabel,
-            credentials: cleaned,
-          });
+        : await createCredential({ service: selected.service, label: trimmedLabel, credentials });
       onSaved(saved);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Échec de l'enregistrement du credential.");
@@ -250,205 +278,102 @@ export function CredentialModal({
     }
   }
 
+  const title = editing
+    ? `Modifier « ${editing.label} »`
+    : selected
+      ? `Nouveau credential · ${selected.name}`
+      : 'Ajouter un credential';
+
   return (
     <div
+      className="cred-overlay"
       role="dialog"
       aria-modal="true"
-      aria-label={`Connexion ${displayName}`}
+      aria-label={title}
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
-      style={{
-        position: 'fixed',
-        inset: 0,
-        zIndex: 1000,
-        background: 'rgba(10, 14, 24, 0.72)',
-        backdropFilter: 'blur(6px)',
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        padding: 20,
-      }}
     >
-      <div
-        className="panel-card"
-        style={{
-          width: '100%',
-          maxWidth: 560,
-          maxHeight: '90vh',
-          overflowY: 'auto',
-          margin: 0,
-          boxShadow: '0 24px 64px rgba(0,0,0,0.45)',
-        }}
-      >
-        <div
-          style={{
-            display: 'flex',
-            justifyContent: 'space-between',
-            alignItems: 'center',
-            gap: 12,
-            marginBottom: 14,
-          }}
-        >
-          <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-            <div className="icon-badge">
-              <ServiceGlyph name={resolveServiceIcon(service)} />
-            </div>
-            <div>
-              <h3 className="routine-title" style={{ margin: 0 }}>
-                {editing ? `Modifier « ${editing.label} »` : `Nouvelle connexion · ${displayName}`}
-              </h3>
-              <p className="routine-trigger" style={{ margin: '2px 0 0', fontSize: 12 }}>
-                Chiffré AES-256-GCM en base · jamais renvoyé en clair
-              </p>
-            </div>
-          </div>
-          <button type="button" className="ghost-btn" onClick={onClose}>
-            Fermer
+      <div className="panel-card cred-dialog">
+        <div className="cred-dialog-head">
+          <h3 className="cred-dialog-title">
+            {selected && <span className="cred-type-icon"><BrandLogo id={selected.id} service={selected.service} size={28} /></span>}
+            {title}
+          </h3>
+          <button type="button" className="ghost-btn" aria-label="Fermer" onClick={onClose}>
+            ✕
           </button>
         </div>
 
-        <div
-          style={{
-            display: 'flex',
-            justifyContent: 'space-between',
-            alignItems: 'center',
-            gap: 10,
-            padding: '10px 12px',
-            borderRadius: 10,
-            border: '1px solid var(--color-outline-soft)',
-            background: 'rgba(59, 130, 246, 0.06)',
-            marginBottom: 16,
-            fontSize: 12.5,
-          }}
-        >
-          <span style={{ color: 'var(--color-secondary-text)' }}>
-            Besoin d’aide pour créer ou récupérer cette clé ?
-          </span>
-          <a
-            href={docsUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-            style={{
-              color: 'var(--color-primary)',
-              fontWeight: 600,
-              textDecoration: 'none',
-              whiteSpace: 'nowrap',
-            }}
-          >
-            Guide {displayName} ↗
-          </a>
-        </div>
-
-        <form onSubmit={handleSubmit} style={{ display: 'grid', gap: 14 }}>
-          {!lockedService && !editing && (
-            <div className="form-group" style={{ marginBottom: 0 }}>
-              <label className="form-label" htmlFor="cred-modal-service">
-                Service
-              </label>
-              <select
-                id="cred-modal-service"
-                className="form-input"
-                value={service}
-                onChange={(e) => handleServiceChange(e.target.value)}
-              >
-                {SELECTABLE_SERVICES.map((s) => (
-                  <option key={s} value={s}>
-                    {formatServiceLabel(s, locale)}
-                  </option>
-                ))}
-              </select>
-            </div>
-          )}
-
-          {service === 'discord' && (
-            <div className="form-group" style={{ marginBottom: 0 }}>
-              <span className="form-label">Type de connexion Discord</span>
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
-                <button
-                  type="button"
-                  className={discordMode === 'webhook' ? 'secondary-btn' : 'ghost-btn'}
-                  style={{
-                    justifyContent: 'center',
-                    border:
-                      discordMode === 'webhook'
-                        ? '1px solid var(--color-primary)'
-                        : '1px solid var(--color-outline-soft)',
-                  }}
-                  onClick={() => handleDiscordModeChange('webhook')}
-                >
-                  Webhook (envoi)
-                </button>
-                <button
-                  type="button"
-                  className={discordMode === 'bot' ? 'secondary-btn' : 'ghost-btn'}
-                  style={{
-                    justifyContent: 'center',
-                    border:
-                      discordMode === 'bot'
-                        ? '1px solid var(--color-primary)'
-                        : '1px solid var(--color-outline-soft)',
-                  }}
-                  onClick={() => handleDiscordModeChange('bot')}
-                >
-                  Bot Discord (écoute + actions)
-                </button>
-              </div>
-              <p className="form-hint">
-                {discordMode === 'webhook'
-                  ? 'Un Webhook poste des messages dans un salon précis sans créer de Bot.'
-                  : 'Un Bot Token est requis pour les déclencheurs (nouveau message) et actions avancées.'}
-              </p>
-            </div>
-          )}
-
-          <div className="form-group" style={{ marginBottom: 0 }}>
-            <label className="form-label" htmlFor="cred-modal-label">
-              Nom de la connexion
-            </label>
+        {!selected ? (
+          <div>
+            <p className="routine-trigger" style={{ margin: '0 0 12px' }}>
+              Sélectionne une application ou un service à connecter
+            </p>
             <input
-              id="cred-modal-label"
-              type="text"
+              autoFocus
+              type="search"
               className="form-input"
-              placeholder={
-                service === 'ai'
-                  ? 'Ex. Gemini Perso, Claude Work…'
-                  : service === 'jenkins'
-                    ? 'Ex. Jenkins Prod, CI CrabeCorp…'
-                    : service === 'discord'
-                      ? discordMode === 'webhook'
-                        ? 'Ex. Webhook #deploys, #alerts…'
-                        : 'Ex. Bot Modération, Bot Support…'
-                      : service === 'github'
-                        ? 'Ex. GitHub PAT Crabe-Corp…'
-                        : `Ex. ${displayName} Principal`
-              }
-              value={label}
-              onChange={(e) => setLabel(e.target.value)}
-              required
+              role="combobox"
+              aria-expanded="true"
+              aria-controls="cred-type-list"
+              placeholder="Rechercher une application…"
+              value={query}
+              onChange={(e) => {
+                setQuery(e.target.value);
+                setHighlight(0);
+              }}
+              onKeyDown={onPickerKey}
             />
+            <ul id="cred-type-list" role="listbox" className="cred-type-list">
+              {matches.map((type, idx) => (
+                <li key={type.id} role="option" aria-selected={idx === highlight}>
+                  <button
+                    type="button"
+                    className={`cred-type-item ${idx === highlight ? 'is-active' : ''}`}
+                    onMouseEnter={() => setHighlight(idx)}
+                    onClick={() => pick(type)}
+                  >
+                    <span className="cred-type-icon">
+                      <BrandLogo id={type.id} service={type.service} size={28} />
+                    </span>
+                    {type.name}
+                  </button>
+                </li>
+              ))}
+              {matches.length === 0 && <li className="cred-type-empty">Aucun service ne correspond.</li>}
+            </ul>
           </div>
+        ) : (
+          <form onSubmit={handleSubmit} style={{ display: 'grid', gap: 14 }}>
+            <div className="cred-docs-row">
+              <span>Besoin d’aide pour récupérer cette clé ?</span>
+              <a href={getCredentialDocsUrl(selected.service)} target="_blank" rel="noopener noreferrer">
+                Guide ↗
+              </a>
+            </div>
 
-          {fields.map((field) => (
-            <div className="form-group" key={field.key} style={{ marginBottom: 0 }}>
-              <label className="form-label" htmlFor={`cred-field-${field.key}`}>
-                {field.label}
-                {editing && field.type === 'password' ? ' (laisser vide pour conserver)' : ''}
+            <div className="form-group" style={{ marginBottom: 0 }}>
+              <label className="form-label" htmlFor="cred-modal-label">
+                Nom du credential
               </label>
-              {field.type === 'select' ? (
-                <select
-                  id={`cred-field-${field.key}`}
-                  className="form-input"
-                  value={values[field.key] ?? field.options?.[0]?.value ?? ''}
-                  onChange={(e) => setValues((prev) => ({ ...prev, [field.key]: e.target.value }))}
-                >
-                  {field.options?.map((opt) => (
-                    <option key={opt.value} value={opt.value}>
-                      {opt.label}
-                    </option>
-                  ))}
-                </select>
-              ) : (
+              <input
+                id="cred-modal-label"
+                type="text"
+                className="form-input"
+                placeholder={`Ex. ${selected.name} principal`}
+                value={label}
+                onChange={(e) => setLabel(e.target.value)}
+                required
+              />
+            </div>
+
+            {selected.fields.map((field) => (
+              <div className="form-group" key={field.key} style={{ marginBottom: 0 }}>
+                <label className="form-label" htmlFor={`cred-field-${field.key}`}>
+                  {field.label}
+                  {editing && field.type === 'password' ? ' (laisser vide pour conserver)' : ''}
+                </label>
                 <input
                   id={`cred-field-${field.key}`}
                   type={field.type === 'password' && showSecrets ? 'text' : field.type}
@@ -457,35 +382,40 @@ export function CredentialModal({
                   value={values[field.key] ?? ''}
                   onChange={(e) => setValues((prev) => ({ ...prev, [field.key]: e.target.value }))}
                 />
+                {field.hint && <p className="form-hint">{field.hint}</p>}
+              </div>
+            ))}
+
+            <label style={{ display: 'inline-flex', alignItems: 'center', gap: 8, fontSize: 12, opacity: 0.85 }}>
+              <input type="checkbox" checked={showSecrets} onChange={(e) => setShowSecrets(e.target.checked)} />
+              Afficher les clés masquées
+            </label>
+
+            {error && (
+              <p className="status-badge is-error" style={{ margin: 0, display: 'block' }}>
+                {error}
+              </p>
+            )}
+
+            <div style={{ display: 'flex', gap: 10, justifyContent: 'space-between', marginTop: 6 }}>
+              {!editing && types.length !== 1 ? (
+                <button type="button" className="ghost-btn" onClick={() => setSelected(null)}>
+                  ← Changer de service
+                </button>
+              ) : (
+                <span />
               )}
-              {field.hint && <p className="form-hint">{field.hint}</p>}
+              <div style={{ display: 'flex', gap: 10 }}>
+                <button type="button" className="ghost-btn" onClick={onClose}>
+                  Annuler
+                </button>
+                <button type="submit" className="primary-btn" disabled={saving}>
+                  {saving ? 'Enregistrement…' : editing ? 'Mettre à jour' : 'Enregistrer'}
+                </button>
+              </div>
             </div>
-          ))}
-
-          <label style={{ display: 'inline-flex', alignItems: 'center', gap: 8, fontSize: 12, opacity: 0.85 }}>
-            <input
-              type="checkbox"
-              checked={showSecrets}
-              onChange={(e) => setShowSecrets(e.target.checked)}
-            />
-            Afficher les clés masquées
-          </label>
-
-          {error && (
-            <p className="status-badge is-error" style={{ margin: 0, display: 'block' }}>
-              {error}
-            </p>
-          )}
-
-          <div style={{ display: 'flex', gap: 10, justifyContent: 'flex-end', marginTop: 6 }}>
-            <button type="button" className="ghost-btn" onClick={onClose}>
-              Annuler
-            </button>
-            <button type="submit" className="primary-btn" disabled={saving}>
-              {saving ? 'Enregistrement…' : editing ? 'Mettre à jour' : 'Enregistrer'}
-            </button>
-          </div>
-        </form>
+          </form>
+        )}
       </div>
     </div>
   );

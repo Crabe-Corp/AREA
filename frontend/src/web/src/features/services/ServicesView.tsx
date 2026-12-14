@@ -1,15 +1,10 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { ServiceGlyph, StatusIcon } from '../../components/ui/Icons';
-import {
-  formatServiceLabel,
-  getServiceDescription,
-  resolveServiceIcon,
-} from '../../data/seedData';
-import { useI18n } from '../../i18n';
+import { BrandLogo } from '../../components/ui/BrandLogo';
+import { formatServiceLabel } from '../../data/seedData';
+import { useI18n, type LocaleCode } from '../../i18n';
 import { deleteCredential, listCredentials, testCredential } from '../../lib/api/client';
 import type { CredentialSummary, ServiceConnectionStatus } from '../../types/api';
-import { CredentialModal, getCredentialDocsUrl } from './CredentialModal';
-import { OAuthConfigForm } from './OAuthConfigForm';
+import { API_CREDENTIAL_TYPES, CredentialModal, detectType } from './CredentialModal';
 
 interface ServicesViewProps {
   services: ServiceConnectionStatus[];
@@ -17,50 +12,22 @@ interface ServicesViewProps {
   onRefreshServices?: () => Promise<void> | void;
 }
 
-type ActiveTab = 'connections' | 'catalog';
+type SortKey = 'updated' | 'created' | 'name';
 
-const AI_PROVIDER_LABELS: Record<string, string> = {
-  gemini: 'Google Gemini',
-  anthropic: 'Claude (Anthropic)',
-  openai: 'ChatGPT (OpenAI)',
-  openai_compatible: 'OpenAI-compatible',
-};
-
-function formatCredentialSubtitle(cred: CredentialSummary): string {
-  const meta = cred.metadata ?? {};
-
-  if (cred.service === 'ai') {
-    const provider = AI_PROVIDER_LABELS[meta.provider ?? ''] ?? meta.provider ?? 'LLM';
-    return meta.model ? `${provider} · ${meta.model}` : provider;
+function relativeTime(iso: string, locale: LocaleCode): string {
+  const diffSec = Math.round((new Date(iso).getTime() - Date.now()) / 1000);
+  const units: [Intl.RelativeTimeFormatUnit, number][] = [
+    ['year', 31536000],
+    ['month', 2592000],
+    ['day', 86400],
+    ['hour', 3600],
+    ['minute', 60],
+  ];
+  const rtf = new Intl.RelativeTimeFormat(locale, { numeric: 'auto' });
+  for (const [unit, secs] of units) {
+    if (Math.abs(diffSec) >= secs) return rtf.format(Math.round(diffSec / secs), unit);
   }
-
-  if (cred.service === 'jenkins') {
-    const host = (meta.base_url ?? '').replace(/^https?:\/\//, '').replace(/\/+$/, '');
-    if (meta.username && host) return `${meta.username} @ ${host}`;
-    if (host) return host;
-  }
-
-  if (cred.service === 'discord') {
-    const hasWebhook = cred.scopes.includes('webhook_url');
-    const hasBot = cred.scopes.includes('bot_token');
-    if (hasWebhook && hasBot) return 'Webhook + Bot Discord (ancien format)';
-    if (hasWebhook) return 'Webhook Discord · envoi de messages';
-    if (hasBot) return 'Bot Discord · écoute & actions';
-  }
-
-  if (cred.service === 'github') {
-    if (cred.scopes.includes('access_token')) return 'Personal Access Token (PAT)';
-    if (cred.scopes.length > 0) return `OAuth2 · scopes : ${cred.scopes.join(', ')}`;
-    return 'OAuth2 GitHub';
-  }
-
-  const metaValues = Object.values(meta).filter(Boolean);
-  if (metaValues.length > 0) return metaValues.join(' · ');
-  return 'Connexion chiffrée';
-}
-
-function isBuiltInService(srv: ServiceConnectionStatus): boolean {
-  return srv.service === 'timer' || srv.auth_type === 'none';
+  return rtf.format(0, 'minute');
 }
 
 export function ServicesView({
@@ -69,18 +36,12 @@ export function ServicesView({
   onRefreshServices,
 }: ServicesViewProps) {
   const { dict, fmt, locale } = useI18n();
-  const [activeTab, setActiveTab] = useState<ActiveTab>('connections');
   const [searchQuery, setSearchQuery] = useState('');
-  const [showAdminPanel, setShowAdminPanel] = useState(false);
-  const [configuringOAuth, setConfiguringOAuth] = useState<string | null | undefined>(undefined);
-  const [busyService, setBusyService] = useState<string | null>(null);
+  const [sortBy, setSortBy] = useState<SortKey>('updated');
   const [serviceError, setServiceError] = useState<string | null>(null);
   const [vaultCredentials, setVaultCredentials] = useState<CredentialSummary[]>([]);
-  const [credModalState, setCredModalState] = useState<{
-    open: boolean;
-    lockedService?: string;
-    editing?: CredentialSummary | null;
-  }>({ open: false });
+  const [modal, setModal] = useState<{ open: boolean; editing?: CredentialSummary }>({ open: false });
+  const [menuId, setMenuId] = useState<string | null>(null);
   const [testingCredId, setTestingCredId] = useState<string | null>(null);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [testResults, setTestResults] = useState<Record<string, { valid: boolean; detail: string }>>(
@@ -89,8 +50,7 @@ export function ServicesView({
 
   const loadVault = useCallback(async () => {
     try {
-      const items = await listCredentials();
-      setVaultCredentials(items);
+      setVaultCredentials(await listCredentials());
     } catch {
       // Keep UI resilient in demo/offline mode
     }
@@ -100,47 +60,42 @@ export function ServicesView({
     void loadVault();
   }, [loadVault]);
 
-  const countByService = useMemo(() => {
-    const counts: Record<string, number> = {};
-    for (const cred of vaultCredentials) {
-      counts[cred.service] = (counts[cred.service] ?? 0) + 1;
-    }
-    return counts;
-  }, [vaultCredentials]);
-
-  const normalizedQuery = searchQuery.trim().toLowerCase();
-
-  const filteredCredentials = useMemo(() => {
-    if (!normalizedQuery) return vaultCredentials;
-    return vaultCredentials.filter((cred) => {
-      const serviceLabel = formatServiceLabel(cred.service, locale).toLowerCase();
-      const subtitle = formatCredentialSubtitle(cred).toLowerCase();
-      return (
-        cred.label.toLowerCase().includes(normalizedQuery) ||
-        cred.service.toLowerCase().includes(normalizedQuery) ||
-        serviceLabel.includes(normalizedQuery) ||
-        subtitle.includes(normalizedQuery)
-      );
-    });
-  }, [vaultCredentials, normalizedQuery, locale]);
-
-  const filteredServices = useMemo(() => {
-    if (!normalizedQuery) return services;
-    return services.filter((srv) => {
-      const displayName = formatServiceLabel(srv.service, locale).toLowerCase();
-      const description = getServiceDescription(srv.service, locale).toLowerCase();
-      return (
-        srv.service.toLowerCase().includes(normalizedQuery) ||
-        displayName.includes(normalizedQuery) ||
-        description.includes(normalizedQuery)
-      );
-    });
-  }, [services, normalizedQuery, locale]);
+  // Close the "⋮" menu on any outside click.
+  useEffect(() => {
+    if (!menuId) return;
+    const close = () => {
+      setMenuId(null);
+      setConfirmDeleteId(null);
+    };
+    window.addEventListener('click', close);
+    return () => window.removeEventListener('click', close);
+  }, [menuId]);
 
   const oauthServices = useMemo(
-    () => services.filter((srv) => srv.auth_type === 'oauth2'),
+    () => services.filter((srv) => srv.auth_type === 'oauth2').map((srv) => srv.service),
     [services],
   );
+
+  const visibleCredentials = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    const typeName = (c: CredentialSummary) => detectType(c, API_CREDENTIAL_TYPES, locale).name;
+    const list = q
+      ? vaultCredentials.filter(
+          (c) =>
+            c.label.toLowerCase().includes(q) ||
+            c.service.toLowerCase().includes(q) ||
+            typeName(c).toLowerCase().includes(q),
+        )
+      : [...vaultCredentials];
+    list.sort((a, b) =>
+      sortBy === 'name'
+        ? a.label.localeCompare(b.label)
+        : (sortBy === 'created' ? b.created_at : b.updated_at).localeCompare(
+            sortBy === 'created' ? a.created_at : a.updated_at,
+          ),
+    );
+    return list;
+  }, [vaultCredentials, searchQuery, sortBy, locale]);
 
   async function handleTestCredential(cred: CredentialSummary) {
     setTestingCredId(cred.id);
@@ -162,16 +117,16 @@ export function ServicesView({
     try {
       await deleteCredential(cred.id);
       setVaultCredentials((prev) => prev.filter((item) => item.id !== cred.id));
-      setConfirmDeleteId(null);
       void onRefreshServices?.();
     } catch (err) {
-      setServiceError(err instanceof Error ? err.message : 'Impossible de supprimer la connexion.');
+      setServiceError(err instanceof Error ? err.message : 'Impossible de supprimer le credential.');
     }
   }
 
-  async function handleOAuthConnect(srv: ServiceConnectionStatus, displayName: string) {
+  async function handleOAuthConnect(service: string) {
     setServiceError(null);
-    setBusyService(srv.service);
+    const srv = services.find((s) => s.service === service);
+    if (!srv) return;
     try {
       await onToggleService({ ...srv, connected: false });
       void loadVault();
@@ -179,10 +134,8 @@ export function ServicesView({
       setServiceError(
         err instanceof Error
           ? err.message
-          : fmt(dict.services.oauthToggleFailed, { name: displayName }),
+          : fmt(dict.services.oauthToggleFailed, { name: formatServiceLabel(service, locale) }),
       );
-    } finally {
-      setBusyService(null);
     }
   }
 
@@ -190,52 +143,37 @@ export function ServicesView({
     <section aria-label={dict.services.sectionAria}>
       <div className="connections-header">
         <div>
-          <h2 className="routine-title" style={{ margin: 0, fontSize: 18 }}>
-            Connexions & Services
+          <h2 className="routine-title" style={{ margin: 0, fontSize: 20 }}>
+            Credentials
           </h2>
           <p className="routine-trigger" style={{ margin: '4px 0 0' }}>
-            Gère tes comptes connectés et sélectionne-les librement dans chaque nœud du Studio.
+            Comptes et clés connectés, réutilisables dans chaque nœud du Studio.
           </p>
         </div>
-        <button
-          type="button"
-          className="primary-btn"
-          onClick={() => setCredModalState({ open: true })}
-        >
-          + Nouvelle connexion
+        <button type="button" className="primary-btn" onClick={() => setModal({ open: true })}>
+          Créer un credential
         </button>
       </div>
 
       <div className="connections-toolbar">
-        <div className="connections-tabs" role="tablist" aria-label="Vue connexions">
-          <button
-            type="button"
-            role="tab"
-            aria-selected={activeTab === 'connections'}
-            className={`connections-tab ${activeTab === 'connections' ? 'is-active' : ''}`}
-            onClick={() => setActiveTab('connections')}
-          >
-            Mes connexions ({vaultCredentials.length})
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={activeTab === 'catalog'}
-            className={`connections-tab ${activeTab === 'catalog' ? 'is-active' : ''}`}
-            onClick={() => setActiveTab('catalog')}
-          >
-            Catalogue des services ({services.length})
-          </button>
-        </div>
-
         <input
           type="search"
           className="connections-search"
-          placeholder="Rechercher un compte ou un service…"
-          aria-label="Rechercher un compte ou un service"
+          placeholder="Rechercher un credential…"
+          aria-label="Rechercher un credential"
           value={searchQuery}
           onChange={(e) => setSearchQuery(e.target.value)}
         />
+        <select
+          className="connections-sort"
+          aria-label="Trier"
+          value={sortBy}
+          onChange={(e) => setSortBy(e.target.value as SortKey)}
+        >
+          <option value="updated">Trier par dernière mise à jour</option>
+          <option value="created">Trier par création</option>
+          <option value="name">Trier par nom</option>
+        </select>
       </div>
 
       {serviceError && (
@@ -244,347 +182,138 @@ export function ServicesView({
         </div>
       )}
 
-      {credModalState.open && (
+      {modal.open && (
         <CredentialModal
-          lockedService={credModalState.lockedService}
-          editing={credModalState.editing}
-          onClose={() => setCredModalState({ open: false })}
+          editing={modal.editing}
+          oauthServices={oauthServices}
+          onOAuth={(service) => void handleOAuthConnect(service)}
+          onClose={() => setModal({ open: false })}
           onSaved={() => {
-            setCredModalState({ open: false });
-            setActiveTab('connections');
+            setModal({ open: false });
             void loadVault();
             void onRefreshServices?.();
           }}
         />
       )}
 
-      {activeTab === 'connections' ? (
-        filteredCredentials.length > 0 ? (
-          <div className="connection-list">
-            {filteredCredentials.map((cred) => {
-              const serviceLabel = formatServiceLabel(cred.service, locale);
-              const subtitle = formatCredentialSubtitle(cred);
-              const testResult = testResults[cred.id];
-              const isConfirmingDelete = confirmDeleteId === cred.id;
-
-              return (
-                <article key={cred.id} className="connection-row">
-                  <div className="connection-row-main">
-                    <div className="icon-badge">
-                      <ServiceGlyph name={resolveServiceIcon(cred.service)} />
-                    </div>
-                    <div>
-                      <div className="connection-row-title">
-                        <strong>{cred.label}</strong>
-                        <span className="meta-chip">{serviceLabel}</span>
-                        <span className="status-badge is-success" style={{ fontSize: 11 }}>
-                          <StatusIcon kind="success" />
-                          <span>Actif</span>
-                        </span>
-                      </div>
-                      <p className="connection-row-subtitle">{subtitle}</p>
-                      {testResult && (
-                        <p
-                          className={`status-badge ${testResult.valid ? 'is-success' : 'is-error'}`}
-                          style={{ margin: '8px 0 0', fontSize: 11, display: 'inline-flex' }}
-                        >
-                          {testResult.valid ? '✓ ' : '✗ '}
-                          {testResult.detail}
-                        </p>
-                      )}
-                    </div>
-                  </div>
-
-                  <div className="connection-row-actions">
-                    <button
-                      type="button"
-                      className="ghost-btn"
-                      disabled={testingCredId === cred.id}
-                      onClick={() => void handleTestCredential(cred)}
-                    >
-                      {testingCredId === cred.id ? 'Test…' : 'Tester'}
-                    </button>
-                    <button
-                      type="button"
-                      className="secondary-btn"
-                      onClick={() =>
-                        setCredModalState({
-                          open: true,
-                          lockedService: cred.service,
-                          editing: cred,
-                        })
-                      }
-                    >
-                      Modifier
-                    </button>
-                    {isConfirmingDelete ? (
-                      <>
-                        <button
-                          type="button"
-                          className="secondary-btn"
-                          style={{ color: 'var(--color-error, #f87171)' }}
-                          onClick={() => void handleDeleteCredential(cred)}
-                        >
-                          Confirmer
-                        </button>
-                        <button
-                          type="button"
-                          className="ghost-btn"
-                          onClick={() => setConfirmDeleteId(null)}
-                        >
-                          Annuler
-                        </button>
-                      </>
-                    ) : (
-                      <button
-                        type="button"
-                        className="ghost-btn"
-                        onClick={() => setConfirmDeleteId(cred.id)}
-                      >
-                        Supprimer
-                      </button>
-                    )}
-                  </div>
-                </article>
-              );
-            })}
-          </div>
-        ) : (
-          <div className="connections-empty">
-            <h3 className="routine-title" style={{ margin: '0 0 6px' }}>
-              {normalizedQuery
-                ? 'Aucune connexion ne correspond à ta recherche'
-                : 'Aucune connexion configurée'}
-            </h3>
-            <p className="routine-trigger" style={{ margin: '0 0 18px' }}>
-              {normalizedQuery
-                ? 'Essaie un autre mot-clé ou parcours le catalogue des services.'
-                : 'Ajoute ton premier compte (Discord, Jenkins, GitHub, AI…) pour l’utiliser dans tes routines.'}
-            </p>
-            <div style={{ display: 'inline-flex', gap: 10, flexWrap: 'wrap', justifyContent: 'center' }}>
-              <button
-                type="button"
-                className="primary-btn"
-                onClick={() => setCredModalState({ open: true })}
-              >
-                + Nouvelle connexion
-              </button>
-              <button
-                type="button"
-                className="secondary-btn"
-                onClick={() => {
-                  setSearchQuery('');
-                  setActiveTab('catalog');
-                }}
-              >
-                Voir le catalogue
-              </button>
-            </div>
-          </div>
-        )
-      ) : (
-        <div className="cards-grid">
-          {filteredServices.map((srv) => {
-            const displayName = formatServiceLabel(srv.service, locale);
-            const description = getServiceDescription(srv.service, locale);
-            const builtIn = isBuiltInService(srv);
-            const isOAuth = srv.auth_type === 'oauth2';
-            const accountCount = countByService[srv.service] ?? (srv.connected ? 1 : 0);
-
+      {visibleCredentials.length > 0 ? (
+        <div className="connection-list">
+          {visibleCredentials.map((cred) => {
+            const testResult = testResults[cred.id];
             return (
-              <article key={srv.service} className="catalog-card">
-                <div className="catalog-card-top">
-                  <div className="catalog-header">
-                    <div className="icon-badge">
-                      <ServiceGlyph name={resolveServiceIcon(srv.service)} />
-                    </div>
-                    {builtIn ? (
-                      <span className="meta-chip">Intégré</span>
-                    ) : accountCount > 0 ? (
-                      <span className="status-badge is-success">
-                        <StatusIcon kind="success" />
-                        <span>
-                          {accountCount > 1 ? `${accountCount} comptes` : '1 compte'}
-                        </span>
-                      </span>
-                    ) : (
-                      <span className="meta-chip">{dict.services.availableChip}</span>
-                    )}
+              <article key={cred.id} className="connection-row">
+                <div className="connection-row-main">
+                  <div className="icon-badge cred-logo">
+                    <BrandLogo id={detectType(cred, API_CREDENTIAL_TYPES, locale).id} service={cred.service} size={28} />
                   </div>
-
                   <div>
-                    <h3 className="routine-title">{displayName}</h3>
-                    <p className="routine-trigger" style={{ marginTop: 4 }}>
-                      {description}
+                    <strong className="connection-row-title">{cred.label}</strong>
+                    <p className="connection-row-subtitle">
+                      {detectType(cred, API_CREDENTIAL_TYPES, locale).name}
+                      <span className="connection-sep">|</span>
+                      Mis à jour {relativeTime(cred.updated_at, locale)}
+                      <span className="connection-sep">|</span>
+                      Créé le{' '}
+                      {new Date(cred.created_at).toLocaleDateString(locale, {
+                        day: 'numeric',
+                        month: 'long',
+                        year: 'numeric',
+                      })}
                     </p>
                   </div>
                 </div>
 
-                {builtIn ? (
-                  <p className="connection-row-subtitle" style={{ margin: 0 }}>
-                    Aucune connexion requise · prêt dans le Studio
-                  </p>
-                ) : srv.service === 'github' ? (
-                  <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8 }}>
-                    <button
-                      type="button"
-                      className="secondary-btn"
-                      onClick={() =>
-                        setCredModalState({ open: true, lockedService: 'github' })
-                      }
+                <div className="connection-row-actions">
+                  {testResult && (
+                    <span
+                      className={`status-badge ${testResult.valid ? 'is-success' : 'is-error'}`}
+                      style={{ fontSize: 11 }}
                     >
-                      {accountCount > 0 ? '+ Ajouter un PAT' : 'Connecter (PAT)'}
-                    </button>
+                      {testResult.valid ? '✓ ' : '✗ '}
+                      {testResult.detail}
+                    </span>
+                  )}
+                  <div className="cred-menu-wrap" onClick={(e) => e.stopPropagation()}>
                     <button
                       type="button"
                       className="ghost-btn"
-                      disabled={busyService === srv.service}
-                      onClick={() => void handleOAuthConnect(srv, displayName)}
+                      aria-label={`Actions pour ${cred.label}`}
+                      aria-haspopup="menu"
+                      aria-expanded={menuId === cred.id}
+                      onClick={() => {
+                        setConfirmDeleteId(null);
+                        setMenuId(menuId === cred.id ? null : cred.id);
+                      }}
                     >
-                      {busyService === srv.service ? 'Connexion…' : 'OAuth2'}
+                      ⋮
                     </button>
-                    <a
-                      href={getCredentialDocsUrl(srv.service)}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="connections-admin-link"
-                      style={{ marginLeft: 'auto' }}
-                    >
-                      Guide ↗
-                    </a>
+                    {menuId === cred.id && (
+                      <div className="cred-menu" role="menu">
+                        <button
+                          type="button"
+                          role="menuitem"
+                          disabled={testingCredId === cred.id}
+                          onClick={() => {
+                            setMenuId(null);
+                            void handleTestCredential(cred);
+                          }}
+                        >
+                          {testingCredId === cred.id ? 'Test…' : 'Tester'}
+                        </button>
+                        <button
+                          type="button"
+                          role="menuitem"
+                          onClick={() => {
+                            setMenuId(null);
+                            setModal({ open: true, editing: cred });
+                          }}
+                        >
+                          Modifier
+                        </button>
+                        {confirmDeleteId === cred.id ? (
+                          <button
+                            type="button"
+                            role="menuitem"
+                            className="is-danger"
+                            onClick={() => {
+                              setMenuId(null);
+                              setConfirmDeleteId(null);
+                              void handleDeleteCredential(cred);
+                            }}
+                          >
+                            Confirmer la suppression
+                          </button>
+                        ) : (
+                          <button
+                            type="button"
+                            role="menuitem"
+                            className="is-danger"
+                            onClick={() => setConfirmDeleteId(cred.id)}
+                          >
+                            Supprimer
+                          </button>
+                        )}
+                      </div>
+                    )}
                   </div>
-                ) : isOAuth ? (
-                  <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8 }}>
-                    <button
-                      type="button"
-                      className="secondary-btn"
-                      disabled={busyService === srv.service}
-                      onClick={() => void handleOAuthConnect(srv, displayName)}
-                    >
-                      {busyService === srv.service
-                        ? 'Connexion…'
-                        : accountCount > 0
-                          ? 'Reconnecter OAuth'
-                          : 'Connecter'}
-                    </button>
-                    <button
-                      type="button"
-                      className="ghost-btn"
-                      onClick={() =>
-                        setCredModalState({ open: true, lockedService: srv.service })
-                      }
-                    >
-                      + Token / Clé
-                    </button>
-                    <a
-                      href={getCredentialDocsUrl(srv.service)}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="connections-admin-link"
-                      style={{ marginLeft: 'auto' }}
-                    >
-                      Guide ↗
-                    </a>
-                  </div>
-                ) : (
-                  <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8 }}>
-                    <button
-                      type="button"
-                      className="secondary-btn"
-                      onClick={() =>
-                        setCredModalState({ open: true, lockedService: srv.service })
-                      }
-                    >
-                      {srv.service === 'discord'
-                        ? '+ Webhook ou Bot'
-                        : accountCount > 0
-                          ? '+ Ajouter un compte'
-                          : 'Connecter'}
-                    </button>
-                    <a
-                      href={getCredentialDocsUrl(srv.service)}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="connections-admin-link"
-                      style={{ marginLeft: 'auto' }}
-                    >
-                      Guide ↗
-                    </a>
-                  </div>
-                )}
+                </div>
               </article>
             );
           })}
         </div>
-      )}
-
-      <div className="connections-footer">
-        <span>🔒 Tous les secrets sont chiffrés AES-256-GCM en base et ne sont jamais renvoyés en clair.</span>
-        <button
-          type="button"
-          className="connections-admin-link"
-          aria-expanded={showAdminPanel}
-          onClick={() => {
-            setShowAdminPanel((prev) => {
-              if (prev) setConfiguringOAuth(undefined);
-              return !prev;
-            });
-          }}
-        >
-          ⚙ Paramètres OAuth2 avancés (Admin)
-        </button>
-      </div>
-
-      {showAdminPanel && (
-        <div className="connections-admin-panel">
-          <div
-            style={{
-              display: 'flex',
-              justifyContent: 'space-between',
-              alignItems: 'center',
-              flexWrap: 'wrap',
-              gap: 12,
-              marginBottom: configuringOAuth !== undefined ? 16 : 0,
-            }}
-          >
-            <div>
-              <strong style={{ fontSize: 14 }}>Applications OAuth2 (Admin)</strong>
-              <p className="connection-row-subtitle" style={{ margin: '2px 0 0' }}>
-                Configure le Client ID / Secret des fournisseurs OAuth2 de ton instance.
-              </p>
-            </div>
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
-              {oauthServices.map((srv) => (
-                <button
-                  key={srv.service}
-                  type="button"
-                  className="ghost-btn"
-                  onClick={() => setConfiguringOAuth(srv.service)}
-                >
-                  Configurer {formatServiceLabel(srv.service, locale)}
-                </button>
-              ))}
-              <button
-                type="button"
-                className="secondary-btn"
-                onClick={() => setConfiguringOAuth(null)}
-              >
-                {dict.services.addOAuthBtn}
-              </button>
-            </div>
-          </div>
-
-          {configuringOAuth !== undefined && (
-            <OAuthConfigForm
-              key={configuringOAuth ?? '__new__'}
-              serviceSlug={configuringOAuth}
-              onClose={() => setConfiguringOAuth(undefined)}
-              onSaved={() => {
-                setConfiguringOAuth(undefined);
-                void onRefreshServices?.();
-              }}
-            />
-          )}
+      ) : (
+        <div className="connections-empty">
+          <h3 className="routine-title" style={{ margin: '0 0 6px' }}>
+            {searchQuery.trim() ? 'Aucun credential ne correspond' : 'Aucun credential configuré'}
+          </h3>
+          <p className="routine-trigger" style={{ margin: '0 0 18px' }}>
+            {searchQuery.trim()
+              ? 'Essaie un autre mot-clé.'
+              : 'Ajoute ton premier compte (Discord, Jenkins, GitHub, IA…) pour l’utiliser dans tes routines.'}
+          </p>
+          <button type="button" className="primary-btn" onClick={() => setModal({ open: true })}>
+            Créer un credential
+          </button>
         </div>
       )}
     </section>
