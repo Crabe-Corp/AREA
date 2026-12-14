@@ -281,10 +281,56 @@ class AreaAppState extends ChangeNotifier {
     return apiClient.preflightWorkflow(workflowId);
   }
 
+  Future<OAuthAuthorizeInfo?> requestServiceAuthorization(
+    String serviceId,
+  ) async {
+    if (!apiClient.hasSession) return null;
+    return apiClient.getServiceAuthorizeUrl(serviceId);
+  }
+
+  Future<void> completeServiceOAuthCallback({
+    required String serviceId,
+    required String code,
+    required String state,
+  }) async {
+    if (!apiClient.hasSession) return;
+    await apiClient.completeServiceOAuthCallback(
+      serviceId: serviceId,
+      code: code,
+      state: state,
+    );
+    await syncWithBackend();
+  }
+
   Future<String?> requestServiceAuthorizationUrl(String serviceId) async {
     if (!apiClient.hasSession) return null;
     final info = await apiClient.getServiceAuthorizeUrl(serviceId);
     return info.authorizationUrl;
+  }
+
+  Future<Map<String, dynamic>?> fetchServiceOAuthConfig(
+    String serviceId,
+  ) async {
+    if (!apiClient.hasSession) return null;
+    return apiClient.getServiceOAuthConfig(serviceId);
+  }
+
+  Future<void> saveServiceOAuthConfig(
+    String serviceId,
+    Map<String, dynamic> payload,
+  ) async {
+    if (!apiClient.hasSession) return;
+    await apiClient.saveServiceOAuthConfig(serviceId, payload);
+    await syncWithBackend();
+  }
+
+  Future<void> saveServiceCredentials(
+    String serviceId,
+    Map<String, String> credentials,
+  ) async {
+    if (!apiClient.hasSession) return;
+    await apiClient.saveServiceCredentials(serviceId, credentials);
+    await syncWithBackend();
   }
 
   Future<HookPollResult?> pollWorkflowHook(String workflowId) async {
