@@ -246,7 +246,12 @@ class HookPoller:
 
         plain_credentials: dict[str, Any] = {}
         if requires_auth:
-            record = await self._credentials.get_credentials(ctx.user_id, ctx.service_name)
+            if trigger.credential_id is not None:
+                record = await self._credentials.get_credentials(
+                    ctx.user_id, ctx.service_name, credential_id=trigger.credential_id
+                )
+            else:
+                record = await self._credentials.get_credentials(ctx.user_id, ctx.service_name)
             if record is None:
                 raise _HookPollFailure("CREDENTIAL_MISSING")
             if record.revoked_at is not None:
