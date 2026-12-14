@@ -22,6 +22,8 @@ from src.worker_config import WorkerSettings, get_worker_settings
 
 log = AppLogger("worker")
 
+WORKER_HEARTBEAT_KEY = "area:worker:heartbeat"
+
 SessionFactory = Callable[[], AbstractAsyncContextManager[Any]]
 
 
@@ -124,6 +126,26 @@ class WorkflowWorker:
         persisted_log_id = await self._persist_outcome(job, result)
         return result.model_copy(update={"log_id": persisted_log_id})
 
+    async def _refresh_heartbeat(self) -> None:
+        """Publish a short-lived worker liveness key in Redis for /health checks."""
+        redis_client = getattr(self._broker, "_redis", None)
+        if redis_client is None or not hasattr(redis_client, "set"):
+            return
+        ttl_sec = max(15, self._settings.worker_brpop_timeout_sec * 3 + 5)
+        try:
+            await redis_client.set(WORKER_HEARTBEAT_KEY, datetime.now(UTC).isoformat(), ex=ttl_sec)
+        except Exception:
+            pass
+
+    async def _clear_heartbeat(self) -> None:
+        redis_client = getattr(self._broker, "_redis", None)
+        if redis_client is None or not hasattr(redis_client, "delete"):
+            return
+        try:
+            await redis_client.delete(WORKER_HEARTBEAT_KEY)
+        except Exception:
+            pass
+
     async def run_once(self) -> bool:
         """Pop and process a single job from Redis; returns True if a job was processed."""
         job = await self._broker.pop(timeout_sec=self._settings.worker_brpop_timeout_sec)
@@ -150,7 +172,10 @@ class WorkflowWorker:
             async with semaphore:
                 return await self.process_job(job)
 
+        await self._refresh_heartbeat()
+
         while not stop.is_set():
+            await self._refresh_heartbeat()
             try:
                 job = await self._broker.pop(timeout_sec=self._settings.worker_brpop_timeout_sec)
             except asyncio.CancelledError:
@@ -180,6 +205,7 @@ class WorkflowWorker:
                     task.cancel()
                 await asyncio.gather(*in_flight, return_exceptions=True)
 
+        await self._clear_heartbeat()
         log.log("AREA worker stopped.", "INFO")
 
 
