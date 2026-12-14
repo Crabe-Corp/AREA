@@ -114,7 +114,7 @@ export function ApiKeyConfigForm({
 
               <div className="form-group">
                 <label className="form-label" htmlFor="discord-bot-token">
-                  Bot Token Discord (optionnel)
+                  Bot Token Discord
                 </label>
                 <input
                   id="discord-bot-token"

@@ -408,7 +408,99 @@ class AreaApiClient {
     }
     throw ApiClientException(
       statusCode: res.statusCode,
-      message: 'Failed to authorize $serviceId (${res.statusCode})',
+      message: _extractError(
+        res.body,
+        'Failed to authorize $serviceId (${res.statusCode})',
+      ),
+    );
+  }
+
+  Future<Map<String, dynamic>> getServiceOAuthConfig(String serviceId) async {
+    final res = await _withAuthRetry(() => _http
+        .get(
+          Uri.parse('$_cleanBase/api/v1/services/$serviceId/oauth-config'),
+          headers: _headers(),
+        )
+        .timeout(const Duration(seconds: 6)));
+    if (res.statusCode >= 200 && res.statusCode < 300) {
+      return jsonDecode(res.body) as Map<String, dynamic>;
+    }
+    throw ApiClientException(
+      statusCode: res.statusCode,
+      message: _extractError(
+        res.body,
+        'Failed to load OAuth2 config (${res.statusCode})',
+      ),
+    );
+  }
+
+  Future<Map<String, dynamic>> saveServiceOAuthConfig(
+    String serviceId,
+    Map<String, dynamic> payload,
+  ) async {
+    final res = await _withAuthRetry(() => _http
+        .put(
+          Uri.parse('$_cleanBase/api/v1/services/$serviceId/oauth-config'),
+          headers: _headers(),
+          body: jsonEncode(payload),
+        )
+        .timeout(const Duration(seconds: 6)));
+    if (res.statusCode >= 200 && res.statusCode < 300) {
+      return jsonDecode(res.body) as Map<String, dynamic>;
+    }
+    throw ApiClientException(
+      statusCode: res.statusCode,
+      message: _extractError(
+        res.body,
+        'Failed to save OAuth2 config (${res.statusCode})',
+      ),
+    );
+  }
+
+  Future<void> completeServiceOAuthCallback({
+    required String serviceId,
+    required String code,
+    required String state,
+  }) async {
+    final uri = Uri.parse('$_cleanBase/api/v1/services/$serviceId/callback')
+        .replace(queryParameters: {'code': code, 'state': state});
+    final res = await _withAuthRetry(
+      () => _http
+          .get(uri, headers: _headers())
+          .timeout(const Duration(seconds: 10)),
+    );
+    if (res.statusCode >= 200 && res.statusCode < 300) {
+      return;
+    }
+    throw ApiClientException(
+      statusCode: res.statusCode,
+      message: _extractError(
+        res.body,
+        'OAuth2 callback failed (${res.statusCode})',
+      ),
+    );
+  }
+
+  Future<void> saveServiceCredentials(
+    String serviceId,
+    Map<String, String> credentials,
+  ) async {
+    final res = await _withAuthRetry(() => _http
+        .post(
+          Uri.parse('$_cleanBase/api/v1/services/$serviceId/credentials'),
+          headers: _headers(),
+          body: jsonEncode({'credentials': credentials}),
+        )
+        .timeout(const Duration(seconds: 6)));
+    if (res.statusCode >= 200 && res.statusCode < 300) {
+      return;
+    }
+    throw ApiClientException(
+      statusCode: res.statusCode,
+      message: _extractError(
+        res.body,
+        'Failed to save credentials (${res.statusCode})',
+      ),
     );
   }
 
@@ -668,5 +760,16 @@ class AreaApiClient {
         )
         .timeout(const Duration(seconds: 5)));
     return res.statusCode >= 200 && res.statusCode < 300;
+  }
+
+  String _extractError(String body, String fallback) {
+    try {
+      final decoded = jsonDecode(body);
+      if (decoded is Map<String, dynamic>) {
+        final detail = decoded['detail']?.toString();
+        if (detail != null && detail.isNotEmpty) return detail;
+      }
+    } catch (_) {}
+    return fallback;
   }
 }

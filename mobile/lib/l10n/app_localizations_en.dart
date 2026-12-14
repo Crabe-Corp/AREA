@@ -27,8 +27,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get serverTitle => 'Application server';
 
   @override
-  String get serverSubtitle =>
-      'Configure your AREA application server network address before signing in. Editable anytime in settings.';
+  String get serverSubtitle => 'Configure your AREA application server network address before signing in. Editable anytime in settings.';
 
   @override
   String get serverUrlLabel => 'AREA server HTTP / HTTPS address';
@@ -52,15 +51,13 @@ class AppLocalizationsEn extends AppLocalizations {
   String get serverReachable => 'AREA server reachable';
 
   @override
-  String get serverOfflineDemo =>
-      'Local server unreachable · demo mode available';
+  String get serverOfflineDemo => 'Local server unreachable · demo mode available';
 
   @override
   String get loginTitle => 'Sign in';
 
   @override
-  String get loginSubtitle =>
-      'Monitor and toggle your automated AREA workflows.';
+  String get loginSubtitle => 'Monitor and toggle your automated AREA workflows.';
 
   @override
   String get emailLabel => 'Email address';
@@ -99,12 +96,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get continueGoogle => 'Continue with Google';
 
   @override
-  String get pkceNote =>
-      'Authentication via system browser + PKCE S256 (no embedded WebView).';
+  String get pkceNote => 'Authentication via system browser + PKCE S256 (no embedded WebView).';
 
   @override
-  String get registerSubtitle =>
-      'Create your local AREA account. A single-use confirmation link will be sent to your email address.';
+  String get registerSubtitle => 'Create your local AREA account. A single-use confirmation link will be sent to your email address.';
 
   @override
   String get rateLimitTitle => 'Too many attempts';
@@ -161,15 +156,13 @@ class AppLocalizationsEn extends AppLocalizations {
   String get emptyTitle => 'No workflows yet';
 
   @override
-  String get emptySubtitle =>
-      'Your workflows will appear here. Create and edit them on the web app.';
+  String get emptySubtitle => 'Your workflows will appear here. Create and edit them on the web app.';
 
   @override
   String get offlineTitle => 'Unable to connect';
 
   @override
-  String get offlineSubtitle =>
-      'Your connection was interrupted. Saved workflows remain available in read-only mode.';
+  String get offlineSubtitle => 'Your connection was interrupted. Saved workflows remain available in read-only mode.';
 
   @override
   String get retry => 'Retry';
@@ -178,8 +171,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get searchWorkflowHint => 'Search a workflow or service…';
 
   @override
-  String get webBuilderNotice =>
-      'Node creation & editing happen in the AREA Web builder.';
+  String get webBuilderNotice => 'Node creation & editing happen in the AREA Web builder.';
 
   @override
   String get filterAll => 'All';
@@ -215,8 +207,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get filterErrors => 'Errors';
 
   @override
-  String get servicesDiscoveryNote =>
-      'Catalog dynamically discovered from GET /about.json';
+  String get servicesDiscoveryNote => 'Catalog dynamically discovered from GET /about.json';
 
   @override
   String get connected => '✓ Connected';

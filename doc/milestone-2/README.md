@@ -8,6 +8,7 @@ This folder gathers the operational documentation for **Milestone 2 (MVP)** alon
 - [Technical Documentation — External Services OAuth2, API Keys & Encryption (`MVP-09` / `SEC-CRYPTO`)](./services-oauth2-mvp09.md)
 - [CI/CD & GitHub Governance](../documentation_ci.md)
 - [CI Security Incident — Back-end Trivy Audit (58 CVEs)](./incident-trivy-cve-backend.md)
+- [Conflict Resolution — Art Direction & Brand Guidelines (Solar)](./gestion-conflit-charte-graphique.md)
 - [Plan Changes & Pivots Tracking (MVP)](./suivi-pivots.md)
 - [Security Evidence Dossier (`SEC-*`)](../milestone-3/dossier-security-evidence.md)
 
