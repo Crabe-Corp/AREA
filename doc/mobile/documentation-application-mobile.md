@@ -39,8 +39,8 @@ The application follows a lightweight 3-layer architecture under `mobile/lib/`:
 | Workflows | `mobile/lib/screens/workflows_screen.dart` | Search, filters (All / Active / Paused), grouping by trigger service, active/paused toggle (`CompactToggle`). |
 | Workflow Detail | `mobile/lib/screens/workflow_detail_screen.dart` | Read-only Trigger → Condition → Reactions pipeline (node editing reserved for Web), execution stats, **Test (`dry-run`)** and **Execute (`execute`)** buttons. |
 | Execution Trace | `mobile/lib/screens/execution_log_screen.dart` | Trigger JSON payload, per-step status (`step_results`), duration, and detailed error message. |
-| Services | `mobile/lib/screens/services_screen.dart` | Dynamic service catalog discovered from `/about.json` (zero hardcoded service names) and `/api/v1/services`, with HTTP `501` status banner when connector OAuth2 is pending. |
-| Service Detail | `mobile/lib/screens/service_detail_screen.dart` | Dynamically discovered actions & reactions + OAuth2 management (`/authorize`, `DELETE`). |
+| Services | `mobile/lib/screens/services_screen.dart` | Dynamic service catalog discovered from `/about.json` & `/api/v1/services` (zero hardcoded service names), pull-to-refresh, and **+ Add OAuth2 service** action. |
+| Service Detail & Config | `mobile/lib/screens/service_detail_screen.dart`, `mobile/lib/widgets/service_config_sheets.dart` | Dynamically discovered actions & reactions, full OAuth2 config (`GET/PUT /oauth-config`), system browser OAuth2 connect + callback completion (`/authorize`, `/callback`), API key credentials (`POST /credentials`), and disconnect (`DELETE`). |
 | Activity & Notifications | `mobile/lib/screens/activity_screen.dart`, `notifications_screen.dart` | Aggregated execution history (`GET /api/v1/workflows/{id}/logs`) with status filters and notifications center. |
 | Settings | `mobile/lib/screens/settings_screen.dart` | User profile (`GET /api/v1/auth/me`), 8-planet theme picker, light/dark mode, FR/EN language toggle, editable server URL, logout. |
 
@@ -61,13 +61,10 @@ The application follows a lightweight 3-layer architecture under `mobile/lib/`:
 - **Discovery & health**: `GET /health`, `GET /about.json` (100% dynamic discovery of services, actions, and reactions).
 - **Local auth & sessions**: `POST /api/v1/auth/register`, `POST /api/v1/auth/verify`, `POST /api/v1/auth/login`, `POST /api/v1/auth/refresh` (automatic on `401`), `GET /api/v1/auth/me`, `POST /api/v1/auth/logout`.
 - **OIDC auth (PKCE S256)**: `GET /api/v1/auth/oidc/{provider}/authorize`, `POST /api/v1/auth/oidc/{provider}` (live with Google; client-ready for GitHub once enabled server-side).
-- **Workflows & executions**: `GET /api/v1/workflows`, `POST /api/v1/workflows/{id}/toggle`, `POST /api/v1/workflows/{id}/dry-run`, `POST /api/v1/workflows/{id}/execute`, `GET /api/v1/workflows/{id}/logs`.
-
-### Client-Ready Endpoints Pending Back-end Connector OAuth2 (`501`)
-- `GET /api/v1/services`, `GET /api/v1/services/{service}/authorize`, `DELETE /api/v1/services/{service}` (while returning `501`, the real service catalog remains visible via `/about.json`).
+- **Services, OAuth2 & API keys**: `GET /api/v1/services`, `GET /api/v1/services/{service}/oauth-config`, `PUT /api/v1/services/{service}/oauth-config`, `GET /api/v1/services/{service}/authorize`, `GET /api/v1/services/{service}/callback`, `POST /api/v1/services/{service}/credentials`, `DELETE /api/v1/services/{service}` (AES-256-GCM encrypted at rest).
+- **Workflows & executions**: `GET /api/v1/workflows`, `POST /api/v1/workflows/{id}/toggle`, `POST /api/v1/workflows/{id}/preflight`, `POST /api/v1/workflows/{id}/dry-run`, `POST /api/v1/workflows/{id}/execute`, `GET /api/v1/workflows/{id}/logs`.
 
 ### Server-Only Endpoints (Not Called by Mobile)
-- `GET /api/v1/services/{service}/callback`: OAuth2 redirect invoked by external providers in the browser.
 - `POST /api/v1/workflows/{id}/hook/rotate-secret`: webhook secret rotation managed server/Web-side.
 - `POST /api/v1/webhooks/github/{hook_id}`: inbound webhook called directly by GitHub.
 
