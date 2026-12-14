@@ -2614,6 +2614,18 @@ html[data-crabe-blackout='true'] .sun-bg-canvas {
 }
 .cred-docs-row a { color: var(--color-primary); font-weight: 600; text-decoration: none; white-space: nowrap; }
 
+/* --- Collapsible sidebar --- */
+.brand-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.sidebar { transition: width var(--duration-activity) var(--ease-orbit); }
+.sidebar.is-collapsed { width: 76px; padding-left: var(--space-3); padding-right: var(--space-3); }
+.sidebar.is-collapsed .brand-row { flex-direction: column; gap: 10px; padding: 0; }
+.sidebar.is-collapsed .brand-name,
+.sidebar.is-collapsed .nav-item > span,
+.sidebar.is-collapsed .user-btn { display: none; }
+.sidebar.is-collapsed .nav-item { justify-content: center; padding: 10px 0; }
+.sidebar.is-collapsed .sidebar-footer { flex-direction: column; justify-content: center; }
+.sidebar-footer .nav-item { flex: 1; }
+
 /* --- Services page: use the full width, bigger type --- */
 .main-inner.is-wide { max-width: 1400px; }
 .main-inner.is-wide .connections-header { align-items: center; margin-bottom: var(--space-6); }
@@ -2647,3 +2659,10 @@ html[data-crabe-blackout='true'] .sun-bg-canvas {
 .cred-type-icon svg { width: 28px; height: 28px; }
 .cred-docs-row { padding: 14px 16px; font-size: 14px; }
 
+/* --- Header utilities docked in the sidebar (Services page) --- */
+.sidebar-utils { margin-top: auto; position: relative; display: flex; align-items: center; justify-content: center; gap: var(--space-2); flex-wrap: wrap; }
+.sidebar.is-collapsed .sidebar-utils { flex-direction: column; }
+.sidebar-utils + .sidebar-footer { margin-top: 0; }
+.sidebar-utils .notif-popover { top: auto; bottom: 0; right: auto; left: calc(100% + 16px); }
+.sidebar-utils .icon-btn { width: 44px; height: 44px; padding: 0; }
+.sidebar-utils .notif-count { position: absolute; top: -6px; right: -6px; border: 2px solid var(--color-surface); box-sizing: content-box; }
