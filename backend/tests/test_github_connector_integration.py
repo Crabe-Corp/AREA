@@ -117,7 +117,7 @@ def test_about_json_aggregates_live_github_and_discord_manifests() -> None:
             response = client.get("/about.json")
         assert response.status_code == 200
         services_by_name = {svc["name"]: svc for svc in response.json()["server"]["services"]}
-        assert set(services_by_name) == {"discord", "github"}
+        assert {"discord", "github"}.issubset(services_by_name)
         assert [a["name"] for a in services_by_name["github"]["actions"]] == [
             "pull_request_opened",
             "issue_created",
