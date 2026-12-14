@@ -24,6 +24,7 @@ export interface TriggerNodeData extends Record<string, unknown> {
   service: string;
   action: string;
   target: string;
+  credentialId?: string | null;
   runState?: NodeRunState;
   onQuickAppend?: (sourceId: string, sourceHandle?: string) => void;
 }
@@ -43,6 +44,7 @@ export interface ReactionNodeData extends Record<string, unknown> {
   reaction: string;
   target: string;
   template: string;
+  credentialId?: string | null;
   runState?: NodeRunState;
   onQuickAppend?: (sourceId: string, sourceHandle?: string) => void;
 }
