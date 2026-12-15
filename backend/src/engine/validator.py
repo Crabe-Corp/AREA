@@ -534,7 +534,36 @@ def _validate_reaction_list(
             and reaction.id != "trigger"
             and VALID_NODE_ID_RE.match(reaction.id)
         ):
-            available_scopes[reaction.id] = set(reaction_def.output_keys)
+            declared_keys = set(reaction_def.output_keys)
+            raw_instance_keys = reaction.config.get("output_keys")
+            if raw_instance_keys is not None:
+                parsed_keys: list[str] = []
+                if isinstance(raw_instance_keys, str):
+                    parsed_keys = [k.strip() for k in raw_instance_keys.split(",") if k.strip()]
+                elif isinstance(raw_instance_keys, list):
+                    parsed_keys = [str(k).strip() for k in raw_instance_keys if str(k).strip()]
+                else:
+                    errors.append(
+                        WorkflowIssue(
+                            code="INVALID_PARAM_FORMAT",
+                            node_id=node_id,
+                            field=f"{location}.config.output_keys",
+                            message="'output_keys' must be a list of valid identifier strings.",
+                        )
+                    )
+                for key_name in parsed_keys:
+                    if not VALID_NODE_ID_RE.match(key_name):
+                        errors.append(
+                            WorkflowIssue(
+                                code="INVALID_PARAM_FORMAT",
+                                node_id=node_id,
+                                field=f"{location}.config.output_keys",
+                                message=f"Declared output key '{key_name}' is not a valid identifier.",
+                            )
+                        )
+                    else:
+                        declared_keys.add(key_name)
+            available_scopes[reaction.id] = declared_keys
 
 
 def _check_potential_loops(

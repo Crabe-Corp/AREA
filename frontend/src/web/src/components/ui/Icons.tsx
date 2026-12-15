@@ -245,6 +245,25 @@ export function DownloadIcon() {
   );
 }
 
+export function LogInIcon() {
+  return (
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={STROKE} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M15 20h4a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2h-4" />
+      <polyline points="10 17 5 12 10 7" transform="rotate(180 7.5 12)" />
+      <line x1="3" y1="12" x2="15" y2="12" />
+    </svg>
+  );
+}
+
+export function SidebarToggleIcon() {
+  return (
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={STROKE} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <rect x="3.500" y="4.500" width="17" height="15" rx="2.500" />
+      <line x1="9.500" y1="4.500" x2="9.500" y2="19.500" />
+    </svg>
+  );
+}
+
 export function LogOutIcon() {
   return (
     <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={STROKE} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">

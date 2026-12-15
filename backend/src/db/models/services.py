@@ -59,6 +59,10 @@ class OAuthToken(Base):
         ForeignKey("services.id", ondelete="CASCADE"),
         nullable=False,
     )
+    label: Mapped[str] = mapped_column(Text, nullable=False, server_default=text("'Default'"))
+    credential_metadata: Mapped[dict[str, Any]] = mapped_column(
+        "metadata", JSONB, nullable=False, server_default=text("'{}'::jsonb")
+    )
     encrypted_access_token: Mapped[str] = mapped_column(Text, nullable=False)
     encrypted_refresh_token: Mapped[str | None] = mapped_column(Text, nullable=True)
     nonce_iv: Mapped[str] = mapped_column(Text, nullable=False)

@@ -27,8 +27,7 @@ class AppLocalizationsFr extends AppLocalizations {
   String get serverTitle => 'Serveur d’application';
 
   @override
-  String get serverSubtitle =>
-      'Configurez l’adresse réseau de votre serveur AREA avant de vous authentifier. Modifiable à tout moment depuis les réglages.';
+  String get serverSubtitle => 'Configurez l’adresse réseau de votre serveur AREA avant de vous authentifier. Modifiable à tout moment depuis les réglages.';
 
   @override
   String get serverUrlLabel => 'Adresse HTTP / HTTPS du serveur AREA';
@@ -52,15 +51,13 @@ class AppLocalizationsFr extends AppLocalizations {
   String get serverReachable => 'Serveur AREA joint';
 
   @override
-  String get serverOfflineDemo =>
-      'Serveur local injoignable · mode démo disponible';
+  String get serverOfflineDemo => 'Serveur local injoignable · mode démo disponible';
 
   @override
   String get loginTitle => 'Connexion';
 
   @override
-  String get loginSubtitle =>
-      'Accédez au suivi et à l’activation de vos workflows AREA.';
+  String get loginSubtitle => 'Accédez au suivi et à l’activation de vos workflows AREA.';
 
   @override
   String get emailLabel => 'Adresse e-mail';
@@ -99,19 +96,16 @@ class AppLocalizationsFr extends AppLocalizations {
   String get continueGoogle => 'Continuer avec Google';
 
   @override
-  String get pkceNote =>
-      'Authentification via navigateur système + PKCE S256 (aucune WebView intégrée).';
+  String get pkceNote => 'Authentification via navigateur système + PKCE S256 (aucune WebView intégrée).';
 
   @override
-  String get registerSubtitle =>
-      'Créez votre compte local AREA. Un lien de confirmation à usage unique sera envoyé sur votre adresse e-mail.';
+  String get registerSubtitle => 'Créez votre compte local AREA. Un lien de confirmation à usage unique sera envoyé sur votre adresse e-mail.';
 
   @override
   String get rateLimitTitle => 'Trop de tentatives';
 
   @override
-  String get rateLimitDesc =>
-      'Veuillez patienter quelques instants avant de réessayer.';
+  String get rateLimitDesc => 'Veuillez patienter quelques instants avant de réessayer.';
 
   @override
   String get simulate429 => 'Simuler HTTP 429';
@@ -156,22 +150,19 @@ class AppLocalizationsFr extends AppLocalizations {
   String get loadingTitle => 'Chargement des workflows';
 
   @override
-  String get loadingSubtitle =>
-      'Récupération des workflows et des dernières exécutions.';
+  String get loadingSubtitle => 'Récupération des workflows et des dernières exécutions.';
 
   @override
   String get emptyTitle => 'Aucun workflow';
 
   @override
-  String get emptySubtitle =>
-      'Vos workflows apparaîtront ici. Créez-les et modifiez-les dans l’application web.';
+  String get emptySubtitle => 'Vos workflows apparaîtront ici. Créez-les et modifiez-les dans l’application web.';
 
   @override
   String get offlineTitle => 'Connexion impossible';
 
   @override
-  String get offlineSubtitle =>
-      'La connexion a été interrompue. Les workflows enregistrés restent consultables en lecture seule.';
+  String get offlineSubtitle => 'La connexion a été interrompue. Les workflows enregistrés restent consultables en lecture seule.';
 
   @override
   String get retry => 'Réessayer';
@@ -180,8 +171,7 @@ class AppLocalizationsFr extends AppLocalizations {
   String get searchWorkflowHint => 'Rechercher un workflow ou service…';
 
   @override
-  String get webBuilderNotice =>
-      'Création & édition des nœuds sur l’interface Web AREA.';
+  String get webBuilderNotice => 'Création & édition des nœuds sur l’interface Web AREA.';
 
   @override
   String get filterAll => 'Tous';
@@ -208,8 +198,7 @@ class AppLocalizationsFr extends AppLocalizations {
   String get stepTraceTitle => 'Trace étape par étape (step_results)';
 
   @override
-  String get pendingReviewHeader =>
-      'VALIDATION EN ATTENTE (APPROBATION SUR WEB)';
+  String get pendingReviewHeader => 'VALIDATION EN ATTENTE (APPROBATION SUR WEB)';
 
   @override
   String get filterSucceeded => 'Réussis';
@@ -218,8 +207,7 @@ class AppLocalizationsFr extends AppLocalizations {
   String get filterErrors => 'Erreurs';
 
   @override
-  String get servicesDiscoveryNote =>
-      'Catalogue découvert dynamiquement depuis GET /about.json';
+  String get servicesDiscoveryNote => 'Catalogue découvert dynamiquement depuis GET /about.json';
 
   @override
   String get connected => '✓ Connecté';

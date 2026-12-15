@@ -7,6 +7,7 @@ import {
   MarkerType,
   ReactFlow,
   ReactFlowProvider,
+  SelectionMode,
   addEdge,
   useEdgesState,
   useNodesState,
@@ -14,20 +15,22 @@ import {
   type Connection,
   type Edge,
 } from '@xyflow/react';
-import { PlusIcon, ServiceGlyph } from '../../components/ui/Icons';
+import { BrandLogo } from '../../components/ui/BrandLogo';
+import { PlusIcon } from '../../components/ui/Icons';
 import {
   buildReactionConfig,
   buildTriggerConfig,
   extractReactionFields,
   extractTriggerTarget,
   formatServiceLabel,
-  resolveServiceIcon,
+  getFallbackServiceCatalog,
 } from '../../data/seedData';
 import { LanguageSwitchButton, useI18n } from '../../i18n';
-import { preflightDraftRequest } from '../../lib/api/client';
+import { listCredentials, preflightDraftRequest } from '../../lib/api/client';
 import type {
   AppRoute,
   ConditionOperator,
+  CredentialSummary,
   ReactionSpec,
   ServiceItem,
   ThemeMode,
@@ -35,6 +38,13 @@ import type {
   WorkflowResponse,
   WorkflowUpdateRequest,
 } from '../../types/api';
+import { CredentialModal } from '../services/CredentialModal';
+import { ScheduleTriggerInspector } from './ScheduleTriggerInspector';
+import {
+  WebhookTriggerInspector,
+  parseWebhookTarget,
+  serializeWebhookTarget,
+} from './WebhookTriggerInspector';
 import {
   STUDIO_EDGE_TYPES,
   STUDIO_NODE_TYPES,
@@ -100,17 +110,18 @@ function makeEdge(source: string, target: string, sourceHandle?: string | null):
   };
 }
 
+const AUTH_FREE_SERVICES = new Set(['schedule', 'manual', 'webhook', 'subworkflow']);
+
 const INITIAL_NODES: StudioNode[] = [
   {
     id: 'trigger-root',
     type: 'trigger',
     position: { x: 80, y: 180 },
-    deletable: false,
     data: {
       kind: 'trigger',
-      service: 'github',
-      action: 'pull_request_opened',
-      target: 'Crabe-Corp/AREA',
+      service: 'manual',
+      action: 'manual_trigger',
+      target: '',
       runState: 'idle',
     },
   },
@@ -123,7 +134,7 @@ const INITIAL_NODES: StudioNode[] = [
       service: 'discord',
       reaction: 'send_message',
       target: '987654321098765432',
-      template: '{{ trigger.title }} ({{ trigger.url }})',
+      template: '{{ trigger.triggered_at }}',
       runState: 'idle',
     },
   },
@@ -144,7 +155,6 @@ function hydrateWorkflowGraph(workflow?: WorkflowResponse | null): {
       id: 'trigger-root',
       type: 'trigger',
       position: { x: 80, y: 180 },
-      deletable: false,
       data: {
         kind: 'trigger',
         service: workflow.trigger.service,
@@ -374,7 +384,7 @@ function StudioInner({
   } | null>(null);
   const [showPicker, setShowPicker] = useState(false);
   const [pickerSearch, setPickerSearch] = useState('');
-  const [pickerCategory, setPickerCategory] = useState<'root' | 'apps' | 'triggers'>('root');
+  const [pickerCategory, setPickerCategory] = useState<'root' | 'apps' | 'triggers' | 'trigger_apps'>('root');
   const [panelWidth, setPanelWidth] = useState(380);
   const [isResizing, setIsResizing] = useState(false);
 
@@ -400,16 +410,44 @@ function StudioInner({
 
   const [name, setName] = useState(editingWorkflow?.name ?? dict.studio.defaultRoutineName);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const dryRunRef = useRef<() => Promise<void>>(async () => {});
   const [testing, setTesting] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  const [vaultCredentials, setVaultCredentials] = useState<CredentialSummary[]>([]);
+  const [credModalForNode, setCredModalForNode] = useState<{
+    nodeId: string;
+    service: string;
+  } | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    void listCredentials()
+      .then((items) => {
+        if (active) setVaultCredentials(items);
+      })
+      .catch(() => {
+        // Ignore in offline/demo mode
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const mergedCatalog = useMemo(() => {
+    const existing = new Set(catalog.map((s) => s.name));
+    const builtIns = getFallbackServiceCatalog(locale).filter(
+      (s) => AUTH_FREE_SERVICES.has(s.name) && !existing.has(s.name),
+    );
+    return [...catalog, ...builtIns];
+  }, [catalog, locale]);
 
   const triggerServices = useMemo(
-    () => catalog.filter((s) => s.actions.length > 0),
-    [catalog],
+    () => mergedCatalog.filter((s) => s.actions.length > 0),
+    [mergedCatalog],
   );
   const reactionServices = useMemo(
-    () => catalog.filter((s) => s.reactions.length > 0),
-    [catalog],
+    () => mergedCatalog.filter((s) => s.reactions.length > 0),
+    [mergedCatalog],
   );
 
   const triggerNode = useMemo(
@@ -427,9 +465,17 @@ function StudioInner({
     return act?.outputFields ?? ['title', 'author', 'url'];
   }, [triggerNode, triggerServices]);
 
+  const selectedNodeIds = useMemo(
+    () => nodes.filter((n) => n.selected).map((n) => n.id),
+    [nodes],
+  );
+
   const selectedNode = useMemo(
-    () => (selectedId ? nodes.find((n) => n.id === selectedId) ?? null : null),
-    [nodes, selectedId],
+    () =>
+      selectedNodeIds.length <= 1 && selectedId
+        ? nodes.find((n) => n.id === selectedId) ?? null
+        : null,
+    [nodes, selectedId, selectedNodeIds.length],
   );
 
   const resolveSource = useCallback((): { id: string; handle: string } => {
@@ -455,16 +501,55 @@ function StudioInner({
   }
 
   function switchTriggerService(serviceName: string) {
-    if (!triggerNode) return;
     const srv = triggerServices.find((s) => s.name === serviceName);
-    const nextAction = srv?.actions[0]?.name ?? '';
-    updateNodeData(triggerNode.id, {
-      service: serviceName,
-      action: nextAction,
-      target: defaultTriggerTarget(serviceName, nextAction),
-    });
+    const defaultActionMap: Record<string, string> = {
+      manual: 'manual_trigger',
+      webhook: 'incoming_http',
+      subworkflow: 'called_by_workflow',
+      schedule: 'cron',
+    };
+    const nextAction = srv?.actions[0]?.name ?? defaultActionMap[serviceName] ?? '';
+    const nextTarget =
+      serviceName === 'webhook'
+        ? serializeWebhookTarget(parseWebhookTarget(''))
+        : defaultTriggerTarget(serviceName, nextAction);
+
+    if (triggerNode) {
+      updateNodeData(triggerNode.id, {
+        service: serviceName,
+        action: nextAction,
+        credentialId: null,
+        target: nextTarget,
+      });
+      closePicker();
+      setSelectedId(triggerNode.id);
+      setErrorMsg(null);
+      return;
+    }
+
+    const newTriggerId = 'trigger-root';
+    const newTrigger: StudioNode = {
+      id: newTriggerId,
+      type: 'trigger',
+      position: { x: 80, y: 180 },
+      data: {
+        kind: 'trigger',
+        service: serviceName,
+        action: nextAction,
+        credentialId: null,
+        target: nextTarget,
+        runState: 'idle',
+      },
+    };
+    const orphanTarget = nodes.find(
+      (n) => n.data.kind !== 'trigger' && !edges.some((e) => e.target === n.id),
+    );
+    setNodes((prev) => [newTrigger, ...prev]);
+    if (orphanTarget) {
+      setEdges((prev) => [...prev, makeEdge(newTriggerId, orphanTarget.id, 'out')]);
+    }
     closePicker();
-    setSelectedId(triggerNode.id);
+    setSelectedId(newTriggerId);
     setErrorMsg(null);
   }
 
@@ -674,13 +759,38 @@ function StudioInner({
     }
   }
 
+  const handleQuickToggleDisable = useCallback((nodeId: string) => {
+    setNodes((prev) =>
+      prev.map((n) =>
+        n.id === nodeId
+          ? ({ ...n, data: { ...n.data, disabled: !n.data.disabled } } as StudioNode)
+          : n,
+      ),
+    );
+  }, [setNodes]);
+
+  const handleQuickDelete = useCallback(
+    (nodeId: string) => {
+      setNodes((prev) => prev.filter((n) => n.id !== nodeId));
+      setEdges((prev) => prev.filter((e) => e.source !== nodeId && e.target !== nodeId));
+      setSelectedId((prev) => (prev === nodeId ? null : prev));
+    },
+    [setEdges, setNodes],
+  );
+
   const nodesWithCallbacks = useMemo(
     () =>
       nodes.map((node) => ({
         ...node,
-        data: { ...node.data, onQuickAppend: handleQuickAppend },
+        data: {
+          ...node.data,
+          onQuickAppend: handleQuickAppend,
+          onQuickExecute: () => void dryRunRef.current(),
+          onQuickToggleDisable: handleQuickToggleDisable,
+          onQuickDelete: handleQuickDelete,
+        },
       })) as StudioNode[],
-    [handleQuickAppend, nodes],
+    [handleQuickAppend, handleQuickDelete, handleQuickToggleDisable, nodes],
   );
 
   const edgesWithCallbacks = useMemo(
@@ -729,7 +839,7 @@ function StudioInner({
 
   function removeNode(nodeId: string) {
     const target = nodes.find((n) => n.id === nodeId);
-    if (!target || target.data.kind === 'trigger') return;
+    if (!target) return;
 
     const incoming = edges.find((e) => e.target === nodeId);
     const outgoing = edges.filter((e) => e.source === nodeId);
@@ -744,10 +854,19 @@ function StudioInner({
     setSelectedId(null);
   }
 
+  function removeSelectedNodes() {
+    if (selectedNodeIds.length === 0) return;
+    const toDelete = new Set(selectedNodeIds);
+    setNodes((prev) => prev.filter((n) => !toDelete.has(n.id)));
+    setEdges((prev) => prev.filter((e) => !toDelete.has(e.source) && !toDelete.has(e.target)));
+    setSelectedId(null);
+  }
+
   function toReactionSpec(r: StudioNode & { data: ReactionNodeData }): ReactionSpec {
     return {
       service: r.data.service,
       reaction: r.data.reaction,
+      credential_id: r.data.credentialId || null,
       config: buildReactionConfig(
         r.data.service,
         r.data.reaction,
@@ -785,6 +904,7 @@ function StudioInner({
       trigger: {
         service: root.data.service,
         action: root.data.action,
+        credential_id: root.data.credentialId || null,
         config: buildTriggerConfig(root.data.service, root.data.action, root.data.target),
       },
       condition: conditionNode
@@ -812,16 +932,18 @@ function StudioInner({
         edges,
         dict.studio.errors.missingTrigger,
       );
-      const draft = buildDraftPayload();
 
-      try {
-        const report = await preflightDraftRequest(draft);
-        if (!report.ok && report.blocking_errors[0]) {
-          throw new Error(report.blocking_errors[0].message);
-        }
-      } catch (preflightErr) {
-        if (!(preflightErr instanceof TypeError)) {
-          throw preflightErr;
+      if (allReactions.length > 0) {
+        const draft = buildDraftPayload();
+        try {
+          const report = await preflightDraftRequest(draft);
+          if (!report.ok && report.blocking_errors[0]) {
+            throw new Error(report.blocking_errors[0].message);
+          }
+        } catch (preflightErr) {
+          if (!(preflightErr instanceof TypeError)) {
+            throw preflightErr;
+          }
         }
       }
 
@@ -863,6 +985,10 @@ function StudioInner({
       setErrorMsg(err instanceof Error ? err.message : dict.studio.errors.incompleteFlow);
     }
   }
+
+  useEffect(() => {
+    dryRunRef.current = handleDryRun;
+  });
 
   async function handleSave(e: FormEvent) {
     e.preventDefault();
@@ -948,8 +1074,33 @@ function StudioInner({
       </form>
 
       {errorMsg && (
-        <div role="alert" className="error-summary" style={{ marginBottom: 0 }}>
-          {errorMsg}
+        <div
+          role="alert"
+          className="error-summary"
+          style={{
+            position: 'fixed',
+            bottom: 24,
+            left: '50%',
+            transform: 'translateX(-50%)',
+            zIndex: 40,
+            margin: 0,
+            display: 'inline-flex',
+            alignItems: 'center',
+            gap: 12,
+            maxWidth: 'min(560px, calc(100vw - 32px))',
+            boxShadow: '0 12px 32px rgba(0, 0, 0, 0.35)',
+          }}
+        >
+          <span>{errorMsg}</span>
+          <button
+            type="button"
+            className="ghost-btn"
+            aria-label={dict.common.close}
+            style={{ padding: '2px 6px', minHeight: 'auto' }}
+            onClick={() => setErrorMsg(null)}
+          >
+            ×
+          </button>
         </div>
       )}
 
@@ -964,10 +1115,20 @@ function StudioInner({
           onNodesChange={onNodesChange}
           onEdgesChange={onEdgesChange}
           onConnect={onConnect}
-          onNodeClick={(_e, node) => {
+          onNodeClick={(e, node) => {
+            if (e.shiftKey || e.metaKey || e.ctrlKey) {
+              setSelectedId(null);
+              return;
+            }
             setSelectedId(node.id);
             closePicker();
           }}
+          selectionOnDrag
+          selectionMode={SelectionMode.Partial}
+          panOnDrag={[1]}
+          panOnScroll
+          panActivationKeyCode="Space"
+          multiSelectionKeyCode={['Shift', 'Meta', 'Control']}
           onPaneClick={() => {
             setSelectedId(null);
             closePicker();
@@ -1005,6 +1166,78 @@ function StudioInner({
           <Controls showInteractive={false} />
         </ReactFlow>
 
+        {selectedNodeIds.length > 1 && (
+          <div
+            role="toolbar"
+            aria-label={locale === 'en' ? 'Multi-node selection actions' : 'Actions sur la sélection'}
+            style={{
+              position: 'absolute',
+              bottom: 20,
+              left: '50%',
+              transform: 'translateX(-50%)',
+              zIndex: 12,
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: 10,
+              padding: '8px 14px',
+              borderRadius: 12,
+              border: '1px solid var(--color-outline-soft)',
+              background: 'var(--color-surface)',
+              boxShadow: '0 12px 32px rgba(0, 0, 0, 0.35)',
+            }}
+          >
+            <span style={{ fontSize: 13, fontWeight: 600 }}>
+              {locale === 'en'
+                ? `${selectedNodeIds.length} nodes selected`
+                : `${selectedNodeIds.length} nœuds sélectionnés`}
+            </span>
+            <button
+              type="button"
+              className="danger-btn"
+              style={{ padding: '6px 12px', fontSize: 12.5 }}
+              onClick={removeSelectedNodes}
+            >
+              {dict.common.delete} ({selectedNodeIds.length})
+            </button>
+            <button
+              type="button"
+              className="ghost-btn"
+              style={{ padding: '6px 10px', fontSize: 12.5 }}
+              onClick={() => {
+                setNodes((prev) => prev.map((n) => (n.selected ? { ...n, selected: false } : n)));
+                setSelectedId(null);
+              }}
+            >
+              {locale === 'en' ? 'Clear' : 'Désélectionner'}
+            </button>
+          </div>
+        )}
+
+        {!triggerNode && (
+          <button
+            type="button"
+            className="studio-empty-trigger-cta"
+            onClick={() => {
+              setSelectedId(null);
+              setPickerSource(null);
+              setPickerEdgeId(null);
+              setPickerSearch('');
+              setPickerCategory('triggers');
+              setShowPicker(true);
+            }}
+          >
+            <span className="studio-empty-trigger-box" aria-hidden="true">
+              <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">
+                <line x1="12" y1="5" x2="12" y2="19" />
+                <line x1="5" y1="12" x2="19" y2="12" />
+              </svg>
+            </span>
+            <span className="studio-empty-trigger-label">
+              {locale === 'en' ? 'Add first step…' : 'Ajouter un déclencheur…'}
+            </span>
+          </button>
+        )}
+
         {contextMenu && (
           <div
             className="studio-context-menu"
@@ -1023,7 +1256,7 @@ function StudioInner({
                     className="studio-context-item"
                     onClick={() => switchTriggerService(srv.name)}
                   >
-                    <ServiceGlyph name={resolveServiceIcon(srv.name)} />
+                    <BrandLogo service={srv.name} size={16} />
                     <span>{srv.displayName ?? formatServiceLabel(srv.name, locale)}</span>
                   </button>
                 ))}
@@ -1040,7 +1273,7 @@ function StudioInner({
                 className="studio-context-item"
                 onClick={() => addReaction(srv.name)}
               >
-                <ServiceGlyph name={resolveServiceIcon(srv.name)} />
+                <BrandLogo service={srv.name} size={16} />
                 <span>{srv.displayName ?? formatServiceLabel(srv.name, locale)}</span>
               </button>
             ))}
@@ -1081,7 +1314,9 @@ function StudioInner({
                     type="button"
                     className="studio-icon-btn"
                     aria-label="Back"
-                    onClick={() => setPickerCategory('root')}
+                    onClick={() =>
+                      setPickerCategory(pickerCategory === 'trigger_apps' ? 'triggers' : 'root')
+                    }
                   >
                     <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true">
                       <path
@@ -1099,8 +1334,14 @@ function StudioInner({
                     {pickerCategory === 'apps' && !pickerSearch.trim()
                       ? dict.studio.nodeTitles.reaction
                       : pickerCategory === 'triggers' && !pickerSearch.trim()
-                        ? dict.studio.nodeTitles.trigger
-                        : dict.studio.pickerAria}
+                        ? locale === 'en'
+                          ? 'What triggers this workflow?'
+                          : "Qu'est-ce qui déclenche ce workflow ?"
+                        : pickerCategory === 'trigger_apps' && !pickerSearch.trim()
+                          ? locale === 'en'
+                            ? 'On app event'
+                            : "Sur un événement d'app"
+                          : dict.studio.pickerAria}
                   </h2>
                 </div>
               </div>
@@ -1190,7 +1431,7 @@ function StudioInner({
                               onClick={() => switchTriggerService(srv.name)}
                             >
                               <span className="studio-picker-row-icon">
-                                <ServiceGlyph name={resolveServiceIcon(srv.name)} />
+                                <BrandLogo service={srv.name} size={18} />
                               </span>
                               <div className="studio-picker-row-text">
                                 <p className="studio-picker-row-title">
@@ -1220,7 +1461,7 @@ function StudioInner({
                               onClick={() => addReaction(srv.name)}
                             >
                               <span className="studio-picker-row-icon">
-                                <ServiceGlyph name={resolveServiceIcon(srv.name)} />
+                                <BrandLogo service={srv.name} size={18} />
                               </span>
                               <div className="studio-picker-row-text">
                                 <p className="studio-picker-row-title">
@@ -1275,7 +1516,7 @@ function StudioInner({
                           onClick={() => addReaction(srv.name)}
                         >
                           <span className="studio-picker-row-icon">
-                            <ServiceGlyph name={resolveServiceIcon(srv.name)} />
+                            <BrandLogo service={srv.name} size={18} />
                           </span>
                           <div className="studio-picker-row-text">
                             <p className="studio-picker-row-title">
@@ -1295,18 +1536,149 @@ function StudioInner({
                 }
 
                 if (pickerCategory === 'triggers') {
+                  const isEn = locale === 'en';
+                  const appTriggerServices = triggerServices.filter(
+                    (srv) => !AUTH_FREE_SERVICES.has(srv.name),
+                  );
                   return (
                     <div className="studio-picker-list">
-                      {triggerServices.map((srv) => (
+                      <button
+                        type="button"
+                        role="menuitem"
+                        className="studio-picker-row"
+                        onClick={() => switchTriggerService('manual')}
+                      >
+                        <span className="studio-picker-row-icon">
+                          <BrandLogo service="manual" size={18} />
+                        </span>
+                        <div className="studio-picker-row-text">
+                          <p className="studio-picker-row-title">
+                            {isEn ? 'Trigger manually' : 'Déclencher manuellement'}
+                          </p>
+                          <p className="studio-picker-row-desc">
+                            {isEn
+                              ? 'Runs the flow on clicking Execute in AREA. Great for testing quickly.'
+                              : 'Lance le workflow au clic sur Exécuter. Idéal pour tester rapidement.'}
+                          </p>
+                        </div>
+                      </button>
+
+                      {appTriggerServices.length > 0 && (
                         <button
-                          key={`trig-${srv.name}`}
+                          type="button"
+                          role="menuitem"
+                          className="studio-picker-row"
+                          onClick={() => setPickerCategory('trigger_apps')}
+                        >
+                          <span className="studio-picker-row-icon" aria-hidden="true">
+                            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+                              <path d="M4.9 19.1C1 15.2 1 8.8 4.9 4.9" />
+                              <path d="M7.8 16.2c-2.3-2.3-2.3-6.1 0-8.5" />
+                              <circle cx="12" cy="12" r="2" />
+                              <path d="M16.2 7.8c2.3 2.3 2.3 6.1 0 8.5" />
+                              <path d="M19.1 4.9C23 8.8 23 15.1 19.1 19" />
+                            </svg>
+                          </span>
+                          <div className="studio-picker-row-text">
+                            <p className="studio-picker-row-title">
+                              {isEn ? 'On app event' : "Sur un événement d'app"}
+                            </p>
+                            <p className="studio-picker-row-desc">
+                              {isEn
+                                ? 'Runs when something happens in GitHub, Discord, Jenkins, Notion…'
+                                : 'Démarre sur un événement GitHub, Discord, Jenkins, Notion…'}
+                            </p>
+                          </div>
+                          <span className="studio-picker-row-arrow" aria-hidden="true">
+                            →
+                          </span>
+                        </button>
+                      )}
+
+                      <button
+                        type="button"
+                        role="menuitem"
+                        className="studio-picker-row"
+                        onClick={() => switchTriggerService('schedule')}
+                      >
+                        <span className="studio-picker-row-icon">
+                          <BrandLogo service="schedule" size={18} />
+                        </span>
+                        <div className="studio-picker-row-text">
+                          <p className="studio-picker-row-title">
+                            {isEn ? 'On a schedule' : 'Selon une planification'}
+                          </p>
+                          <p className="studio-picker-row-desc">
+                            {isEn
+                              ? 'Runs the flow every day, hour, or custom cron interval.'
+                              : 'Lance le workflow chaque jour, heure ou intervalle Cron.'}
+                          </p>
+                        </div>
+                      </button>
+
+                      <button
+                        type="button"
+                        role="menuitem"
+                        className="studio-picker-row"
+                        onClick={() => switchTriggerService('webhook')}
+                      >
+                        <span className="studio-picker-row-icon">
+                          <BrandLogo service="webhook" size={18} />
+                        </span>
+                        <div className="studio-picker-row-text">
+                          <p className="studio-picker-row-title">
+                            {isEn ? 'On webhook call' : 'Sur appel webhook'}
+                          </p>
+                          <p className="studio-picker-row-desc">
+                            {isEn
+                              ? 'Runs the flow on receiving an HTTP POST request.'
+                              : "Lance le workflow à la réception d'une requête HTTP POST."}
+                          </p>
+                        </div>
+                      </button>
+
+                      <button
+                        type="button"
+                        role="menuitem"
+                        className="studio-picker-row"
+                        onClick={() => switchTriggerService('subworkflow')}
+                      >
+                        <span className="studio-picker-row-icon">
+                          <BrandLogo service="subworkflow" size={18} />
+                        </span>
+                        <div className="studio-picker-row-text">
+                          <p className="studio-picker-row-title">
+                            {isEn
+                              ? 'When executed by another workflow'
+                              : 'Exécuté par un autre workflow'}
+                          </p>
+                          <p className="studio-picker-row-desc">
+                            {isEn
+                              ? 'Runs when called by an Execute Workflow node from another flow.'
+                              : 'Démarre quand un autre workflow appelle le nœud Sous-workflow.'}
+                          </p>
+                        </div>
+                      </button>
+                    </div>
+                  );
+                }
+
+                if (pickerCategory === 'trigger_apps') {
+                  const appTriggerServices = triggerServices.filter(
+                    (srv) => !AUTH_FREE_SERVICES.has(srv.name),
+                  );
+                  return (
+                    <div className="studio-picker-list">
+                      {appTriggerServices.map((srv) => (
+                        <button
+                          key={`trig-app-${srv.name}`}
                           type="button"
                           role="menuitem"
                           className="studio-picker-row"
                           onClick={() => switchTriggerService(srv.name)}
                         >
                           <span className="studio-picker-row-icon">
-                            <ServiceGlyph name={resolveServiceIcon(srv.name)} />
+                            <BrandLogo service={srv.name} size={18} />
                           </span>
                           <div className="studio-picker-row-text">
                             <p className="studio-picker-row-title">
@@ -1437,7 +1809,7 @@ function StudioInner({
                       {dict.studio.ifBadge}
                     </strong>
                   ) : (
-                    <ServiceGlyph name={resolveServiceIcon(selectedNode.data.service)} />
+                    <BrandLogo service={selectedNode.data.service} size={18} />
                   )}
                 </span>
                 <div style={{ minWidth: 0 }}>
@@ -1490,61 +1862,153 @@ function StudioInner({
                             updateNodeData(selectedNode.id, {
                               service: s.name,
                               action: nextAction,
+                              credentialId: null,
                               target: defaultTriggerTarget(s.name, nextAction),
                             });
                           }}
                         >
-                          <ServiceGlyph name={resolveServiceIcon(s.name)} />
+                          <BrandLogo service={s.name} size={16} />
                           <span>{s.displayName ?? formatServiceLabel(s.name, locale)}</span>
                         </button>
                       ))}
                     </div>
                   </div>
 
-                  <div className="studio-field-section">
-                    <span className="form-label">{dict.studio.fields.event}</span>
-                    <div className="studio-option-list">
-                      {triggerServices
-                        .find((s) => s.name === selectedNode.data.service)
-                        ?.actions.map((act) => (
-                          <button
-                            key={act.name}
-                            type="button"
-                            className={`studio-option-card ${selectedNode.data.action === act.name ? 'is-active' : ''}`}
-                            onClick={() =>
-                              updateNodeData(selectedNode.id, {
-                                action: act.name,
-                                target: defaultTriggerTarget(
-                                  String(selectedNode.data.service),
-                                  act.name,
-                                ),
-                              })
-                            }
-                          >
-                            <span className="studio-option-name">{act.description}</span>
-                            <span className="studio-option-code">{act.name}</span>
-                          </button>
-                        ))}
-                    </div>
-                  </div>
-
-                  <div className="studio-field-section">
-                    <label className="form-label" htmlFor="dr-trig-target">
-                      {dict.studio.fields.sourceFilter}
-                    </label>
-                    <input
-                      id="dr-trig-target"
-                      className="form-input"
-                      value={selectedNode.data.target}
-                      placeholder={triggerTargetPlaceholder(
-                        selectedNode.data.service,
-                        selectedNode.data.action,
+                  {!AUTH_FREE_SERVICES.has(selectedNode.data.service) && (
+                    <div className="studio-field-section">
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
+                        <label className="form-label" htmlFor="dr-trig-cred" style={{ margin: 0 }}>
+                          Credential ({formatServiceLabel(selectedNode.data.service, locale)})
+                        </label>
+                        <button
+                          type="button"
+                          className="token-chip"
+                          onClick={() =>
+                            setCredModalForNode({
+                              nodeId: selectedNode.id,
+                              service: String(selectedNode.data.service),
+                            })
+                          }
+                        >
+                          + Nouveau
+                        </button>
+                      </div>
+                      <select
+                        id="dr-trig-cred"
+                        className="form-input"
+                        value={selectedNode.data.credentialId ?? ''}
+                        onChange={(e) =>
+                          updateNodeData(selectedNode.id, {
+                            credentialId: e.target.value || null,
+                          })
+                        }
+                      >
+                        <option value="">Par défaut (dernier credential actif)</option>
+                        {vaultCredentials
+                          .filter((c) => c.service === selectedNode.data.service)
+                          .map((c) => {
+                            const hint = Object.values(c.metadata).slice(0, 2).join(' · ');
+                            return (
+                              <option key={c.id} value={c.id}>
+                                {c.label}
+                                {hint ? ` (${hint})` : ''}
+                              </option>
+                            );
+                          })}
+                      </select>
+                      {vaultCredentials.filter((c) => c.service === selectedNode.data.service).length === 0 && (
+                        <p className="routine-trigger" style={{ marginTop: 6, fontSize: 11, color: '#f59e0b' }}>
+                          Aucun credential enregistré pour ce service — clique sur « + Nouveau » sans quitter le studio.
+                        </p>
                       )}
-                      onChange={(e) =>
-                        updateNodeData(selectedNode.id, { target: e.target.value })
+                    </div>
+                  )}
+
+                  {selectedNode.data.service !== 'schedule' &&
+                    selectedNode.data.service !== 'webhook' && (
+                      <div className="studio-field-section">
+                        <span className="form-label">{dict.studio.fields.event}</span>
+                        <div className="studio-option-list">
+                          {triggerServices
+                            .find((s) => s.name === selectedNode.data.service)
+                            ?.actions.map((act) => (
+                              <button
+                                key={act.name}
+                                type="button"
+                                className={`studio-option-card ${selectedNode.data.action === act.name ? 'is-active' : ''}`}
+                                onClick={() =>
+                                  updateNodeData(selectedNode.id, {
+                                    action: act.name,
+                                    target: defaultTriggerTarget(
+                                      String(selectedNode.data.service),
+                                      act.name,
+                                    ),
+                                  })
+                                }
+                              >
+                                <span className="studio-option-name">{act.description}</span>
+                                <span className="studio-option-code">{act.name}</span>
+                              </button>
+                            ))}
+                        </div>
+                      </div>
+                    )}
+
+                  {selectedNode.data.service === 'manual' ? (
+                    <div className="studio-field-section">
+                      <p className="routine-trigger" style={{ margin: 0, fontSize: 12.5 }}>
+                        {locale === 'en'
+                          ? 'No configuration needed — click Execute in AREA to run this workflow on demand.'
+                          : 'Aucune configuration requise — clique sur Exécuter dans AREA pour lancer ce workflow à la demande.'}
+                      </p>
+                    </div>
+                  ) : selectedNode.data.service === 'webhook' ? (
+                    <WebhookTriggerInspector
+                      value={selectedNode.data.target}
+                      locale={locale}
+                      onChange={(serialized) =>
+                        updateNodeData(selectedNode.id, { target: serialized })
                       }
                     />
-                  </div>
+                  ) : selectedNode.data.service === 'schedule' ? (
+                    <ScheduleTriggerInspector
+                      action={selectedNode.data.action}
+                      target={selectedNode.data.target}
+                      locale={locale}
+                      onChange={(nextAction, nextTarget) =>
+                        updateNodeData(selectedNode.id, {
+                          action: nextAction,
+                          target: nextTarget,
+                        })
+                      }
+                    />
+                  ) : selectedNode.data.service === 'subworkflow' ? (
+                    <div className="studio-field-section">
+                      <p className="routine-trigger" style={{ margin: 0, fontSize: 12.5 }}>
+                        {locale === 'en'
+                          ? 'Triggered automatically when another workflow invokes this workflow via Sub-Workflow → execute_workflow.'
+                          : 'Déclenché automatiquement lorsqu’un autre workflow appelle celui-ci via Sous-workflow → execute_workflow.'}
+                      </p>
+                    </div>
+                  ) : (
+                    <div className="studio-field-section">
+                      <label className="form-label" htmlFor="dr-trig-target">
+                        {dict.studio.fields.sourceFilter}
+                      </label>
+                      <input
+                        id="dr-trig-target"
+                        className="form-input"
+                        value={selectedNode.data.target}
+                        placeholder={triggerTargetPlaceholder(
+                          selectedNode.data.service,
+                          selectedNode.data.action,
+                        )}
+                        onChange={(e) =>
+                          updateNodeData(selectedNode.id, { target: e.target.value })
+                        }
+                      />
+                    </div>
+                  )}
                 </>
               )}
 
@@ -1642,15 +2106,66 @@ function StudioInner({
                             updateNodeData(selectedNode.id, {
                               service: s.name,
                               reaction: s.reactions[0]?.name ?? '',
+                              credentialId: null,
                             });
                           }}
                         >
-                          <ServiceGlyph name={resolveServiceIcon(s.name)} />
+                          <BrandLogo service={s.name} size={16} />
                           <span>{s.displayName ?? formatServiceLabel(s.name, locale)}</span>
                         </button>
                       ))}
                     </div>
                   </div>
+
+                  {!AUTH_FREE_SERVICES.has(selectedNode.data.service) && (
+                    <div className="studio-field-section">
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
+                        <label className="form-label" htmlFor="dr-react-cred" style={{ margin: 0 }}>
+                          Credential ({formatServiceLabel(selectedNode.data.service, locale)})
+                        </label>
+                        <button
+                          type="button"
+                          className="token-chip"
+                          onClick={() =>
+                            setCredModalForNode({
+                              nodeId: selectedNode.id,
+                              service: String(selectedNode.data.service),
+                            })
+                          }
+                        >
+                          + Nouveau
+                        </button>
+                      </div>
+                      <select
+                        id="dr-react-cred"
+                        className="form-input"
+                        value={selectedNode.data.credentialId ?? ''}
+                        onChange={(e) =>
+                          updateNodeData(selectedNode.id, {
+                            credentialId: e.target.value || null,
+                          })
+                        }
+                      >
+                        <option value="">Par défaut (dernier credential actif)</option>
+                        {vaultCredentials
+                          .filter((c) => c.service === selectedNode.data.service)
+                          .map((c) => {
+                            const hint = Object.values(c.metadata).slice(0, 2).join(' · ');
+                            return (
+                              <option key={c.id} value={c.id}>
+                                {c.label}
+                                {hint ? ` (${hint})` : ''}
+                              </option>
+                            );
+                          })}
+                      </select>
+                      {vaultCredentials.filter((c) => c.service === selectedNode.data.service).length === 0 && (
+                        <p className="routine-trigger" style={{ marginTop: 6, fontSize: 11, color: '#f59e0b' }}>
+                          Aucun credential enregistré pour ce service — clique sur « + Nouveau » sans quitter le studio.
+                        </p>
+                      )}
+                    </div>
+                  )}
 
                   <div className="studio-field-section">
                     <span className="form-label">{dict.studio.fields.action}</span>
@@ -1728,21 +2243,31 @@ function StudioInner({
               )}
             </div>
 
-            {selectedNode.data.kind !== 'trigger' && (
-              <div className="studio-panel-footer">
-                <button
-                  type="button"
-                  className="danger-btn"
-                  style={{ width: '100%' }}
-                  onClick={() => removeNode(selectedNode.id)}
-                >
-                  {dict.common.delete}
-                </button>
-              </div>
-            )}
+            <div className="studio-panel-footer">
+              <button
+                type="button"
+                className="danger-btn"
+                style={{ width: '100%' }}
+                onClick={() => removeNode(selectedNode.id)}
+              >
+                {dict.common.delete}
+              </button>
+            </div>
           </aside>
         )}
       </div>
+
+      {credModalForNode && (
+        <CredentialModal
+          lockedService={credModalForNode.service}
+          onClose={() => setCredModalForNode(null)}
+          onSaved={(saved) => {
+            setVaultCredentials((prev) => [saved, ...prev.filter((c) => c.id !== saved.id)]);
+            updateNodeData(credModalForNode.nodeId, { credentialId: saved.id });
+            setCredModalForNode(null);
+          }}
+        />
+      )}
     </section>
   );
 }

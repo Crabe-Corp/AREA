@@ -54,6 +54,7 @@ class TriggerSpec(BaseModel):
     service: str = Field(..., examples=["github"])
     action: str = Field(..., examples=["pull_request_opened"])
     config: dict[str, Any] = Field(default_factory=dict)
+    credential_id: UUID | None = Field(default=None, description="Optional named credential profile ID.")
     trigger_type: Literal["poll", "webhook"] | None = Field(default=None, examples=["poll"])
     poll_interval_sec: int | None = Field(default=None, ge=10, le=86_400, examples=[60])
 
@@ -68,6 +69,7 @@ class ReactionSpec(BaseModel):
         default_factory=dict,
         examples=[{"channel_id": "123456789012345678", "content": "New PR: {{ trigger.title }}"}],
     )
+    credential_id: UUID | None = Field(default=None, description="Optional named credential profile ID.")
     on_error: Literal["stop", "continue"] = "stop"
     timeout_sec: float = Field(default=10.0, ge=1.0, le=60.0)
     max_retries: int = Field(default=2, ge=0, le=5)

@@ -2,7 +2,9 @@ import { Suspense, lazy, useCallback, useEffect, useMemo, useState } from 'react
 import { AppFooter } from './components/ui/AppFooter';
 import {
   BellIcon,
+  LogInIcon,
   LogOutIcon,
+  SidebarToggleIcon,
   NavIcon,
   OrbitBackdropSvg,
   OrbitBrandMark,
@@ -168,6 +170,9 @@ export default function App() {
   );
   const [logs, setLogs] = useState<ExecutionLogResponse[]>(() => getInitialLogs(locale));
   const [showNotifications, setShowNotifications] = useState(false);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(
+    () => window.localStorage.getItem('solar_sidebar_collapsed') === '1',
+  );
   const [editingWorkflow, setEditingWorkflow] = useState<WorkflowResponse | null>(null);
   const [sunConfig, setSunConfig] = useState<SunConfig>(() => {
     try {
@@ -585,6 +590,13 @@ export default function App() {
     );
   }
 
+  function toggleSidebar() {
+    setSidebarCollapsed((prev) => {
+      window.localStorage.setItem('solar_sidebar_collapsed', prev ? '0' : '1');
+      return !prev;
+    });
+  }
+
   function handleLogout() {
     void logoutRequest();
     setUser(null);
@@ -622,6 +634,64 @@ export default function App() {
   }
 
   const isStudio = route === 'builder';
+  const isServices = route === 'services';
+
+  const utilityButtons = (
+    <>
+          <LanguageSwitchButton />
+
+          <button
+            type="button"
+            className="icon-btn"
+            onClick={toggleTheme}
+            aria-label={
+              theme === 'light'
+                ? dict.nav.enableDarkThemeAria
+                : dict.nav.enableLightThemeAria
+            }
+          >
+            <ThemeIcon dark={theme === 'dark'} />
+          </button>
+
+          <button
+            type="button"
+            className="icon-btn"
+            aria-label={fmt(dict.nav.notificationsCountAria, { count: logs.length })}
+            aria-expanded={showNotifications}
+            onClick={() => setShowNotifications((open) => !open)}
+          >
+            <BellIcon />
+            <span className="notif-count" aria-hidden="true">
+              {logs.length}
+            </span>
+          </button>
+
+          {showNotifications && (
+            <div
+              className="notif-popover"
+              role="region"
+              aria-label={dict.nav.recentActivity}
+            >
+              <div className="notif-popover-header">
+                <h2 className="notif-popover-title">{dict.nav.recentActivity}</h2>
+              </div>
+              <div className="notif-list">
+                {logs.slice(0, 4).map((entry) => (
+                  <div key={entry.id} className="notif-item">
+                    <div className="notif-item-row">
+                      <StatusBadge status={entry.status} />
+                      <span className="notif-item-time">{entry.executed_at}</span>
+                    </div>
+                    <p className="notif-item-title">
+                      {entry.summary ?? entry.area_name ?? dict.nav.defaultEvent}
+                    </p>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+    </>
+  );
   const isHome = route === 'accueil';
   const showSun3D = isHome && !a11y.simpleMode;
   const headerMeta =
@@ -647,7 +717,7 @@ export default function App() {
         </div>
       )}
 
-      <aside className="sidebar" aria-label={dict.nav.sidebarAria}>
+      <aside className={`sidebar ${sidebarCollapsed ? 'is-collapsed' : ''}`} aria-label={dict.nav.sidebarAria}>
         <div className="brand-row">
           <a
             href={routeToHref('accueil')}
@@ -662,6 +732,16 @@ export default function App() {
             </span>
             <span className="brand-name">{dict.common.brand}</span>
           </a>
+          <button
+            type="button"
+            className="icon-btn sidebar-toggle"
+            onClick={toggleSidebar}
+            aria-expanded={!sidebarCollapsed}
+            aria-label={sidebarCollapsed ? 'Ouvrir le menu' : 'Fermer le menu'}
+            title={sidebarCollapsed ? 'Ouvrir le menu' : 'Fermer le menu'}
+          >
+            <SidebarToggleIcon />
+          </button>
         </div>
 
         <nav className="nav-list" aria-label={dict.nav.menuAria}>
@@ -671,6 +751,7 @@ export default function App() {
               type="button"
               className={`nav-item ${route === tabId ? 'is-active' : ''}`}
               aria-current={route === tabId ? 'page' : undefined}
+              title={dict.nav.items[tabId]}
               onClick={() => navigate(tabId)}
             >
               <NavIcon tab={tabId} />
@@ -678,6 +759,8 @@ export default function App() {
             </button>
           ))}
         </nav>
+
+        {route !== 'accueil' && <div className="sidebar-utils">{utilityButtons}</div>}
 
         <div className="sidebar-footer">
           {user ? (
@@ -687,10 +770,10 @@ export default function App() {
                 className={`user-btn ${route === 'settings' ? 'is-active' : ''}`}
                 onClick={() => navigate('settings')}
                 aria-label={dict.nav.accountSettingsAria}
+                title={user.name}
               >
                 <span style={{ minWidth: 0 }}>
                   <strong>{user.name}</strong>
-                  <span className="user-meta">{dict.nav.settingsMeta}</span>
                 </span>
               </button>
               <button
@@ -707,11 +790,12 @@ export default function App() {
           ) : (
             <button
               type="button"
-              className="secondary-btn"
-              style={{ width: '100%' }}
+              className="nav-item"
+              title={dict.nav.loginBtn}
               onClick={() => navigate('login')}
             >
-              {dict.nav.loginBtn}
+              <LogInIcon />
+              <span>{dict.nav.loginBtn}</span>
             </button>
           )}
         </div>
@@ -724,8 +808,8 @@ export default function App() {
         <div className="sr-only" aria-live="polite" aria-atomic="true">
           {liveAnnouncement}
         </div>
-        <div className={`main-inner ${isStudio ? 'is-studio' : ''}`}>
-          {!isStudio && (
+        <div className={`main-inner ${isStudio ? 'is-studio' : ''} ${isServices ? 'is-wide' : ''}`}>
+          {!isStudio && route === 'accueil' && (
             <header className="top-header">
               <div>
                 {route === 'accueil' ? (
@@ -771,58 +855,7 @@ export default function App() {
                   </button>
                 )}
                 {showSun3D && <SunControls config={sunConfig} onChange={setSunConfig} />}
-                <LanguageSwitchButton />
-
-                <button
-                  type="button"
-                  className="icon-btn"
-                  onClick={toggleTheme}
-                  aria-label={
-                    theme === 'light'
-                      ? dict.nav.enableDarkThemeAria
-                      : dict.nav.enableLightThemeAria
-                  }
-                >
-                  <ThemeIcon dark={theme === 'dark'} />
-                </button>
-
-                <button
-                  type="button"
-                  className="icon-btn"
-                  aria-label={fmt(dict.nav.notificationsCountAria, { count: logs.length })}
-                  aria-expanded={showNotifications}
-                  onClick={() => setShowNotifications((open) => !open)}
-                >
-                  <BellIcon />
-                  <span className="notif-count" aria-hidden="true">
-                    {logs.length}
-                  </span>
-                </button>
-
-                {showNotifications && (
-                  <div
-                    className="notif-popover"
-                    role="region"
-                    aria-label={dict.nav.recentActivity}
-                  >
-                    <div className="notif-popover-header">
-                      <h2 className="notif-popover-title">{dict.nav.recentActivity}</h2>
-                    </div>
-                    <div className="notif-list">
-                      {logs.slice(0, 4).map((entry) => (
-                        <div key={entry.id} className="notif-item">
-                          <div className="notif-item-row">
-                            <StatusBadge status={entry.status} />
-                            <span className="notif-item-time">{entry.executed_at}</span>
-                          </div>
-                          <p className="notif-item-title">
-                            {entry.summary ?? entry.area_name ?? dict.nav.defaultEvent}
-                          </p>
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-                )}
+                {utilityButtons}
               </div>
             </header>
           )}
@@ -931,7 +964,7 @@ export default function App() {
           </Suspense>
         </div>
 
-        {!isStudio && (
+        {!isStudio && !isServices && (
           <AppFooter
             currentRoute={route}
             isAuthenticated={Boolean(user)}

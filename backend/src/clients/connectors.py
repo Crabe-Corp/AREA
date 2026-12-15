@@ -94,6 +94,7 @@ class ConnectorSettings(BaseSettings):
 
     svc_discord_url: str = "http://svc_discord:8000"
     svc_github_url: str = "http://svc_github:8000"
+    svc_jenkins_url: str = "http://svc_jenkins:8000"
     internal_service_secret: str = ""
     connector_timeout_sec: float = 5.0
     discovery_timeout_sec: float = 1.0
@@ -115,6 +116,7 @@ class ConnectorClient:
         self._service_urls: dict[str, str] = {
             "discord": self._settings.svc_discord_url.rstrip("/"),
             "github": self._settings.svc_github_url.rstrip("/"),
+            "jenkins": self._settings.svc_jenkins_url.rstrip("/"),
         }
 
     def _get_client(self) -> httpx.AsyncClient:
