@@ -1,9 +1,13 @@
 # Milestone 3 — Final Product & Defense
 
-This folder contains the end-of-project deliverables: **WCAG 2.1 AA Accessibility Audit**, **Post-mortem**, and preparation for the **final demo (≥ 4 REActions)** + **defense**.
-**Accessibility Audit (WCAG 2.1 AA)**
-**Post-Mortem & Final Defense**
-**Security Evidence Dossier (SEC-\*)**
+This folder contains the end-of-project deliverables: **WCAG 2.1 AA Accessibility Audit**, **Post-mortem**, architectural pivots, and preparation for the **final demo (≥ 4 REActions)** + **defense**.
+
+## Milestone 3 Documents
+- [Architectural & UX Pivot — Named Multi-Credentials Vault (n8n-Style)](./pivot-credentials-n8n.md)
+- [Accessibility Audit (WCAG 2.1 AA)](./audit-accessibilite-wcag.md)
+- [Post-Mortem & Final Defense](./post-mortem.md)
+- [Security Evidence Dossier (`SEC-*`)](./dossier-security-evidence.md)
+
 ## 📋 Checklist — Milestone 3 (Final)
 - [ ] Complete product (100% of selected catalog) + demo workflow ≥ 4 REActions
 - [ ] Up-to-date documentation: README.md + HOWTOCONTRIBUTE.md

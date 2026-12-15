@@ -14,20 +14,21 @@ import {
   type Connection,
   type Edge,
 } from '@xyflow/react';
-import { PlusIcon, ServiceGlyph } from '../../components/ui/Icons';
+import { BrandLogo } from '../../components/ui/BrandLogo';
+import { PlusIcon } from '../../components/ui/Icons';
 import {
   buildReactionConfig,
   buildTriggerConfig,
   extractReactionFields,
   extractTriggerTarget,
   formatServiceLabel,
-  resolveServiceIcon,
 } from '../../data/seedData';
 import { LanguageSwitchButton, useI18n } from '../../i18n';
-import { preflightDraftRequest } from '../../lib/api/client';
+import { listCredentials, preflightDraftRequest } from '../../lib/api/client';
 import type {
   AppRoute,
   ConditionOperator,
+  CredentialSummary,
   ReactionSpec,
   ServiceItem,
   ThemeMode,
@@ -35,6 +36,7 @@ import type {
   WorkflowResponse,
   WorkflowUpdateRequest,
 } from '../../types/api';
+import { CredentialModal } from '../services/CredentialModal';
 import {
   STUDIO_EDGE_TYPES,
   STUDIO_NODE_TYPES,
@@ -402,6 +404,25 @@ function StudioInner({
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [testing, setTesting] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  const [vaultCredentials, setVaultCredentials] = useState<CredentialSummary[]>([]);
+  const [credModalForNode, setCredModalForNode] = useState<{
+    nodeId: string;
+    service: string;
+  } | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    void listCredentials()
+      .then((items) => {
+        if (active) setVaultCredentials(items);
+      })
+      .catch(() => {
+        // Ignore in offline/demo mode
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const triggerServices = useMemo(
     () => catalog.filter((s) => s.actions.length > 0),
@@ -748,6 +769,7 @@ function StudioInner({
     return {
       service: r.data.service,
       reaction: r.data.reaction,
+      credential_id: r.data.credentialId || null,
       config: buildReactionConfig(
         r.data.service,
         r.data.reaction,
@@ -785,6 +807,7 @@ function StudioInner({
       trigger: {
         service: root.data.service,
         action: root.data.action,
+        credential_id: root.data.credentialId || null,
         config: buildTriggerConfig(root.data.service, root.data.action, root.data.target),
       },
       condition: conditionNode
@@ -1023,7 +1046,7 @@ function StudioInner({
                     className="studio-context-item"
                     onClick={() => switchTriggerService(srv.name)}
                   >
-                    <ServiceGlyph name={resolveServiceIcon(srv.name)} />
+                    <BrandLogo service={srv.name} size={16} />
                     <span>{srv.displayName ?? formatServiceLabel(srv.name, locale)}</span>
                   </button>
                 ))}
@@ -1040,7 +1063,7 @@ function StudioInner({
                 className="studio-context-item"
                 onClick={() => addReaction(srv.name)}
               >
-                <ServiceGlyph name={resolveServiceIcon(srv.name)} />
+                <BrandLogo service={srv.name} size={16} />
                 <span>{srv.displayName ?? formatServiceLabel(srv.name, locale)}</span>
               </button>
             ))}
@@ -1190,7 +1213,7 @@ function StudioInner({
                               onClick={() => switchTriggerService(srv.name)}
                             >
                               <span className="studio-picker-row-icon">
-                                <ServiceGlyph name={resolveServiceIcon(srv.name)} />
+                                <BrandLogo service={srv.name} size={18} />
                               </span>
                               <div className="studio-picker-row-text">
                                 <p className="studio-picker-row-title">
@@ -1220,7 +1243,7 @@ function StudioInner({
                               onClick={() => addReaction(srv.name)}
                             >
                               <span className="studio-picker-row-icon">
-                                <ServiceGlyph name={resolveServiceIcon(srv.name)} />
+                                <BrandLogo service={srv.name} size={18} />
                               </span>
                               <div className="studio-picker-row-text">
                                 <p className="studio-picker-row-title">
@@ -1275,7 +1298,7 @@ function StudioInner({
                           onClick={() => addReaction(srv.name)}
                         >
                           <span className="studio-picker-row-icon">
-                            <ServiceGlyph name={resolveServiceIcon(srv.name)} />
+                            <BrandLogo service={srv.name} size={18} />
                           </span>
                           <div className="studio-picker-row-text">
                             <p className="studio-picker-row-title">
@@ -1306,7 +1329,7 @@ function StudioInner({
                           onClick={() => switchTriggerService(srv.name)}
                         >
                           <span className="studio-picker-row-icon">
-                            <ServiceGlyph name={resolveServiceIcon(srv.name)} />
+                            <BrandLogo service={srv.name} size={18} />
                           </span>
                           <div className="studio-picker-row-text">
                             <p className="studio-picker-row-title">
@@ -1437,7 +1460,7 @@ function StudioInner({
                       {dict.studio.ifBadge}
                     </strong>
                   ) : (
-                    <ServiceGlyph name={resolveServiceIcon(selectedNode.data.service)} />
+                    <BrandLogo service={selectedNode.data.service} size={18} />
                   )}
                 </span>
                 <div style={{ minWidth: 0 }}>
@@ -1490,16 +1513,67 @@ function StudioInner({
                             updateNodeData(selectedNode.id, {
                               service: s.name,
                               action: nextAction,
+                              credentialId: null,
                               target: defaultTriggerTarget(s.name, nextAction),
                             });
                           }}
                         >
-                          <ServiceGlyph name={resolveServiceIcon(s.name)} />
+                          <BrandLogo service={s.name} size={16} />
                           <span>{s.displayName ?? formatServiceLabel(s.name, locale)}</span>
                         </button>
                       ))}
                     </div>
                   </div>
+
+                  {selectedNode.data.service !== 'schedule' && (
+                    <div className="studio-field-section">
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
+                        <label className="form-label" htmlFor="dr-trig-cred" style={{ margin: 0 }}>
+                          Credential ({formatServiceLabel(selectedNode.data.service, locale)})
+                        </label>
+                        <button
+                          type="button"
+                          className="token-chip"
+                          onClick={() =>
+                            setCredModalForNode({
+                              nodeId: selectedNode.id,
+                              service: String(selectedNode.data.service),
+                            })
+                          }
+                        >
+                          + Nouveau
+                        </button>
+                      </div>
+                      <select
+                        id="dr-trig-cred"
+                        className="form-input"
+                        value={selectedNode.data.credentialId ?? ''}
+                        onChange={(e) =>
+                          updateNodeData(selectedNode.id, {
+                            credentialId: e.target.value || null,
+                          })
+                        }
+                      >
+                        <option value="">Par défaut (dernier credential actif)</option>
+                        {vaultCredentials
+                          .filter((c) => c.service === selectedNode.data.service)
+                          .map((c) => {
+                            const hint = Object.values(c.metadata).slice(0, 2).join(' · ');
+                            return (
+                              <option key={c.id} value={c.id}>
+                                {c.label}
+                                {hint ? ` (${hint})` : ''}
+                              </option>
+                            );
+                          })}
+                      </select>
+                      {vaultCredentials.filter((c) => c.service === selectedNode.data.service).length === 0 && (
+                        <p className="routine-trigger" style={{ marginTop: 6, fontSize: 11, color: '#f59e0b' }}>
+                          Aucun credential enregistré pour ce service — clique sur « + Nouveau » sans quitter le studio.
+                        </p>
+                      )}
+                    </div>
+                  )}
 
                   <div className="studio-field-section">
                     <span className="form-label">{dict.studio.fields.event}</span>
@@ -1642,15 +1716,66 @@ function StudioInner({
                             updateNodeData(selectedNode.id, {
                               service: s.name,
                               reaction: s.reactions[0]?.name ?? '',
+                              credentialId: null,
                             });
                           }}
                         >
-                          <ServiceGlyph name={resolveServiceIcon(s.name)} />
+                          <BrandLogo service={s.name} size={16} />
                           <span>{s.displayName ?? formatServiceLabel(s.name, locale)}</span>
                         </button>
                       ))}
                     </div>
                   </div>
+
+                  {selectedNode.data.service !== 'schedule' && (
+                    <div className="studio-field-section">
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
+                        <label className="form-label" htmlFor="dr-react-cred" style={{ margin: 0 }}>
+                          Credential ({formatServiceLabel(selectedNode.data.service, locale)})
+                        </label>
+                        <button
+                          type="button"
+                          className="token-chip"
+                          onClick={() =>
+                            setCredModalForNode({
+                              nodeId: selectedNode.id,
+                              service: String(selectedNode.data.service),
+                            })
+                          }
+                        >
+                          + Nouveau
+                        </button>
+                      </div>
+                      <select
+                        id="dr-react-cred"
+                        className="form-input"
+                        value={selectedNode.data.credentialId ?? ''}
+                        onChange={(e) =>
+                          updateNodeData(selectedNode.id, {
+                            credentialId: e.target.value || null,
+                          })
+                        }
+                      >
+                        <option value="">Par défaut (dernier credential actif)</option>
+                        {vaultCredentials
+                          .filter((c) => c.service === selectedNode.data.service)
+                          .map((c) => {
+                            const hint = Object.values(c.metadata).slice(0, 2).join(' · ');
+                            return (
+                              <option key={c.id} value={c.id}>
+                                {c.label}
+                                {hint ? ` (${hint})` : ''}
+                              </option>
+                            );
+                          })}
+                      </select>
+                      {vaultCredentials.filter((c) => c.service === selectedNode.data.service).length === 0 && (
+                        <p className="routine-trigger" style={{ marginTop: 6, fontSize: 11, color: '#f59e0b' }}>
+                          Aucun credential enregistré pour ce service — clique sur « + Nouveau » sans quitter le studio.
+                        </p>
+                      )}
+                    </div>
+                  )}
 
                   <div className="studio-field-section">
                     <span className="form-label">{dict.studio.fields.action}</span>
@@ -1743,6 +1868,18 @@ function StudioInner({
           </aside>
         )}
       </div>
+
+      {credModalForNode && (
+        <CredentialModal
+          lockedService={credModalForNode.service}
+          onClose={() => setCredModalForNode(null)}
+          onSaved={(saved) => {
+            setVaultCredentials((prev) => [saved, ...prev.filter((c) => c.id !== saved.id)]);
+            updateNodeData(credModalForNode.nodeId, { credentialId: saved.id });
+            setCredModalForNode(null);
+          }}
+        />
+      )}
     </section>
   );
 }

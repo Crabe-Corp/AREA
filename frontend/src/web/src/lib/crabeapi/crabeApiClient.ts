@@ -9,7 +9,7 @@
 
 export type CrabeApiPayload = Record<string, unknown>;
 
-export const DEFAULT_CRABE_API_URL = 'https://crabeapi.solar-area.live/api/v1/state';
+export const DEFAULT_CRABE_API_URL = 'https://crabeapi.crabecorp.fr/api/v1/state';
 export const CRABE_API_CHANNEL = 'solar:crabeapi';
 export const CRABE_API_POLL_INTERVAL_MS = 30_000;
 export const CRABE_API_REQUEST_TIMEOUT_MS = 4_000;

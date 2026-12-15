@@ -199,7 +199,10 @@ class WorkflowRunner:
         creds_plain: dict[str, Any] = {}
 
         if requires_auth:
-            cred = await self._credentials.get_credentials(user_id, node.service)
+            if node.credential_id is not None:
+                cred = await self._credentials.get_credentials(user_id, node.service, credential_id=node.credential_id)
+            else:
+                cred = await self._credentials.get_credentials(user_id, node.service)
             if cred is None:
                 return StepResultSchema(
                     step_id=step_id,

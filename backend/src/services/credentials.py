@@ -84,6 +84,8 @@ class PostgresCredentialProvider:
         self,
         user_id: UUID,
         service_name: str,
+        *,
+        credential_id: UUID | None = None,
     ) -> UserCredentialRecord | None:
         """Load, decrypt, and auto-refresh (when expired & supported) a user's service credentials."""
         svc_slug = service_name.strip().lower()
@@ -93,15 +95,18 @@ class PostgresCredentialProvider:
 
         session_factory = self._resolve_session_factory()
         async with session_factory() as session:
+            filters = [
+                OAuthToken.user_id == user_id,
+                Service.name == svc_slug,
+                OAuthToken.revoked_at.is_(None),
+            ]
+            if credential_id is not None:
+                filters.append(OAuthToken.id == credential_id)
             stmt = (
                 select(OAuthToken)
                 .join(Service, OAuthToken.service_id == Service.id)
                 .options(selectinload(OAuthToken.service))
-                .where(
-                    OAuthToken.user_id == user_id,
-                    Service.name == svc_slug,
-                    OAuthToken.revoked_at.is_(None),
-                )
+                .where(*filters)
                 .order_by(OAuthToken.updated_at.desc())
                 .limit(1)
             )
