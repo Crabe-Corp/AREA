@@ -227,6 +227,9 @@ class HookPoller:
         poll_time: datetime,
     ) -> tuple[list[NormalizedTriggerEvent], str | None, str | None]:
         trigger = ctx.workflow.trigger
+        if ctx.service_name in {"manual", "webhook", "subworkflow"}:
+            return ([], ctx.last_cursor, ctx.last_event_hash)
+
         if ctx.service_name == "schedule":
             try:
                 schedule_result = evaluate_schedule_action(

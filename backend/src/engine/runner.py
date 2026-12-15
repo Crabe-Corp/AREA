@@ -82,6 +82,52 @@ class _ExecutionState:
             self.first_failure = step
 
 
+MAX_SUBWORKFLOW_DEPTH = 5
+
+
+async def _default_enqueue_subworkflow(
+    *,
+    user_id: UUID,
+    target_workflow_id: UUID,
+    caller_payload: dict[str, Any],
+) -> dict[str, Any]:
+    """Load an owned target AREA from PostgreSQL (anti-IDOR) and enqueue it on Redis."""
+    from sqlalchemy import select
+
+    from src.db.models.workflows import Area
+    from src.db.session import AsyncSessionLocal
+    from src.engine.broker import RedisWorkflowBroker, WorkflowJob
+    from src.hooks.redis_client import get_redis_client
+    from src.schemas.workflows import ConditionSpec, ReactionSpec, TriggerSpec, WorkflowCreateRequest
+
+    async with AsyncSessionLocal() as session:
+        result = await session.execute(select(Area).where(Area.id == target_workflow_id, Area.user_id == user_id))
+        area = result.scalar_one_or_none()
+        if area is None:
+            raise ValueError(f"Target workflow '{target_workflow_id}' not found for current user.")
+        if not area.enabled:
+            raise ValueError(f"Target workflow '{target_workflow_id}' is disabled.")
+
+        target_wf = WorkflowCreateRequest(
+            name=area.name,
+            description=area.description or "",
+            enabled=area.enabled,
+            trigger=TriggerSpec.model_validate(area.trigger),
+            condition=ConditionSpec.model_validate(area.condition) if area.condition is not None else None,
+            reactions=[ReactionSpec.model_validate(item) for item in area.reactions],
+        )
+
+    broker = RedisWorkflowBroker(get_redis_client())
+    job = WorkflowJob(
+        area_id=target_workflow_id,
+        user_id=user_id,
+        workflow=target_wf,
+        trigger_payload=caller_payload,
+    )
+    job_id = await broker.enqueue(job)
+    return {"target_workflow_id": str(target_workflow_id), "job_id": job_id, "status": "queued"}
+
+
 class WorkflowRunner:
     """Deterministic multi-node workflow execution engine with retries, timeouts, branching, and resume."""
 
@@ -184,9 +230,7 @@ class WorkflowRunner:
 
         if requires_auth:
             if node.credential_id is not None:
-                cred = await self._credentials.get_credentials(
-                    user_id, node.service, credential_id=node.credential_id
-                )
+                cred = await self._credentials.get_credentials(user_id, node.service, credential_id=node.credential_id)
             else:
                 cred = await self._credentials.get_credentials(user_id, node.service)
             if cred is None:
@@ -232,6 +276,78 @@ class WorkflowRunner:
             for secret_val in creds_plain.values():
                 if isinstance(secret_val, str) and secret_val:
                     state.seen_secrets.add(secret_val)
+
+        if node.service == "subworkflow" and node.reaction == "execute_workflow":
+            raw_target = str(resolved_config.get("workflow_id") or "").strip()
+            try:
+                target_uuid = UUID(raw_target)
+            except ValueError:
+                return StepResultSchema(
+                    step_id=step_id,
+                    node_type="reaction",
+                    service=node.service,
+                    reaction=node.reaction,
+                    status="failed",
+                    resolved_config=sanitized_config,
+                    error_code="INVALID_PARAM_FORMAT",
+                    error_message=f"Invalid target workflow_id '{raw_target}'.",
+                    attempts=1,
+                    duration_ms=_elapsed_ms(step_start),
+                )
+
+            current_depth = int((state.context.get("trigger") or {}).get("depth") or 0)
+            if current_depth >= MAX_SUBWORKFLOW_DEPTH:
+                return StepResultSchema(
+                    step_id=step_id,
+                    node_type="reaction",
+                    service=node.service,
+                    reaction=node.reaction,
+                    status="failed",
+                    resolved_config=sanitized_config,
+                    error_code="EXECUTION_ERROR",
+                    error_message=f"Max sub-workflow recursion depth ({MAX_SUBWORKFLOW_DEPTH}) exceeded.",
+                    attempts=1,
+                    duration_ms=_elapsed_ms(step_start),
+                )
+
+            next_depth = current_depth + 1
+            sub_payload = {
+                "caller_workflow_id": str(state.context.get("_area_id", "")),
+                "payload": resolved_config.get("payload", {}),
+                "depth": next_depth,
+                "triggered_at": datetime.now(UTC).isoformat(),
+            }
+            try:
+                out = await _default_enqueue_subworkflow(
+                    user_id=user_id,
+                    target_workflow_id=target_uuid,
+                    caller_payload=sub_payload,
+                )
+            except (ValueError, OSError, RuntimeError) as exc:
+                return StepResultSchema(
+                    step_id=step_id,
+                    node_type="reaction",
+                    service=node.service,
+                    reaction=node.reaction,
+                    status="failed",
+                    resolved_config=sanitized_config,
+                    error_code="EXECUTION_ERROR",
+                    error_message=str(exc),
+                    attempts=1,
+                    duration_ms=_elapsed_ms(step_start),
+                )
+            out["depth"] = next_depth
+            return StepResultSchema(
+                step_id=step_id,
+                node_type="reaction",
+                service=node.service,
+                reaction=node.reaction,
+                status="success",
+                resolved_config=sanitized_config,
+                output=self._sanitize_output(out, state.seen_secrets),
+                attempts=1,
+                duration_ms=_elapsed_ms(step_start),
+            )
 
         effective_timeout = self._step_timeout_for(node)
         max_attempts = 1 + node.max_retries

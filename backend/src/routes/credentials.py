@@ -3,6 +3,7 @@ from datetime import UTC, datetime
 from typing import Annotated, Any
 from uuid import UUID
 
+import httpx
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -260,5 +261,5 @@ async def test_credential(
         if exc.status_code == 404:
             return CredentialTestResponse(valid=True, detail=f"Credential '{row.label}' prêt (connecteur interne).")
         return CredentialTestResponse(valid=False, detail=f"Échec de vérification ({exc.status_code}) : {exc.detail}")
-    except Exception as exc:  # noqa: BLE001
+    except (httpx.HTTPError, OSError, ValueError) as exc:
         return CredentialTestResponse(valid=False, detail=f"Impossible de joindre le connecteur : {exc}")
