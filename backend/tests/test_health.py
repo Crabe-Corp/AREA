@@ -53,7 +53,7 @@ def test_health_all_services_ok(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(
         health_routes,
         "get_connector_client",
-        lambda: _FakeConnectorClient({"discord": True, "github": True}),
+        lambda: _FakeConnectorClient({"discord": True, "github": True, "jenkins": True}),
     )
     monkeypatch.setattr(health_routes, "_check_tcp", fake_tcp)
     monkeypatch.setattr(health_routes, "_check_http", fake_http)
@@ -81,6 +81,7 @@ def test_health_all_services_ok(monkeypatch: pytest.MonkeyPatch) -> None:
             "worker": "ok",
             "svc_discord": "ok",
             "svc_github": "ok",
+            "svc_jenkins": "ok",
             "mailpit": "ok",
             "client_web": "ok",
             "reverse_proxy": "ok",

@@ -20,6 +20,10 @@ export function ApiKeyConfigForm({
   const [botToken, setBotToken] = useState('');
   const [aiProvider, setAiProvider] = useState('gemini');
   const [aiModel, setAiModel] = useState('');
+  const isJenkins = service === 'jenkins';
+  const [webhookUrl, setWebhookUrl] = useState('');
+  const [botToken, setBotToken] = useState('');
+  const [username, setUsername] = useState('');
   const [apiToken, setApiToken] = useState('');
   const [baseUrl, setBaseUrl] = useState('');
   const [saving, setSaving] = useState(false);
@@ -44,6 +48,14 @@ export function ApiKeyConfigForm({
       credentials.api_key = apiToken.trim();
       if (aiModel.trim()) credentials.model = aiModel.trim();
       if (baseUrl.trim()) credentials.base_url = baseUrl.trim();
+    } else if (isJenkins) {
+      if (!baseUrl.trim() || !username.trim() || !apiToken.trim()) {
+        setError("Renseigne l'URL de l'instance Jenkins, le nom d'utilisateur et l'API Token.");
+        return;
+      }
+      credentials.base_url = baseUrl.trim();
+      credentials.username = username.trim();
+      credentials.api_token = apiToken.trim();
     } else {
       if (apiToken.trim()) credentials.api_token = apiToken.trim();
       if (baseUrl.trim()) credentials.base_url = baseUrl.trim();
@@ -168,6 +180,19 @@ export function ApiKeyConfigForm({
                   placeholder="AIza… / sk-ant-… / sk-…"
                   value={apiToken}
                   onChange={(e) => setApiToken(e.target.value)}
+          ) : isJenkins ? (
+            <>
+              <div className="form-group">
+                <label className="form-label" htmlFor="jenkins-base-url">
+                  URL de l&apos;instance Jenkins
+                </label>
+                <input
+                  id="jenkins-base-url"
+                  type="url"
+                  className="form-input"
+                  placeholder="https://jenkins.example.com"
+                  value={baseUrl}
+                  onChange={(e) => setBaseUrl(e.target.value)}
                 />
               </div>
 
@@ -188,6 +213,16 @@ export function ApiKeyConfigForm({
                   }
                   value={aiModel}
                   onChange={(e) => setAiModel(e.target.value)}
+                <label className="form-label" htmlFor="jenkins-username">
+                  Nom d&apos;utilisateur Jenkins
+                </label>
+                <input
+                  id="jenkins-username"
+                  type="text"
+                  className="form-input"
+                  placeholder="admin"
+                  value={username}
+                  onChange={(e) => setUsername(e.target.value)}
                 />
               </div>
 
@@ -202,6 +237,16 @@ export function ApiKeyConfigForm({
                   placeholder="https://api.groq.com/openai/v1"
                   value={baseUrl}
                   onChange={(e) => setBaseUrl(e.target.value)}
+                <label className="form-label" htmlFor="jenkins-api-token">
+                  API Token Jenkins
+                </label>
+                <input
+                  id="jenkins-api-token"
+                  type="password"
+                  className="form-input"
+                  placeholder="Token généré dans Jenkins → Configure"
+                  value={apiToken}
+                  onChange={(e) => setApiToken(e.target.value)}
                 />
               </div>
             </>
