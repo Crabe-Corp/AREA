@@ -39,6 +39,12 @@ import type {
   WorkflowUpdateRequest,
 } from '../../types/api';
 import { CredentialModal } from '../services/CredentialModal';
+import { ScheduleTriggerInspector } from './ScheduleTriggerInspector';
+import {
+  WebhookTriggerInspector,
+  parseWebhookTarget,
+  serializeWebhookTarget,
+} from './WebhookTriggerInspector';
 import {
   STUDIO_EDGE_TYPES,
   STUDIO_NODE_TYPES,
@@ -506,7 +512,10 @@ const AUTH_FREE_SERVICES = new Set(['schedule', 'manual', 'webhook', 'subworkflo
       schedule: 'cron',
     };
     const nextAction = srv?.actions[0]?.name ?? defaultActionMap[serviceName] ?? '';
-    const nextTarget = defaultTriggerTarget(serviceName, nextAction);
+    const nextTarget =
+      serviceName === 'webhook'
+        ? serializeWebhookTarget(parseWebhookTarget(''))
+        : defaultTriggerTarget(serviceName, nextAction);
 
     if (triggerNode) {
       updateNodeData(triggerNode.id, {
@@ -753,13 +762,39 @@ const AUTH_FREE_SERVICES = new Set(['schedule', 'manual', 'webhook', 'subworkflo
     }
   }
 
+  const handleQuickToggleDisable = useCallback((nodeId: string) => {
+    setNodes((prev) =>
+      prev.map((n) =>
+        n.id === nodeId
+          ? ({ ...n, data: { ...n.data, disabled: !n.data.disabled } } as StudioNode)
+          : n,
+      ),
+    );
+  }, [setNodes]);
+
+  const handleQuickDelete = useCallback(
+    (nodeId: string) => {
+      setNodes((prev) => prev.filter((n) => n.id !== nodeId));
+      setEdges((prev) => prev.filter((e) => e.source !== nodeId && e.target !== nodeId));
+      setSelectedId((prev) => (prev === nodeId ? null : prev));
+    },
+    [setEdges, setNodes],
+  );
+
   const nodesWithCallbacks = useMemo(
     () =>
       nodes.map((node) => ({
         ...node,
-        data: { ...node.data, onQuickAppend: handleQuickAppend },
+        data: {
+          ...node.data,
+          onQuickAppend: handleQuickAppend,
+          onQuickExecute: () => void handleDryRun(),
+          onQuickToggleDisable: handleQuickToggleDisable,
+          onQuickDelete: handleQuickDelete,
+        },
       })) as StudioNode[],
-    [handleQuickAppend, nodes],
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [handleQuickAppend, handleQuickDelete, handleQuickToggleDisable, nodes],
   );
 
   const edgesWithCallbacks = useMemo(
@@ -1889,32 +1924,35 @@ const AUTH_FREE_SERVICES = new Set(['schedule', 'manual', 'webhook', 'subworkflo
                     </div>
                   )}
 
-                  <div className="studio-field-section">
-                    <span className="form-label">{dict.studio.fields.event}</span>
-                    <div className="studio-option-list">
-                      {triggerServices
-                        .find((s) => s.name === selectedNode.data.service)
-                        ?.actions.map((act) => (
-                          <button
-                            key={act.name}
-                            type="button"
-                            className={`studio-option-card ${selectedNode.data.action === act.name ? 'is-active' : ''}`}
-                            onClick={() =>
-                              updateNodeData(selectedNode.id, {
-                                action: act.name,
-                                target: defaultTriggerTarget(
-                                  String(selectedNode.data.service),
-                                  act.name,
-                                ),
-                              })
-                            }
-                          >
-                            <span className="studio-option-name">{act.description}</span>
-                            <span className="studio-option-code">{act.name}</span>
-                          </button>
-                        ))}
-                    </div>
-                  </div>
+                  {selectedNode.data.service !== 'schedule' &&
+                    selectedNode.data.service !== 'webhook' && (
+                      <div className="studio-field-section">
+                        <span className="form-label">{dict.studio.fields.event}</span>
+                        <div className="studio-option-list">
+                          {triggerServices
+                            .find((s) => s.name === selectedNode.data.service)
+                            ?.actions.map((act) => (
+                              <button
+                                key={act.name}
+                                type="button"
+                                className={`studio-option-card ${selectedNode.data.action === act.name ? 'is-active' : ''}`}
+                                onClick={() =>
+                                  updateNodeData(selectedNode.id, {
+                                    action: act.name,
+                                    target: defaultTriggerTarget(
+                                      String(selectedNode.data.service),
+                                      act.name,
+                                    ),
+                                  })
+                                }
+                              >
+                                <span className="studio-option-name">{act.description}</span>
+                                <span className="studio-option-code">{act.name}</span>
+                              </button>
+                            ))}
+                        </div>
+                      </div>
+                    )}
 
                   {selectedNode.data.service === 'manual' ? (
                     <div className="studio-field-section">
@@ -1925,27 +1963,25 @@ const AUTH_FREE_SERVICES = new Set(['schedule', 'manual', 'webhook', 'subworkflo
                       </p>
                     </div>
                   ) : selectedNode.data.service === 'webhook' ? (
-                    <div className="studio-field-section">
-                      <span className="form-label">Endpoint Webhook HTTP (POST)</span>
-                      <code
-                        style={{
-                          display: 'block',
-                          padding: '8px 10px',
-                          borderRadius: 8,
-                          fontSize: 12,
-                          background: 'var(--color-surface-elevated, rgba(255,255,255,0.04))',
-                          border: '1px solid var(--color-outline-soft)',
-                          wordBreak: 'break-all',
-                        }}
-                      >
-                        POST /api/v1/webhooks/webhook/{'<hook_id>'}
-                      </code>
-                      <p className="routine-trigger" style={{ marginTop: 6, fontSize: 12 }}>
-                        {locale === 'en'
-                          ? 'Save the workflow to generate its unique hook ID (available in Routines → Hook).'
-                          : 'Enregistre le workflow pour générer son URL webhook unique (consultable dans Routines → Hook).'}
-                      </p>
-                    </div>
+                    <WebhookTriggerInspector
+                      value={selectedNode.data.target}
+                      locale={locale}
+                      onChange={(serialized) =>
+                        updateNodeData(selectedNode.id, { target: serialized })
+                      }
+                    />
+                  ) : selectedNode.data.service === 'schedule' ? (
+                    <ScheduleTriggerInspector
+                      action={selectedNode.data.action}
+                      target={selectedNode.data.target}
+                      locale={locale}
+                      onChange={(nextAction, nextTarget) =>
+                        updateNodeData(selectedNode.id, {
+                          action: nextAction,
+                          target: nextTarget,
+                        })
+                      }
+                    />
                   ) : selectedNode.data.service === 'subworkflow' ? (
                     <div className="studio-field-section">
                       <p className="routine-trigger" style={{ margin: 0, fontSize: 12.5 }}>
