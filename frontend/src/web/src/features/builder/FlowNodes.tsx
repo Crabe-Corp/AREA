@@ -12,8 +12,9 @@ import {
   type NodeProps,
   type NodeTypes,
 } from '@xyflow/react';
-import { ServiceGlyph, StatusIcon } from '../../components/ui/Icons';
-import { formatServiceLabel, resolveServiceIcon } from '../../data/seedData';
+import { BrandLogo } from '../../components/ui/BrandLogo';
+import { StatusIcon } from '../../components/ui/Icons';
+import { formatServiceLabel } from '../../data/seedData';
 import { useI18n } from '../../i18n';
 import type { ConditionOperator } from '../../types/api';
 
@@ -69,7 +70,7 @@ const TriggerFlowNodeComponent = ({
   return (
     <div className={`flow-node ${selected ? 'is-selected' : ''} ${runClassOf(data.runState)}`}>
       <div className="flow-node-icon">
-        <ServiceGlyph name={resolveServiceIcon(data.service)} />
+        <BrandLogo service={data.service} size={20} />
       </div>
 
       <div className="flow-node-content">
@@ -160,7 +161,7 @@ const ReactionFlowNodeComponent = ({
       <Handle type="target" position={Position.Left} id="in" />
 
       <div className="flow-node-icon">
-        <ServiceGlyph name={resolveServiceIcon(data.service)} />
+        <BrandLogo service={data.service} size={20} />
       </div>
 
       <div className="flow-node-content">

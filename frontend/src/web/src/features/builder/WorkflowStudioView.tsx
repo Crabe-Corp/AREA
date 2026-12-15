@@ -14,14 +14,14 @@ import {
   type Connection,
   type Edge,
 } from '@xyflow/react';
-import { PlusIcon, ServiceGlyph } from '../../components/ui/Icons';
+import { BrandLogo } from '../../components/ui/BrandLogo';
+import { PlusIcon } from '../../components/ui/Icons';
 import {
   buildReactionConfig,
   buildTriggerConfig,
   extractReactionFields,
   extractTriggerTarget,
   formatServiceLabel,
-  resolveServiceIcon,
 } from '../../data/seedData';
 import { LanguageSwitchButton, useI18n } from '../../i18n';
 import { listCredentials, preflightDraftRequest } from '../../lib/api/client';
@@ -1046,7 +1046,7 @@ function StudioInner({
                     className="studio-context-item"
                     onClick={() => switchTriggerService(srv.name)}
                   >
-                    <ServiceGlyph name={resolveServiceIcon(srv.name)} />
+                    <BrandLogo service={srv.name} size={16} />
                     <span>{srv.displayName ?? formatServiceLabel(srv.name, locale)}</span>
                   </button>
                 ))}
@@ -1063,7 +1063,7 @@ function StudioInner({
                 className="studio-context-item"
                 onClick={() => addReaction(srv.name)}
               >
-                <ServiceGlyph name={resolveServiceIcon(srv.name)} />
+                <BrandLogo service={srv.name} size={16} />
                 <span>{srv.displayName ?? formatServiceLabel(srv.name, locale)}</span>
               </button>
             ))}
@@ -1213,7 +1213,7 @@ function StudioInner({
                               onClick={() => switchTriggerService(srv.name)}
                             >
                               <span className="studio-picker-row-icon">
-                                <ServiceGlyph name={resolveServiceIcon(srv.name)} />
+                                <BrandLogo service={srv.name} size={18} />
                               </span>
                               <div className="studio-picker-row-text">
                                 <p className="studio-picker-row-title">
@@ -1243,7 +1243,7 @@ function StudioInner({
                               onClick={() => addReaction(srv.name)}
                             >
                               <span className="studio-picker-row-icon">
-                                <ServiceGlyph name={resolveServiceIcon(srv.name)} />
+                                <BrandLogo service={srv.name} size={18} />
                               </span>
                               <div className="studio-picker-row-text">
                                 <p className="studio-picker-row-title">
@@ -1298,7 +1298,7 @@ function StudioInner({
                           onClick={() => addReaction(srv.name)}
                         >
                           <span className="studio-picker-row-icon">
-                            <ServiceGlyph name={resolveServiceIcon(srv.name)} />
+                            <BrandLogo service={srv.name} size={18} />
                           </span>
                           <div className="studio-picker-row-text">
                             <p className="studio-picker-row-title">
@@ -1329,7 +1329,7 @@ function StudioInner({
                           onClick={() => switchTriggerService(srv.name)}
                         >
                           <span className="studio-picker-row-icon">
-                            <ServiceGlyph name={resolveServiceIcon(srv.name)} />
+                            <BrandLogo service={srv.name} size={18} />
                           </span>
                           <div className="studio-picker-row-text">
                             <p className="studio-picker-row-title">
@@ -1460,7 +1460,7 @@ function StudioInner({
                       {dict.studio.ifBadge}
                     </strong>
                   ) : (
-                    <ServiceGlyph name={resolveServiceIcon(selectedNode.data.service)} />
+                    <BrandLogo service={selectedNode.data.service} size={18} />
                   )}
                 </span>
                 <div style={{ minWidth: 0 }}>
@@ -1518,7 +1518,7 @@ function StudioInner({
                             });
                           }}
                         >
-                          <ServiceGlyph name={resolveServiceIcon(s.name)} />
+                          <BrandLogo service={s.name} size={16} />
                           <span>{s.displayName ?? formatServiceLabel(s.name, locale)}</span>
                         </button>
                       ))}
@@ -1720,7 +1720,7 @@ function StudioInner({
                             });
                           }}
                         >
-                          <ServiceGlyph name={resolveServiceIcon(s.name)} />
+                          <BrandLogo service={s.name} size={16} />
                           <span>{s.displayName ?? formatServiceLabel(s.name, locale)}</span>
                         </button>
                       ))}
