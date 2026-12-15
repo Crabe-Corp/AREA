@@ -2666,3 +2666,47 @@ html[data-crabe-blackout='true'] .sun-bg-canvas {
 .sidebar-utils .notif-popover { top: auto; bottom: 0; right: auto; left: calc(100% + 16px); }
 .sidebar-utils .icon-btn { width: 44px; height: 44px; padding: 0; }
 .sidebar-utils .notif-count { position: absolute; top: -6px; right: -6px; border: 2px solid var(--color-surface); box-sizing: content-box; }
+
+/* --- Empty Trigger / First Step CTA in Studio (n8n-style) --- */
+.studio-empty-trigger-cta {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  z-index: 6;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  background: transparent;
+  border: none;
+  padding: 0;
+  cursor: pointer;
+  color: var(--color-on-surface);
+}
+
+.studio-empty-trigger-box {
+  width: 96px;
+  height: 96px;
+  border-radius: 14px;
+  border: 2px dashed var(--color-outline);
+  background: color-mix(in srgb, var(--color-surface) 82%, transparent);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--color-secondary-text);
+  transition: border-color 150ms ease, color 150ms ease, transform 150ms ease, background-color 150ms ease;
+}
+
+.studio-empty-trigger-cta:hover .studio-empty-trigger-box {
+  border-color: var(--color-primary);
+  color: var(--color-primary);
+  background: color-mix(in srgb, var(--color-primary-container) 35%, var(--color-surface));
+  transform: scale(1.04);
+}
+
+.studio-empty-trigger-label {
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--color-on-surface);
+}
