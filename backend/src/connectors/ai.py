@@ -243,8 +243,7 @@ class AIClassifyReaction(BaseReaction):
 
         cats_str = ", ".join(categories) if categories else "info, incident"
         sys_prompt = (
-            f"Classify the user text into exactly one of these categories: [{cats_str}]. "
-            "Explain briefly in 'reason'."
+            f"Classify the user text into exactly one of these categories: [{cats_str}]. Explain briefly in 'reason'."
         )
         res = await _run_llm_request(
             credentials=credentials,
