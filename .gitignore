@@ -46,3 +46,6 @@ builds/
 .env.*.local
 .DS_Store
 Thumbs.db
+
+frontend/src/web/playwright-report/
+frontend/src/web/test-results/
