@@ -110,6 +110,8 @@ function makeEdge(source: string, target: string, sourceHandle?: string | null):
   };
 }
 
+const AUTH_FREE_SERVICES = new Set(['schedule', 'manual', 'webhook', 'subworkflow']);
+
 const INITIAL_NODES: StudioNode[] = [
   {
     id: 'trigger-root',
@@ -382,8 +384,6 @@ function StudioInner({
   } | null>(null);
   const [showPicker, setShowPicker] = useState(false);
   const [pickerSearch, setPickerSearch] = useState('');
-const AUTH_FREE_SERVICES = new Set(['schedule', 'manual', 'webhook', 'subworkflow']);
-
   const [pickerCategory, setPickerCategory] = useState<'root' | 'apps' | 'triggers' | 'trigger_apps'>('root');
   const [panelWidth, setPanelWidth] = useState(380);
   const [isResizing, setIsResizing] = useState(false);
@@ -410,10 +410,7 @@ const AUTH_FREE_SERVICES = new Set(['schedule', 'manual', 'webhook', 'subworkflo
 
   const [name, setName] = useState(editingWorkflow?.name ?? dict.studio.defaultRoutineName);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
-
-  useEffect(() => {
-    setErrorMsg(null);
-  }, [nodes, edges]);
+  const dryRunRef = useRef<() => Promise<void>>(async () => {});
   const [testing, setTesting] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [vaultCredentials, setVaultCredentials] = useState<CredentialSummary[]>([]);
@@ -788,12 +785,11 @@ const AUTH_FREE_SERVICES = new Set(['schedule', 'manual', 'webhook', 'subworkflo
         data: {
           ...node.data,
           onQuickAppend: handleQuickAppend,
-          onQuickExecute: () => void handleDryRun(),
+          onQuickExecute: () => void dryRunRef.current(),
           onQuickToggleDisable: handleQuickToggleDisable,
           onQuickDelete: handleQuickDelete,
         },
       })) as StudioNode[],
-    // eslint-disable-next-line react-hooks/exhaustive-deps
     [handleQuickAppend, handleQuickDelete, handleQuickToggleDisable, nodes],
   );
 
@@ -989,6 +985,10 @@ const AUTH_FREE_SERVICES = new Set(['schedule', 'manual', 'webhook', 'subworkflo
       setErrorMsg(err instanceof Error ? err.message : dict.studio.errors.incompleteFlow);
     }
   }
+
+  useEffect(() => {
+    dryRunRef.current = handleDryRun;
+  });
 
   async function handleSave(e: FormEvent) {
     e.preventDefault();
