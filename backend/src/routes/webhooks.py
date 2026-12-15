@@ -84,13 +84,15 @@ async def receive_github_webhook(
     )
 
 
-@router.post(
+@router.api_route(
     "/webhook/{hook_id}",
+    methods=["POST", "GET", "PUT"],
     response_model=WebhookAckResponse,
-    summary="Receive a generic incoming HTTP webhook call",
+    summary="Receive a generic incoming HTTP webhook call (POST, GET, or PUT)",
 )
-@router.post(
+@router.api_route(
     "/custom/{hook_id}",
+    methods=["POST", "GET", "PUT"],
     response_model=WebhookAckResponse,
     include_in_schema=False,
 )
