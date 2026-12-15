@@ -246,7 +246,9 @@ class ConnectorClient:
             if plugin is not None:
                 services.append(plugin.to_about_item())
                 seen.add(service_name)
-            elif defn.execution_mode == "microservice" and service_name in all_urls:
+            elif defn.execution_mode == "internal" or (
+                defn.execution_mode == "microservice" and service_name in all_urls
+            ):
                 services.append(
                     ServiceItem(
                         name=defn.name,
