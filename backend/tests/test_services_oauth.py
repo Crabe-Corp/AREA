@@ -202,6 +202,7 @@ def oauth_test_env(monkeypatch: pytest.MonkeyPatch) -> Generator[dict[str, Any],
 def test_oauth_config_put_and_get_encrypts_secret(oauth_test_env: dict[str, Any]) -> None:
     client: TestClient = oauth_test_env["client"]
     store: FakeServiceStore = oauth_test_env["store"]
+    oauth_test_env["user"].role = "admin"
 
     put_res = client.put(
         "/api/v1/services/spotify/oauth-config",
@@ -380,3 +381,40 @@ async def test_api_key_service_credentials_for_discord(oauth_test_env: dict[str,
 
     assert client.delete("/api/v1/services/discord").status_code == 200
     assert await cred_provider.get_credentials(user.id, "discord") is None
+
+
+def test_oauth_config_requires_admin_and_blocks_ssrf_urls(oauth_test_env: dict[str, Any]) -> None:
+    client: TestClient = oauth_test_env["client"]
+    user: FakeUser = oauth_test_env["user"]
+
+    # Non-admin user must be rejected with 403 on both GET and PUT
+    user.role = "user"
+    assert client.get("/api/v1/services/spotify/oauth-config").status_code == 403
+    assert (
+        client.put(
+            "/api/v1/services/spotify/oauth-config",
+            json={
+                "authorize_url": "https://accounts.spotify.com/authorize",
+                "token_url": "https://accounts.spotify.com/api/token",
+            },
+        ).status_code
+        == 403
+    )
+
+    # Admin user must still be blocked from saving non-HTTPS or internal/private SSRF URLs
+    user.role = "admin"
+    for bad_token_url in (
+        "http://accounts.spotify.com/api/token",
+        "https://127.0.0.1/token",
+        "https://169.254.169.254/latest/meta-data",
+        "https://svc_github/token",
+        "https://localhost/token",
+    ):
+        res = client.put(
+            "/api/v1/services/spotify/oauth-config",
+            json={
+                "authorize_url": "https://accounts.spotify.com/authorize",
+                "token_url": bad_token_url,
+            },
+        )
+        assert res.status_code == 422, f"Expected 422 for {bad_token_url}, got {res.status_code}"

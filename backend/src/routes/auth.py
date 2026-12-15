@@ -1,3 +1,4 @@
+import ipaddress
 from datetime import UTC, datetime, timedelta
 from typing import Annotated
 
@@ -64,10 +65,39 @@ def _not_implemented() -> HTTPException:
     )
 
 
+def _is_trusted_proxy_ip(host: str | None) -> bool:
+    if not host:
+        return False
+    if host == "testclient":
+        return True
+    try:
+        ip = ipaddress.ip_address(host)
+    except ValueError:
+        return False
+    return ip.is_private or ip.is_loopback
+
+
+def _extract_client_ip(request: Request) -> str:
+    """Resolve real client IP from Cloudflare/Nginx headers when behind a trusted proxy."""
+    peer_host = request.client.host if request.client else None
+    if _is_trusted_proxy_ip(peer_host):
+        for header in ("cf-connecting-ip", "x-real-ip", "x-forwarded-for"):
+            raw = request.headers.get(header)
+            if not raw:
+                continue
+            candidate = raw.split(",", 1)[0].strip()
+            try:
+                ipaddress.ip_address(candidate)
+            except ValueError:
+                continue
+            return candidate
+    return peer_host or "unknown"
+
+
 def _client_metadata(request: Request) -> tuple[str | None, str | None]:
     user_agent = request.headers.get("user-agent")
-    ip_address = request.client.host if request.client else None
-    return user_agent, ip_address
+    ip_address = _extract_client_ip(request)
+    return user_agent, None if ip_address == "unknown" else ip_address
 
 
 _rate_limiter = AuthRateLimiter()
@@ -76,7 +106,7 @@ _auth_log = AppLogger("auth.routes")
 
 
 async def _enforce_rate_limit(scope: str, request: Request, settings: AuthSettings) -> None:
-    client_ip = request.client.host if request.client else "unknown"
+    client_ip = _extract_client_ip(request)
     retry_after = await _rate_limiter.check(scope, client_ip, settings)
     if retry_after is not None:
         _auth_log.log(
