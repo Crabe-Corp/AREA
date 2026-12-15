@@ -1,51 +1,53 @@
 # ✅ Backlog & Tasks (Plan / MVP / Final)
 
-| ID | Task | Milestone | Track | Priority | Status | Assignee | Dependencies |
-|---|---|---|---|---|---|---|---|
-| SEC-THREAT | [Catalog 3pts] SEC-THREAT — STRIDE threat model + attack replay + 2 detections | Final (M3) | Security | P1 - High | To do | Gregwareeee | SEC-SSRF, SEC-AUTH |
-| AI-GUARD | [Catalog 2pts] AI-GUARD — Corpus ≥20 payloads + reversible PII masking | Final (M3) | Security | P1 - High | To do | Lucas | MVP-10 |
-| SEC-GDPR | [Catalog 2pts] SEC-GDPR — Data inventory + Web JSON export + DELETE /me | Final (M3) | Security | P1 - High | To do | Gregwareeee | MVP-06, MVP-17 |
-| SEC-SSRF | [Catalog 2pts] SEC-SSRF — Private/loopback IP blocking + DNS rebinding + logs | Final (M3) | Security | P1 - High | To do | Gregwareeee | MVP-14 |
-| AI-EVAL | [Catalog 2pts] AI-EVAL — Labeled dataset ≥15 samples + reproducible metric + 2 measurements | Final (M3) | Doc / Quality | P1 - High | To do | Gregwareeee | AI-NODE |
-| ENG-ADMIN | [Catalog 2pts] ENG-ADMIN — Admin panel (inspect/disable users & services + audit) | Final (M3) | Back-end | P1 - High | To do | Jawed | MVP-07, MVP-17 |
-| AI-NODE | [Catalog 3pts] AI-NODE — Abstract LLM node + deterministic mode + cache + dry-run | Final (M3) | Back-end | P1 - High | To do | Lucas | MVP-10 |
-| ENG-TEMPLATES | [Catalog 3pts] ENG-TEMPLATES — Portable template export/import without tokens | Final (M3) | Web | P1 - High | To do | Jawed | MVP-18 |
-| SYS-K8S | [Catalog 3pts] SYS-K8S — K8s manifests + multi-replicas + demo cluster | Final (M3) | Infra / CI | P1 - High | To do | Joseph | MVP-02 |
-| SEC-CRYPTO | [Catalog 2pts] SEC-CRYPTO — AES-256-GCM token encryption + tamper proof | MVP (M2) | Security | P0 - Critical | To do | Joseph | MVP-06 |
-| SYS-RELEASE | [Catalog 2pts] SYS-RELEASE — SHA-tagged images + APK release + auto rollback | Final (M3) | Infra / CI | P1 - High | To do | Joseph | MVP-02, MVP-20 |
-| SYS-OBS | [Catalog 3pts] SYS-OBS — Immutable logs + Prometheus metrics + Grafana + Web view | Final (M3) | Infra / CI | P1 - High | To do | Lucas | MVP-04, MVP-06 |
-| SYS-BACKUP | [Catalog 2pts] SYS-BACKUP — Timestamped pg_dump backups + 1-command restore | Final (M3) | Infra / CI | P1 - High | To do | Joseph | MVP-06 |
-| ENG-EXT | [Catalog 2pts] ENG-EXT — Extensible node interface + HOWTOCONTRIBUTE + /about.json | MVP (M2) | Back-end | P1 - High | To do | Lucas | MVP-01, MVP-04 |
-| SYS-HEALTH | [Catalog 1pt] SYS-HEALTH — /health endpoint (< 1s) DB/Auth/Worker | MVP (M2) | Infra / CI | P0 - Critical | To do | Joseph | MVP-02, MVP-06 |
-| ENG-ASYNC | [Catalog 3pts] ENG-ASYNC — Redis broker + separate Worker + timeouts + config | MVP (M2) | Back-end | P0 - Critical | To do | Lucas | MVP-04 |
-| SEC-AUTH | [Catalog 2pts] SEC-AUTH — Redirect allow-list, anti-replay, PKCE (Web+Mobile) & 429 | MVP (M2) | Security | P0 - Critical | To do | Gregwareeee | MVP-07, MVP-08 |
-| SYS-SECRETS | [Catalog 1pt] SYS-SECRETS — Git secret scan + .env.example + 0 secret logs | MVP (M2) | Security | P0 - Critical | To do | Joseph | MVP-02 |
-| FIN-06 | Complete documentation (README.md, HOWTOCONTRIBUTE.md, data model & hooks) | Final (M3) | Doc / Quality | P1 - High | To do | Lucas | MVP-04 |
-| FIN-05 | WCAG 2.1 AA Accessibility Audit (Web + Mobile) & committed report | Final (M3) | Doc / Quality | P1 - High | To do | Jawed | MVP-18, MVP-19 |
-| MVP-18 | Web Client: Visual Workflow Builder (Trigger, IF/ELSE Condition, REActions, {{ key }}) | MVP (M2) | Web | P0 - Critical | To do | Jawed | MVP-17 |
-| FIN-04 | Internationalization i18n (≥ 2 languages FR/EN across full Web & Mobile flows) | Final (M3) | Web | P1 - High | To do | Jawed | MVP-18, MVP-19 |
-| FIN-03 | OpenAPI v3 <-> Implementation conformance tests (routes & errors) | Final (M3) | Back-end | P0 - Critical | To do | Joseph | MVP-01 |
-| MVP-12 | Service Connector: GitHub (OAuth2, Webhook/Polling PR & Issue, Create/Comment) | MVP (M2) | Back-end | P0 - Critical | In review | Lucas | MVP-09, MVP-11 |
-| MVP-20 | Reproducible Android APK build in Docker Compose / CI | MVP (M2) | Infra / CI | P1 - High | To do | Joseph | MVP-02, MVP-19 |
-| MVP-17 | Web Client: Auth (local + OIDC), Service subscriptions & Execution Dashboard | MVP (M2) | Web | P0 - Critical | To do | Jawed | MVP-01, MVP-07 |
-| MVP-19 | Android Mobile Client: Dynamic server URL config, Auth & AREA Monitoring/Toggle | MVP (M2) | Mobile | P0 - Critical | To do | Gregwareeee | MVP-01, MVP-07 |
-| MVP-16 | Service Connector: Google Workspace (OAuth2, Gmail New/Send, Calendar Event) | MVP (M2) | Back-end | P1 - High | To do | Joseph | MVP-09, MVP-11 |
-| MVP-15 | Service Connector: Notion (OAuth2, New DB Item, Create DB Item) | MVP (M2) | Back-end | P1 - High | To do | Joseph | MVP-09, MVP-11 |
-| MVP-13 | Service Connector: Discord (Bot Token/API, New Message, Send Message/Embed) | MVP (M2) | Back-end | P0 - Critical | In review | Lucas | MVP-11 |
-| MVP-11 | Autonomous Hooks System (Polling + Webhooks + Redis/DB Deduplication) | MVP (M2) | Back-end | P0 - Critical | To do | Lucas | MVP-04, MVP-06 |
-| MVP-10 | Secure Workflow Validator & Interpolator ({{ scope.key }}, zero eval) | MVP (M2) | Back-end | P0 - Critical | Done | Lucas | MVP-01 |
-| MVP-14 | Service Connector: Jenkins (API Token/Webhook, Build/Deploy triggers, Trigger Build) | MVP (M2) | Back-end | P1 - High | To do | Joseph | MVP-11 |
-| PLAN-05 | Finalize Front-end POC (Web + Android) & Notion Report | Plan (M1) | Web | P0 - Critical | To do | Jawed | None |
-| MVP-09 | Delegated OAuth2 management (AES-256-GCM storage, refresh tokens, revocation) | MVP (M2) | Security | P0 - Critical | To do | Joseph | MVP-06 |
-| MVP-07 | Local Auth (Register, Login, Account confirmation, JWT/Sessions) | MVP (M2) | Security | P0 - Critical | To do | Joseph | MVP-06 |
-| MVP-06 | PostgreSQL DB Schema (Users, OIDC, OAuth2 AES-256-GCM, Workflows, Hooks, Logs) | MVP (M2) | Back-end | P0 - Critical | To do | Joseph | PLAN-03 |
-| MVP-08 | OIDC SSO Login (Google / GitHub) + local account linking | MVP (M2) | Security | P0 - Critical | To do | Joseph | MVP-07 |
-| PLAN-06 | Write Management Methodology, Tools & Complete Backlog | Plan (M1) | Doc / Quality | P0 - Critical | Done | Lucas | PLAN-04 |
-| MVP-04 | E2E Workflow Engine (1 Trigger + ≥2 REActions + 1 Condition + Hooks) | MVP (M2) | Back-end | P0 - Critical | To do | Lucas | MVP-01, MVP-07, MVP-08, MVP-09 |
-| FIN-02 | Final Demo Workflow (≥ 4 REActions) + SEC-* Evidence + Post-Mortem | Final (M3) | Doc / Quality | P0 - Critical | To do | Lucas | MVP-04 |
-| PLAN-04 | Finalize Catalog Selection (D ≥ 8) + Architectural Questions (4 members) | Plan (M1) | Doc / Quality | P0 - Critical | Done | Lucas | None |
-| MVP-02 | Set up Docker Compose + CI/CD (lint, tests, build, Android APK) | MVP (M2) | Infra / CI | P0 - Critical | To do | Joseph | PLAN-01, PLAN-02 |
-| MVP-01 | Define OpenAPI v3 contract + Service Discovery schema (/about.json) | MVP (M2) | Back-end | P0 - Critical | Done | Lucas | PLAN-01, PLAN-03 |
-| PLAN-03 | Write Tech Report & POC for Persistence & Token Security | Plan (M1) | Back-end | P0 - Critical | Done | Joseph | None |
-| PLAN-02 | Write Tech Report & POC for Front-end (Web + Android) | Plan (M1) | Web | P0 - Critical | To do | Jawed | None |
-| PLAN-01 | Write Tech Report & POC for Back-end | Plan (M1) | Back-end | P0 - Critical | Done | Lucas | None |
+> Synchronized with Notion (`Backlog & Tâches`) on **2026-12-14**.
+
+| ID | Task | Milestone | Sprint | Track | Priority | Status | Assignee | Dependencies |
+|---|---|---|---|---|---|---|---|---|
+| PLAN-01 | Rédiger Rapport Techno & POC Back-end | Plan (M1) | S1 (Plan) | Back-end | P0 - Critical | Done | Lucas | Aucune |
+| PLAN-02 | Rédiger Rapport Techno & POC Front-end (Web + Android) | Plan (M1) | S1 (Plan) | Web | P0 - Critical | Done | Jawed | Aucune |
+| PLAN-03 | Rédiger Rapport Techno & POC Persistance & Sécurité Tokens | Plan (M1) | S1 (Plan) | Back-end | P0 - Critical | Done | Joseph | Aucune |
+| PLAN-04 | Arrêter sélection Catalogue (D ≥ 8) + Questions Architecturales (4 membres) | Plan (M1) | S1 (Plan) | Doc / Quality | P0 - Critical | Done | Lucas | Aucune |
+| PLAN-05 | Finaliser POC Front-end (Web + Android) & Rapport Notion | Plan (M1) | S1 (Plan) | Web | P0 - Critical | Done | Jawed | Aucune |
+| PLAN-06 | Rédiger Méthode de gestion, Outils & Backlog complet | Plan (M1) | S1 (Plan) | Doc / Quality | P0 - Critical | Done | Lucas | PLAN-04 |
+| ENG-ASYNC | [Catalogue 3pts] ENG-ASYNC — Broker Redis + Worker séparé + timeouts + config | MVP (M2) | S4 (MVP - Deadline) | Back-end | P0 - Critical | Done | Lucas | MVP-04 |
+| ENG-EXT | [Catalogue 2pts] ENG-EXT — Interface nœuds extensible + HOWTOCONTRIBUTE + /about.json | MVP (M2) | S4 (MVP - Deadline) | Back-end | P1 - High | Done | Lucas | MVP-01, MVP-04 |
+| MVP-01 | Définir contrat OpenAPI v3 + schéma Service Discovery (/about.json) | MVP (M2) | S2 (MVP) | Back-end | P0 - Critical | Done | Lucas | PLAN-01, PLAN-03 |
+| MVP-02 | Mettre en place Docker Compose + CI/CD (lint, tests, build, APK Android) | MVP (M2) | S2 (MVP) | Infra / CI | P0 - Critical | Done | Joseph | PLAN-01, PLAN-02 |
+| MVP-04 | Moteur de workflow E2E (1 Trigger + ≥2 REActions + 1 Condition + Hooks) | MVP (M2) | S3 (MVP) | Back-end | P0 - Critical | Done | Lucas | MVP-01, MVP-07, MVP-08, MVP-09 |
+| MVP-06 | Modèle BDD PostgreSQL (Users, OIDC, OAuth2 AES-256-GCM, Workflows, Hooks, Logs) | MVP (M2) | S2 (MVP) | Back-end | P0 - Critical | Done | Lucas | PLAN-03 |
+| MVP-07 | Auth locale (Register, Login, Confirmation compte, JWT/Sessions) | MVP (M2) | S2 (MVP) | Security | P0 - Critical | Done | Joseph | MVP-06 |
+| MVP-08 | Connexion SSO OIDC (Google / GitHub) + liaison compte local | MVP (M2) | S3 (MVP) | Security | P0 - Critical | Done | Joseph | MVP-07 |
+| MVP-09 | Gestion OAuth2 déléguée (stockage AES-256-GCM, refresh tokens, révocation) | MVP (M2) | S3 (MVP) | Security | P0 - Critical | Done | Joseph | MVP-06 |
+| MVP-10 | Workflow Validator & Interpolator sécurisé ({{ scope.key }}, zéro eval) | MVP (M2) | S2 (MVP) | Back-end | P0 - Critical | Done | Lucas | MVP-01 |
+| MVP-11 | Système de Hooks autonomes (Polling + Webhooks + Déduplication Redis/DB) | MVP (M2) | S3 (MVP) | Back-end | P0 - Critical | Done | Lucas | MVP-04, MVP-06 |
+| MVP-12 | Connecteur Service : GitHub (OAuth2, Webhook/Polling PR & Issue, Create/Comment) | MVP (M2) | S2 (MVP) | Back-end | P0 - Critical | Done | Lucas | MVP-09, MVP-11 |
+| MVP-13 | Connecteur Service : Discord (Bot Token/API, New Message, Send Message/Embed) | MVP (M2) | S2 (MVP) | Back-end | P0 - Critical | Done | Lucas | MVP-11 |
+| MVP-17 | Client Web : Auth (local + OIDC), abonnements Services & Dashboard exécutions | MVP (M2) | S3 (MVP) | Web | P0 - Critical | Done | Jawed | MVP-01, MVP-07 |
+| MVP-18 | Client Web : Workflow Builder visuel (Trigger, Condition IF/ELSE, REActions, {{ key }}) | MVP (M2) | S4 (MVP - Deadline) | Web | P0 - Critical | Done | Jawed | MVP-17 |
+| MVP-19 | Client Mobile Android : Config URL serveur dynamique, Auth & Monitoring/Toggle AREA | MVP (M2) | S3 (MVP) | Mobile | P0 - Critical | Done | Gregwareeee | MVP-01, MVP-07 |
+| MVP-20 | Build APK Android reproductible dans Docker Compose / CI | MVP (M2) | S4 (MVP - Deadline) | Infra / CI | P1 - High | Done | Joseph | MVP-02, MVP-19 |
+| SEC-AUTH | [Catalogue 2pts] SEC-AUTH — Allow-list redirect, anti-replay, PKCE (Web+Mobile) & 429 | MVP (M2) | S4 (MVP - Deadline) | Security | P0 - Critical | Done | Gregwareeee | MVP-07, MVP-08 |
+| SEC-CRYPTO | [Catalogue 2pts] SEC-CRYPTO — Chiffrement AES-256-GCM tokens + preuve tamper | MVP (M2) | S3 (MVP) | Security | P0 - Critical | Done | Joseph | MVP-06 |
+| SYS-HEALTH | [Catalogue 1pt] SYS-HEALTH — Endpoint /health (< 1s) DB/Auth/Worker | MVP (M2) | S3 (MVP) | Infra / CI | P0 - Critical | Done | Jawed | MVP-02, MVP-06 |
+| SYS-SECRETS | [Catalogue 1pt] SYS-SECRETS — Scan secrets Git + .env.example + 0 secret logs | MVP (M2) | S2 (MVP) | Security | P0 - Critical | Done | Joseph | MVP-02 |
+| AI-EVAL | [Catalogue 2pts] AI-EVAL — Jeu labellisé ≥15 ex. + métrique reproductible + 2 mesures | Final (M3) | S7 (Final) | Doc / Quality | P1 - High | To do | Gregwareeee | AI-NODE |
+| AI-GUARD | [Catalogue 2pts] AI-GUARD — Corpus ≥20 payloads + masquage PII réversible | Final (M3) | S6 (Final) | Security | P1 - High | To do | Lucas | MVP-10 |
+| AI-NODE | [Catalogue 3pts] AI-NODE — Nœud LLM abstrait + mode déterministe + cache + dry-run | Final (M3) | S5 (Final) | Back-end | P1 - High | In review | Lucas | MVP-10 |
+| ENG-ADMIN | [Catalogue 2pts] ENG-ADMIN — Espace admin (inspect/disable users & services + audit) | Final (M3) | S5 (Final) | Back-end | P1 - High | To do | Jawed | MVP-07, MVP-17 |
+| ENG-TEMPLATES | [Catalogue 3pts] ENG-TEMPLATES — Export/import templates portables sans tokens | Final (M3) | S5 (Final) | Web | P1 - High | To do | Jawed | MVP-18 |
+| FIN-02 | Workflow Démo Final (≥ 4 REActions) + Preuves SEC-* + Post-Mortem | Final (M3) | S8 (Final - Deadline) | Doc / Quality | P0 - Critical | To do | Lucas | MVP-04 |
+| FIN-03 | Tests de conformité OpenAPI v3 <-> Implémentation (routes & erreurs) | Final (M3) | S7 (Final) | Back-end | P0 - Critical | To do | Joseph | MVP-01 |
+| FIN-04 | Internationalisation i18n (≥ 2 langues FR/EN sur parcours complet Web & Mobile) | Final (M3) | S7 (Final) | Web | P1 - High | Done | Jawed | MVP-18, MVP-19 |
+| FIN-05 | Audit Accessibilité WCAG 2.1 AA (Web + Mobile) & rapport commité | Final (M3) | S8 (Final - Deadline) | Doc / Quality | P1 - High | To do | Jawed | MVP-18, MVP-19 |
+| FIN-06 | Documentation complète (README.md, HOWTOCONTRIBUTE.md, modèle données & hooks) | Final (M3) | S8 (Final - Deadline) | Doc / Quality | P1 - High | To do | Lucas | MVP-04 |
+| MVP-14 | Connecteur Service : Jenkins (API Token/Webhook, Build/Deploy triggers, Trigger Build) | Final (M3) | S3 (MVP) | Back-end | P1 - High | In review | Lucas | MVP-11 |
+| MVP-15 | Connecteur Service : Notion (OAuth2, New DB Item, Create DB Item) | Final (M3) | S2 (MVP) | Back-end | P1 - High | To do | Joseph | MVP-09, MVP-11 |
+| MVP-16 | Connecteur Service : Google Workspace (OAuth2, Gmail New/Send, Calendar Event) | Final (M3) | S3 (MVP) | Back-end | P1 - High | To do | Joseph | MVP-09, MVP-11 |
+| SEC-GDPR | [Catalogue 2pts] SEC-GDPR — Inventaire données + export JSON Web + DELETE /me | Final (M3) | S6 (Final) | Security | P1 - High | To do | Gregwareeee | MVP-06, MVP-17 |
+| SEC-SSRF | [Catalogue 2pts] SEC-SSRF — Blocage IPs privées/loopback + DNS rebinding + logs | Final (M3) | S5 (Final) | Security | P1 - High | To do | Gregwareeee | MVP-14 |
+| SEC-THREAT | [Catalogue 3pts] SEC-THREAT — Threat model STRIDE + replay attaque + 2 détections | Final (M3) | S7 (Final) | Security | P1 - High | To do | Gregwareeee | SEC-SSRF, SEC-AUTH |
+| SYS-BACKUP | [Catalogue 2pts] SYS-BACKUP — Backups pg_dump horodatés + restore 1 commande | Final (M3) | S5 (Final) | Infra / CI | P1 - High | To do | Joseph | MVP-06 |
+| SYS-K8S | [Catalogue 3pts] SYS-K8S — Manifests K8s + multi-réplicas + cluster démo | Final (M3) | S6 (Final) | Infra / CI | P1 - High | To do | Joseph | MVP-02 |
+| SYS-OBS | [Catalogue 3pts] SYS-OBS — Logs immuables + métriques Prometheus + Grafana + vue Web | Final (M3) | S6 (Final) | Infra / CI | P1 - High | In review | Jawed | MVP-04, MVP-06 |
+| SYS-RELEASE | [Catalogue 2pts] SYS-RELEASE — Images taguées SHA + Release APK + rollback auto | Final (M3) | S7 (Final) | Infra / CI | P1 - High | To do | Joseph | MVP-02, MVP-20 |

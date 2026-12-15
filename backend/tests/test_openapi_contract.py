@@ -63,5 +63,18 @@ def test_health_endpoint() -> None:
     response = client.get("/health")
     assert response.status_code == 200
     payload = response.json()
-    assert payload["status"] == "ok"
+    assert payload["status"] in ("ok", "degraded")
     assert "checks" in payload
+    for key in (
+        "api",
+        "database",
+        "redis",
+        "hooks_scheduler",
+        "worker",
+        "svc_discord",
+        "svc_github",
+        "mailpit",
+        "client_web",
+        "reverse_proxy",
+    ):
+        assert key in payload["checks"]

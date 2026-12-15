@@ -82,3 +82,46 @@ async def receive_github_webhook(
         execution_log_id=result.execution_log_id,
         detail=result.detail,
     )
+
+
+@router.api_route(
+    "/webhook/{hook_id}",
+    methods=["POST", "GET", "PUT"],
+    response_model=WebhookAckResponse,
+    summary="Receive a generic incoming HTTP webhook call (POST, GET, or PUT)",
+)
+@router.api_route(
+    "/custom/{hook_id}",
+    methods=["POST", "GET", "PUT"],
+    response_model=WebhookAckResponse,
+    include_in_schema=False,
+)
+async def receive_custom_webhook(
+    hook_id: UUID,
+    request: Request,
+    service: Annotated[WebhookIngestionService, Depends(get_webhook_ingestion_service)],
+    x_request_id: Annotated[str | None, Header(alias="X-Request-Id")] = None,
+    x_hub_signature_256: Annotated[str | None, Header(alias="X-Hub-Signature-256")] = None,
+    x_webhook_secret: Annotated[str | None, Header(alias="X-Webhook-Secret")] = None,
+) -> WebhookAckResponse:
+    raw_body = await request.body()
+    try:
+        result = await service.ingest_custom_webhook(
+            hook_id=hook_id,
+            raw_body=raw_body,
+            headers=dict(request.headers),
+            method=request.method,
+            request_id=x_request_id,
+            signature_256=x_hub_signature_256,
+            webhook_token=x_webhook_secret,
+        )
+    except WebhookError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=exc.detail) from exc
+
+    return WebhookAckResponse(
+        status=result.status,
+        hook_id=result.hook_id,
+        event_id=result.event_id,
+        execution_log_id=result.execution_log_id,
+        detail=result.detail,
+    )

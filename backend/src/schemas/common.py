@@ -24,5 +24,18 @@ class HealthResponse(BaseModel):
     version: str = Field(..., examples=["0.2.0"])
     checks: dict[str, str] = Field(
         default_factory=dict,
-        examples=[{"api": "ok", "database": "pending", "redis": "pending"}],
+        examples=[
+            {
+                "api": "ok",
+                "database": "ok",
+                "redis": "ok",
+                "hooks_scheduler": "ok",
+                "worker": "ok",
+                "svc_discord": "ok",
+                "svc_github": "ok",
+                "mailpit": "ok",
+                "client_web": "ok",
+                "reverse_proxy": "ok",
+            }
+        ],
     )

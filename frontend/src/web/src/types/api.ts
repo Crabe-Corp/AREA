@@ -161,6 +161,7 @@ export interface TriggerSpec {
   service: string;
   action: string;
   config: Record<string, unknown>;
+  credential_id?: string | null;
   trigger_type?: HookTriggerType | null;
   poll_interval_sec?: number | null;
 }
@@ -274,6 +275,39 @@ export interface ReactionSpec {
   service: string;
   reaction: string;
   config: Record<string, unknown>;
+  credential_id?: string | null;
+}
+
+export interface CredentialSummary {
+  id: string;
+  service: string;
+  display_name: string;
+  auth_type: string;
+  label: string;
+  scopes: string[];
+  metadata: Record<string, string>;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface CredentialListResponse {
+  credentials: CredentialSummary[];
+}
+
+export interface CredentialCreateRequest {
+  service: string;
+  label: string;
+  credentials: Record<string, string>;
+}
+
+export interface CredentialUpdateRequest {
+  label?: string;
+  credentials?: Record<string, string>;
+}
+
+export interface CredentialTestResponse {
+  valid: boolean;
+  detail: string;
 }
 
 export interface WorkflowCreateRequest {

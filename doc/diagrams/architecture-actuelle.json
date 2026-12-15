@@ -7,25 +7,43 @@
     "quality_profile": "showcase",
     "repository": {
       "url": "https://github.com/Crabe-Corp/AREA",
-      "revision": "39a22d2385f4c59e75359b997d181ed03fa99378"
+      "revision": "1e02ff495eec3736a3a53c4c5eab9715cd38fcf3"
     },
     "views": [
       {
         "id": "flux-principal",
         "label": "Flux principal",
-        "focus": ["proxy", "api", "svc_discord", "svc_github"],
-        "note": "Point d'entrée unique Nginx vers FastAPI puis vers les microservices stateless sur Epsilon_network."
+        "focus": [
+          "proxy",
+          "api",
+          "redis",
+          "worker"
+        ],
+        "note": "Nginx vers FastAPI, qui met les exécutions en file Redis ; le worker les consomme."
       },
       {
         "id": "donnees-isolees",
         "label": "Données TauCeti",
-        "focus": ["api", "postgres", "redis"],
-        "note": "Seul mercury-api accède à PostgreSQL 16 et Redis 7.4 sur TauCeti_network."
+        "focus": [
+          "api",
+          "worker",
+          "postgres",
+          "redis",
+          "monitoring"
+        ],
+        "note": "API et worker accèdent à PostgreSQL 16 et Redis 7.4 sur TauCeti_network ; Grafana lit PostgreSQL."
       },
       {
         "id": "connecteurs-externes",
         "label": "Connecteurs API",
-        "focus": ["api", "svc_discord", "discord_api", "svc_github", "github_api"],
+        "focus": [
+          "api",
+          "worker",
+          "svc_discord",
+          "discord_api",
+          "svc_github",
+          "github_api"
+        ],
         "note": "Tokens utilisateur transmis par requête en SecretStr (zéro secret Discord/GitHub dans .env)."
       }
     ]
@@ -37,9 +55,20 @@
       "label": "Client Web",
       "sublabel": "React + Vite (Nginx)",
       "brand": "react",
-      "pos": [50, 90],
-      "size": [165, 68],
-      "sources": [{ "path": "web/Dockerfile", "label": "web/Dockerfile" }]
+      "pos": [
+        40,
+        70
+      ],
+      "size": [
+        165,
+        68
+      ],
+      "sources": [
+        {
+          "path": "frontend/src/web/Dockerfile",
+          "label": "web/Dockerfile"
+        }
+      ]
     },
     {
       "id": "proxy",
@@ -47,9 +76,20 @@
       "label": "Reverse Proxy",
       "sublabel": "Nginx :8081 -> :80",
       "tag": "Point d'entrée",
-      "pos": [50, 260],
-      "size": [165, 72],
-      "sources": [{ "path": "reverse-proxy/nginx.conf", "label": "nginx.conf" }]
+      "pos": [
+        40,
+        225
+      ],
+      "size": [
+        165,
+        72
+      ],
+      "sources": [
+        {
+          "path": "reverse-proxy/nginx.conf",
+          "label": "nginx.conf"
+        }
+      ]
     },
     {
       "id": "client_mobile",
@@ -57,9 +97,20 @@
       "label": "Client Mobile",
       "sublabel": "Flutter APK (/apk)",
       "tag": "profil mobile",
-      "pos": [50, 440],
-      "size": [165, 68],
-      "sources": [{ "path": "mobile/Dockerfile", "label": "mobile/Dockerfile" }]
+      "pos": [
+        40,
+        390
+      ],
+      "size": [
+        165,
+        68
+      ],
+      "sources": [
+        {
+          "path": "mobile/Dockerfile",
+          "label": "mobile/Dockerfile"
+        }
+      ]
     },
     {
       "id": "api",
@@ -68,11 +119,23 @@
       "sublabel": "FastAPI :8080",
       "tag": "OpenAPI v3 + /about.json",
       "brand": "fastapi",
-      "pos": [340, 258],
-      "size": [175, 76],
+      "pos": [
+        300,
+        223
+      ],
+      "size": [
+        175,
+        76
+      ],
       "sources": [
-        { "path": "backend/src/main.py", "label": "main.py" },
-        { "path": "backend/src/clients/connectors.py", "label": "connectors.py" }
+        {
+          "path": "backend/src/main.py",
+          "label": "main.py"
+        },
+        {
+          "path": "backend/src/engine/broker.py",
+          "label": "broker.py"
+        }
       ]
     },
     {
@@ -81,19 +144,64 @@
       "label": "PostgreSQL 16",
       "sublabel": "BDD :5432 (Alembic)",
       "brand": "postgresql",
-      "pos": [265, 455],
-      "size": [155, 68],
-      "sources": [{ "path": "backend/alembic/versions/0001_initial_schema.py", "label": "0001_initial_schema.py" }]
+      "pos": [
+        300,
+        390
+      ],
+      "size": [
+        155,
+        68
+      ],
+      "sources": [
+        {
+          "path": "backend/alembic/versions/0001_initial_schema.py",
+          "label": "0001_initial_schema.py"
+        }
+      ]
     },
     {
       "id": "redis",
       "type": "messagebus",
       "label": "Redis 7.4",
-      "sublabel": "Cache & Queue :6379",
+      "sublabel": "Queue jobs & locks :6379",
       "brand": "redis",
-      "pos": [455, 455],
-      "size": [155, 68],
-      "sources": [{ "path": "docker-compose.yml", "line": 127, "label": "docker-compose.yml" }]
+      "pos": [
+        520,
+        390
+      ],
+      "size": [
+        155,
+        68
+      ],
+      "sources": [
+        {
+          "path": "docker-compose.yml",
+          "line": 214,
+          "label": "docker-compose.yml"
+        }
+      ]
+    },
+    {
+      "id": "worker",
+      "type": "backend",
+      "label": "Worker",
+      "sublabel": "python -m src.worker",
+      "tag": "BRPOP • REActions",
+      "brand": "python",
+      "pos": [
+        520,
+        540
+      ],
+      "size": [
+        175,
+        74
+      ],
+      "sources": [
+        {
+          "path": "backend/src/worker.py",
+          "label": "worker.py"
+        }
+      ]
     },
     {
       "id": "svc_discord",
@@ -102,9 +210,20 @@
       "sublabel": "FastAPI :8000 (1A / 1R)",
       "tag": "Stateless • MVP-13",
       "brand": "discord",
-      "pos": [685, 140],
-      "size": [175, 74],
-      "sources": [{ "path": "services/discord/src/routes.py", "label": "discord/routes.py" }]
+      "pos": [
+        800,
+        110
+      ],
+      "size": [
+        175,
+        74
+      ],
+      "sources": [
+        {
+          "path": "services/discord/src/routes.py",
+          "label": "discord/routes.py"
+        }
+      ]
     },
     {
       "id": "svc_github",
@@ -113,9 +232,20 @@
       "sublabel": "FastAPI :8000 (2A / 2R)",
       "tag": "Stateless • MVP-12",
       "brand": "github",
-      "pos": [685, 355],
-      "size": [175, 74],
-      "sources": [{ "path": "services/github/src/routes.py", "label": "github/routes.py" }]
+      "pos": [
+        800,
+        300
+      ],
+      "size": [
+        175,
+        74
+      ],
+      "sources": [
+        {
+          "path": "services/github/src/routes.py",
+          "label": "github/routes.py"
+        }
+      ]
     },
     {
       "id": "discord_api",
@@ -123,8 +253,14 @@
       "label": "Discord API v10",
       "sublabel": "REST & Webhooks",
       "brand": "discord",
-      "pos": [1025, 143],
-      "size": [165, 68]
+      "pos": [
+        1110,
+        113
+      ],
+      "size": [
+        165,
+        68
+      ]
     },
     {
       "id": "github_api",
@@ -132,25 +268,63 @@
       "label": "GitHub API v3",
       "sublabel": "REST & HMAC Webhooks",
       "brand": "github",
-      "pos": [1025, 358],
-      "size": [165, 68]
+      "pos": [
+        1110,
+        303
+      ],
+      "size": [
+        165,
+        68
+      ]
+    },
+    {
+      "id": "monitoring",
+      "type": "cloud",
+      "label": "Monitoring",
+      "sublabel": "Grafana • Prometheus • Blackbox",
+      "tag": ":3001 / :9090",
+      "pos": [
+        40,
+        540
+      ],
+      "size": [
+        175,
+        74
+      ],
+      "sources": [
+        {
+          "path": "monitoring/prometheus/prometheus.yml",
+          "label": "prometheus.yml"
+        }
+      ]
     }
   ],
   "boundaries": [
     {
       "kind": "region",
       "label": "Solar_network (Front & Reverse Proxy)",
-      "wraps": ["client_web", "proxy", "client_mobile"]
+      "wraps": [
+        "client_web",
+        "proxy",
+        "client_mobile"
+      ]
     },
     {
       "kind": "security-group",
       "label": "TauCeti_network (Données privées)",
-      "wraps": ["postgres", "redis"]
+      "wraps": [
+        "postgres",
+        "redis",
+        "worker"
+      ]
     },
     {
       "kind": "security-group",
       "label": "Epsilon_network (Microservices isolés)",
-      "wraps": ["svc_discord", "svc_github"]
+      "wraps": [
+        "svc_discord",
+        "svc_github"
+      ]
     }
   ],
   "connections": [
@@ -184,16 +358,18 @@
       "id": "api-to-pg",
       "from": "api",
       "to": "postgres",
-      "label": "asyncpg",
+      "label": "SQLAlchemy",
       "fromSide": "bottom",
-      "toSide": "top"
+      "toSide": "top",
+      "labelDx": -40,
+      "labelDy": 24
     },
     {
       "id": "api-to-redis",
       "from": "api",
       "to": "redis",
-      "label": "Redis",
-      "variant": "dashed",
+      "label": "LPUSH job",
+      "variant": "default",
       "fromSide": "bottom",
       "toSide": "top"
     },
@@ -230,6 +406,40 @@
       "label": "HTTPS + Token user",
       "fromSide": "right",
       "toSide": "left"
+    },
+    {
+      "id": "redis-to-worker",
+      "from": "redis",
+      "to": "worker",
+      "label": "BRPOP",
+      "fromSide": "bottom",
+      "toSide": "top"
+    },
+    {
+      "id": "worker-to-pg",
+      "from": "worker",
+      "to": "postgres",
+      "label": "ExecutionLog",
+      "fromSide": "left",
+      "toSide": "bottom"
+    },
+    {
+      "id": "worker-to-github",
+      "from": "worker",
+      "to": "svc_github",
+      "label": "/execute",
+      "variant": "security",
+      "fromSide": "right",
+      "toSide": "bottom"
+    },
+    {
+      "id": "monitoring-to-pg",
+      "from": "monitoring",
+      "to": "postgres",
+      "label": "SQL Grafana",
+      "variant": "dashed",
+      "fromSide": "right",
+      "toSide": "left"
     }
   ],
   "cards": [
@@ -237,16 +447,16 @@
       "dot": "cyan",
       "title": "Entrée & Clients (Solar)",
       "items": [
-        "Nginx (:8081) route /, /api, /about.json et /client.apk",
-        "Web React+Vite interne + builder APK Flutter (/apk)"
+        "Nginx (:8081) : /, /api, /docs, /health, /client.apk",
+        "Web React+Vite, APK Flutter, Grafana/Prometheus"
       ]
     },
     {
       "dot": "emerald",
-      "title": "API & Données (TauCeti)",
+      "title": "API & Worker (TauCeti)",
       "items": [
-        "FastAPI : OpenAPI v3, /about.json dynamique, moteur MVP-10",
-        "PostgreSQL 16 (Alembic) et Redis 7.4 isolés en privé"
+        "FastAPI met les runs en file Redis, le worker les exécute",
+        "PostgreSQL 16, Redis 7.4, Mailpit isolés en privé"
       ]
     },
     {
@@ -254,7 +464,7 @@
       "title": "Connecteurs (Epsilon)",
       "items": [
         "SVC Discord (1A/1R) & SVC GitHub (2A/2R) stateless",
-        "X-Internal-Token + tokens user en SecretStr (0 secret .env)"
+        "X-Internal-Token + tokens user en SecretStr"
       ]
     }
   ]

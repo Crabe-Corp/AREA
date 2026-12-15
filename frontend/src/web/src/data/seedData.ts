@@ -185,6 +185,60 @@ export function getFallbackServiceCatalog(locale?: LocaleCode): ServiceItem[] {
         },
       ],
     },
+    {
+      name: 'manual',
+      displayName: locale === 'en' ? 'Manual Trigger' : 'Déclencheur manuel',
+      actions: [
+        {
+          name: 'manual_trigger',
+          description:
+            locale === 'en'
+              ? 'Runs the flow on clicking Execute in AREA'
+              : 'Lance le workflow au clic sur Exécuter dans AREA',
+          outputFields: ['triggered_at', 'triggered_by', 'payload'],
+        },
+      ],
+      reactions: [],
+    },
+    {
+      name: 'webhook',
+      displayName: 'Webhook HTTP',
+      actions: [
+        {
+          name: 'incoming_http',
+          description:
+            locale === 'en'
+              ? 'Runs the flow on receiving an HTTP POST request'
+              : 'Lance le workflow sur réception d’une requête HTTP POST',
+          outputFields: ['method', 'body', 'headers', 'received_at'],
+        },
+      ],
+      reactions: [],
+    },
+    {
+      name: 'subworkflow',
+      displayName: locale === 'en' ? 'Sub-Workflow' : 'Sous-workflow',
+      actions: [
+        {
+          name: 'called_by_workflow',
+          description:
+            locale === 'en'
+              ? 'Runs when called by an Execute Workflow node'
+              : 'Démarre lorsqu’il est appelé par un autre workflow',
+          outputFields: ['caller_workflow_id', 'payload', 'depth', 'triggered_at'],
+        },
+      ],
+      reactions: [
+        {
+          name: 'execute_workflow',
+          description:
+            locale === 'en'
+              ? 'Execute another workflow in your account'
+              : 'Exécuter un autre workflow de ton compte',
+          defaultConfig: { workflow_id: '', payload: '{}' },
+        },
+      ],
+    },
   ];
 }
 
@@ -251,6 +305,9 @@ export function buildTriggerConfig(
   if (service === 'jenkins') {
     return { job_name: clean || 'solar-main-ci' };
   }
+  if (service === 'manual' || service === 'webhook' || service === 'subworkflow') {
+    return {};
+  }
   return { folder: clean || 'INBOX' };
 }
 
@@ -305,6 +362,17 @@ export function buildReactionConfig(
   if (service === 'jenkins') {
     return { job_name: cleanTarget || 'solar-staging-deploy' };
   }
+  if (service === 'subworkflow') {
+    let parsedPayload: unknown = cleanTpl;
+    if (cleanTpl.startsWith('{') || cleanTpl.startsWith('[')) {
+      try {
+        parsedPayload = JSON.parse(cleanTpl);
+      } catch {
+        parsedPayload = cleanTpl;
+      }
+    }
+    return { workflow_id: cleanTarget, payload: parsedPayload };
+  }
   return { target: cleanTarget, content: cleanTpl };
 }
 
@@ -340,12 +408,16 @@ export function extractReactionFields(reaction: ReactionSpec): {
             cfg.to ??
             cfg.database_id ??
             cfg.job_name ??
+            cfg.workflow_id ??
             cfg.target ??
             '',
         );
-  const template = String(
-    cfg.content ?? cfg.body ?? cfg.title ?? cfg.summary ?? '{{ trigger.title }}',
-  );
+  const template =
+    typeof cfg.payload === 'object' && cfg.payload !== null
+      ? JSON.stringify(cfg.payload)
+      : String(
+          cfg.content ?? cfg.body ?? cfg.title ?? cfg.summary ?? cfg.payload ?? '{{ trigger.title }}',
+        );
   return { target, template };
 }
 
@@ -654,5 +726,8 @@ export function formatServiceLabel(service: string, locale?: LocaleCode): string
   if (isCatalogServiceKey(service)) {
     return dict.services.catalog[service].displayName;
   }
+  if (service === 'manual') return locale === 'en' ? 'Manual Trigger' : 'Déclencheur manuel';
+  if (service === 'webhook') return 'Webhook HTTP';
+  if (service === 'subworkflow') return locale === 'en' ? 'Sub-Workflow' : 'Sous-workflow';
   return service;
 }
