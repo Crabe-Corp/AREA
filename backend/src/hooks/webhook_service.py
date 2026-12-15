@@ -1,7 +1,10 @@
+import hashlib
+import hmac
 import json
 from dataclasses import dataclass
+from datetime import UTC, datetime
 from typing import Any, Literal, Protocol
-from uuid import UUID
+from uuid import UUID, uuid4
 
 import httpx
 
@@ -256,4 +259,113 @@ class WebhookIngestionService:
             event_id=event.event_id,
             execution_log_id=dispatch_result.execution_log_id,
             detail="Webhook verified and workflow dispatched.",
+        )
+
+    async def ingest_custom_webhook(
+        self,
+        *,
+        hook_id: UUID,
+        raw_body: bytes,
+        headers: dict[str, str],
+        method: str = "POST",
+        request_id: str | None = None,
+        signature_256: str | None = None,
+        webhook_token: str | None = None,
+    ) -> WebhookIngestionResult:
+        """Ingest a generic incoming HTTP webhook call for a `webhook.incoming_http` workflow."""
+        if len(raw_body) > self._max_body_bytes:
+            raise WebhookError(413, f"Webhook payload exceeds {self._max_body_bytes} bytes limit.")
+
+        ctx = await self._hooks.get_by_id(hook_id)
+        if ctx is None or ctx.service_name != "webhook":
+            raise WebhookError(404, f"Custom webhook hook '{hook_id}' not found.")
+
+        if not ctx.is_active:
+            return WebhookIngestionResult(
+                status="ignored",
+                hook_id=hook_id,
+                detail="Workflow or hook is disabled.",
+            )
+
+        # Optional secret validation: enforced whenever a webhook secret is configured on the hook.
+        if ctx.webhook_secret_encrypted and ctx.webhook_secret_nonce:
+            try:
+                expected_secret = self._cipher.decrypt(
+                    ctx.webhook_secret_encrypted,
+                    ctx.webhook_secret_nonce,
+                )
+            except WebhookSecretCipherError as exc:
+                raise WebhookError(500, "Failed to decrypt webhook secret.") from exc
+
+            valid_token = bool(webhook_token) and hmac.compare_digest(webhook_token, expected_secret)
+            expected_sig = "sha256=" + hmac.new(expected_secret.encode("utf-8"), raw_body, hashlib.sha256).hexdigest()
+            valid_sig = bool(signature_256) and hmac.compare_digest(signature_256, expected_sig)
+            if not (valid_token or valid_sig):
+                raise WebhookError(401, "Invalid webhook secret or HMAC signature.")
+
+        raw_text = raw_body.decode("utf-8", errors="replace")
+        try:
+            parsed_body: Any = json.loads(raw_text) if raw_text.strip() else {}
+        except json.JSONDecodeError:
+            parsed_body = {"raw": raw_text}
+
+        safe_headers = {
+            k.lower(): v
+            for k, v in headers.items()
+            if k.lower() not in {"authorization", "cookie", "x-webhook-secret", "x-hub-signature-256"}
+        }
+        now_iso = datetime.now(UTC).isoformat()
+        event_id = (request_id or "").strip() or f"wh-{uuid4().hex}"
+        event_hash = hashlib.sha256(f"webhook:{hook_id}:{event_id}".encode()).hexdigest()
+
+        event = NormalizedTriggerEvent(
+            event_id=event_id,
+            event_hash=event_hash,
+            payload={
+                "method": method.upper(),
+                "body": parsed_body,
+                "headers": safe_headers,
+                "received_at": now_iso,
+            },
+        )
+
+        claim = await self._deduplicator.try_claim(
+            hook_id=hook_id,
+            event_hash=event.event_hash,
+            event_id=event.event_id,
+            source="webhook",
+        )
+        if not claim.claimed:
+            return WebhookIngestionResult(
+                status="duplicate",
+                hook_id=hook_id,
+                event_id=event.event_id,
+                detail=f"Event already processed ({claim.layer}).",
+            )
+
+        await self._hooks.update_last_event_hash(hook_id, last_event_hash=event.event_hash)
+        dispatch_result = await self._dispatcher.dispatch(
+            area_id=ctx.area_id,
+            user_id=ctx.user_id,
+            hook_id=hook_id,
+            workflow=ctx.workflow,
+            event=event,
+        )
+        if dispatch_result.execution_log_id is not None:
+            await self._deduplicator.attach_execution_log(
+                claim.hook_event_id,
+                dispatch_result.execution_log_id,
+            )
+
+        log.log(
+            f"Dispatched custom webhook hook={hook_id} event_id={event.event_id} "
+            f"log_id={dispatch_result.execution_log_id}",
+            "INFO",
+        )
+        return WebhookIngestionResult(
+            status="dispatched",
+            hook_id=hook_id,
+            event_id=event.event_id,
+            execution_log_id=dispatch_result.execution_log_id,
+            detail="Custom webhook accepted and workflow dispatched.",
         )

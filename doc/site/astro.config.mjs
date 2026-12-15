@@ -142,6 +142,18 @@ export default defineConfig({
           ],
         },
         {
+          label: 'Credentials',
+          items: [
+            { label: 'Overview', slug: 'credentials/overview' },
+            { label: 'GitHub', slug: 'credentials/github' },
+            { label: 'Discord', slug: 'credentials/discord' },
+            { label: 'Jenkins', slug: 'credentials/jenkins' },
+            { label: 'AI (LLM)', slug: 'credentials/ai' },
+            { label: 'Google Workspace', slug: 'credentials/google' },
+            { label: 'Notion', slug: 'credentials/notion' },
+          ],
+        },
+        {
           label: 'Guides',
           items: [
             { label: 'Add a Service Connector', slug: 'guides/connectors' },

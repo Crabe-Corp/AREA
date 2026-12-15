@@ -227,6 +227,9 @@ class HookPoller:
         poll_time: datetime,
     ) -> tuple[list[NormalizedTriggerEvent], str | None, str | None]:
         trigger = ctx.workflow.trigger
+        if ctx.service_name in {"manual", "webhook", "subworkflow"}:
+            return ([], ctx.last_cursor, ctx.last_event_hash)
+
         if ctx.service_name == "schedule":
             try:
                 schedule_result = evaluate_schedule_action(
@@ -246,7 +249,12 @@ class HookPoller:
 
         plain_credentials: dict[str, Any] = {}
         if requires_auth:
-            record = await self._credentials.get_credentials(ctx.user_id, ctx.service_name)
+            if trigger.credential_id is not None:
+                record = await self._credentials.get_credentials(
+                    ctx.user_id, ctx.service_name, credential_id=trigger.credential_id
+                )
+            else:
+                record = await self._credentials.get_credentials(ctx.user_id, ctx.service_name)
             if record is None:
                 raise _HookPollFailure("CREDENTIAL_MISSING")
             if record.revoked_at is not None:
