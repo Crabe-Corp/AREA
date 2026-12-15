@@ -3,6 +3,12 @@ import json
 import time
 from typing import Any
 
+from redis.exceptions import RedisError
+
+from src.logger.logger import logger as AppLogger
+
+log = AppLogger("ai.cache")
+
 
 class AICache:
     """Deterministic prompt/response cache preventing duplicate outbound LLM calls.
@@ -47,8 +53,11 @@ class AICache:
                 if raw:
                     text = raw.decode("utf-8") if isinstance(raw, bytes) else str(raw)
                     return json.loads(text)
-            except Exception:  # noqa: BLE001 — degrade gracefully to in-memory cache
-                pass
+            except (RedisError, OSError, ValueError) as exc:
+                log.log(
+                    f"Redis cache read failed, falling back to in-memory cache: {exc}",
+                    "WARNING",
+                )
         entry = self._memory.get(key)
         if entry is None:
             return None
@@ -63,8 +72,11 @@ class AICache:
             try:
                 await self._redis.set(key, json.dumps(payload), ex=self._ttl_sec)
                 return
-            except Exception:  # noqa: BLE001 — degrade gracefully to in-memory cache
-                pass
+            except (RedisError, OSError, ValueError) as exc:
+                log.log(
+                    f"Redis cache write failed, falling back to in-memory cache: {exc}",
+                    "WARNING",
+                )
         self._memory[key] = (time.monotonic() + self._ttl_sec, dict(payload))
 
     def clear_memory(self) -> None:

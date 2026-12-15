@@ -1,7 +1,12 @@
 from datetime import UTC, datetime
 from typing import Any
 
+from redis.exceptions import RedisError
+
 from src.ai.errors import AIQuotaExceededError
+from src.logger.logger import logger as AppLogger
+
+log = AppLogger("ai.quota")
 
 
 class AIQuotaTracker:
@@ -32,8 +37,11 @@ class AIQuotaTracker:
                 return count
             except AIQuotaExceededError:
                 raise
-            except Exception:  # noqa: BLE001 — fallback to in-memory quota
-                pass
+            except (RedisError, OSError, ValueError) as exc:
+                log.log(
+                    f"Redis quota update failed, falling back to in-memory quota: {exc}",
+                    "WARNING",
+                )
 
         current = self._memory.get(key, 0) + 1
         self._memory[key] = current
