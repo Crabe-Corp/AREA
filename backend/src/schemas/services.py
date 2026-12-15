@@ -18,7 +18,11 @@ def _validate_public_https_url(raw_url: str) -> str:
         raise ValueError("OAuth2 provider URLs must not specify a non-standard port.")
 
     host = (parsed.hostname or "").strip().lower().rstrip(".")
-    if not host or host in {"localhost", "localhost.localdomain"} or host.endswith((".local", ".internal", ".localhost")):
+    if (
+        not host
+        or host in {"localhost", "localhost.localdomain"}
+        or host.endswith((".local", ".internal", ".localhost"))
+    ):
         raise ValueError("OAuth2 provider URL host must be a public domain.")
 
     try:
