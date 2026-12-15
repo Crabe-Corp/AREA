@@ -2666,3 +2666,121 @@ html[data-crabe-blackout='true'] .sun-bg-canvas {
 .sidebar-utils .notif-popover { top: auto; bottom: 0; right: auto; left: calc(100% + 16px); }
 .sidebar-utils .icon-btn { width: 44px; height: 44px; padding: 0; }
 .sidebar-utils .notif-count { position: absolute; top: -6px; right: -6px; border: 2px solid var(--color-surface); box-sizing: content-box; }
+
+/* --- Empty Trigger / First Step CTA in Studio (n8n-style) --- */
+.studio-empty-trigger-cta {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  z-index: 6;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  background: transparent;
+  border: none;
+  padding: 0;
+  cursor: pointer;
+  color: var(--color-on-surface);
+}
+
+.studio-empty-trigger-box {
+  width: 96px;
+  height: 96px;
+  border-radius: 14px;
+  border: 2px dashed var(--color-outline);
+  background: color-mix(in srgb, var(--color-surface) 82%, transparent);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--color-secondary-text);
+  transition: border-color 150ms ease, color 150ms ease, transform 150ms ease, background-color 150ms ease;
+}
+
+.studio-empty-trigger-cta:hover .studio-empty-trigger-box {
+  border-color: var(--color-primary);
+  color: var(--color-primary);
+  background: color-mix(in srgb, var(--color-primary-container) 35%, var(--color-surface));
+  transform: scale(1.04);
+}
+
+.studio-empty-trigger-label {
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--color-on-surface);
+}
+
+/* --- n8n-style Floating Hover Toolbar above Studio Nodes --- */
+.flow-node {
+  position: relative;
+}
+
+.flow-node.is-disabled {
+  opacity: 0.48;
+  filter: grayscale(0.45);
+}
+
+.flow-node-toolbar {
+  position: absolute;
+  bottom: calc(100% + 8px);
+  left: 50%;
+  transform: translateX(-50%) translateY(4px);
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 3px 5px;
+  border-radius: 8px;
+  border: 1px solid var(--color-outline-soft);
+  background: var(--color-surface);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.35);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 120ms ease, transform 120ms ease;
+  z-index: 20;
+}
+
+.flow-node:hover .flow-node-toolbar,
+.flow-node.is-selected .flow-node-toolbar,
+.flow-node-toolbar:hover {
+  opacity: 1;
+  pointer-events: auto;
+  transform: translateX(-50%) translateY(0);
+}
+
+.flow-node-toolbar::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 100%;
+  height: 10px;
+}
+
+.flow-node-toolbar-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 24px;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--color-secondary-text);
+  cursor: pointer;
+  transition: background-color 110ms ease, color 110ms ease;
+}
+
+.flow-node-toolbar-btn:hover {
+  background: color-mix(in srgb, var(--color-on-surface) 10%, transparent);
+  color: var(--color-on-surface);
+}
+
+.flow-node-toolbar-btn.is-active {
+  color: var(--color-primary);
+}
+
+.flow-node-toolbar-btn.is-danger:hover {
+  background: rgba(239, 68, 68, 0.16);
+  color: #f87171;
+}

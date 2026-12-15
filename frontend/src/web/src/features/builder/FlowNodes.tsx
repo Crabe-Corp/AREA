@@ -26,8 +26,12 @@ export interface TriggerNodeData extends Record<string, unknown> {
   action: string;
   target: string;
   credentialId?: string | null;
+  disabled?: boolean;
   runState?: NodeRunState;
   onQuickAppend?: (sourceId: string, sourceHandle?: string) => void;
+  onQuickExecute?: () => void;
+  onQuickToggleDisable?: (nodeId: string) => void;
+  onQuickDelete?: (nodeId: string) => void;
 }
 
 export interface ConditionNodeData extends Record<string, unknown> {
@@ -35,8 +39,12 @@ export interface ConditionNodeData extends Record<string, unknown> {
   field: string;
   operator: ConditionOperator;
   value: string;
+  disabled?: boolean;
   runState?: NodeRunState;
   onQuickAppend?: (sourceId: string, sourceHandle?: string) => void;
+  onQuickExecute?: () => void;
+  onQuickToggleDisable?: (nodeId: string) => void;
+  onQuickDelete?: (nodeId: string) => void;
 }
 
 export interface ReactionNodeData extends Record<string, unknown> {
@@ -46,8 +54,12 @@ export interface ReactionNodeData extends Record<string, unknown> {
   target: string;
   template: string;
   credentialId?: string | null;
+  disabled?: boolean;
   runState?: NodeRunState;
   onQuickAppend?: (sourceId: string, sourceHandle?: string) => void;
+  onQuickExecute?: () => void;
+  onQuickToggleDisable?: (nodeId: string) => void;
+  onQuickDelete?: (nodeId: string) => void;
 }
 
 export type StudioNode =
@@ -61,6 +73,68 @@ function runClassOf(state?: NodeRunState): string {
   return '';
 }
 
+function NodeHoverToolbar({
+  id,
+  disabled,
+  onExecute,
+  onToggleDisable,
+  onDelete,
+}: {
+  id: string;
+  disabled?: boolean;
+  onExecute?: () => void;
+  onToggleDisable?: (nodeId: string) => void;
+  onDelete?: (nodeId: string) => void;
+}) {
+  return (
+    <div className="flow-node-toolbar nodrag nopan" role="toolbar" aria-label="Node actions">
+      <button
+        type="button"
+        className="flow-node-toolbar-btn"
+        title="Execute"
+        aria-label="Execute"
+        onClick={(e) => {
+          e.stopPropagation();
+          onExecute?.();
+        }}
+      >
+        <svg width="13" height="13" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
+          <path d="M4.2 2.8 13 8l-8.8 5.2V2.8z" />
+        </svg>
+      </button>
+      <button
+        type="button"
+        className={`flow-node-toolbar-btn ${disabled ? 'is-active' : ''}`}
+        title={disabled ? 'Enable' : 'Disable'}
+        aria-label={disabled ? 'Enable' : 'Disable'}
+        onClick={(e) => {
+          e.stopPropagation();
+          onToggleDisable?.(id);
+        }}
+      >
+        <svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" aria-hidden="true">
+          <path d="M8 2.2v5" />
+          <path d="M4.6 4.2a5 5 0 1 0 6.8 0" />
+        </svg>
+      </button>
+      <button
+        type="button"
+        className="flow-node-toolbar-btn is-danger"
+        title="Delete"
+        aria-label="Delete"
+        onClick={(e) => {
+          e.stopPropagation();
+          onDelete?.(id);
+        }}
+      >
+        <svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <path d="M3 4.5h10M6.2 4.5V3.2c0-.4.3-.7.7-.7h2.2c.4 0 .7.3.7.7v1.3m-5.3 0 .5 8.3c0 .4.4.7.8.7h4.4c.4 0 .8-.3.8-.7l.5-8.3" />
+        </svg>
+      </button>
+    </div>
+  );
+}
+
 const TriggerFlowNodeComponent = ({
   id,
   data,
@@ -68,7 +142,16 @@ const TriggerFlowNodeComponent = ({
 }: NodeProps<Node<TriggerNodeData, 'trigger'>>) => {
   const { dict, locale } = useI18n();
   return (
-    <div className={`flow-node ${selected ? 'is-selected' : ''} ${runClassOf(data.runState)}`}>
+    <div
+      className={`flow-node ${selected ? 'is-selected' : ''} ${data.disabled ? 'is-disabled' : ''} ${runClassOf(data.runState)}`}
+    >
+      <NodeHoverToolbar
+        id={id}
+        disabled={data.disabled}
+        onExecute={data.onQuickExecute}
+        onToggleDisable={data.onQuickToggleDisable}
+        onDelete={data.onQuickDelete}
+      />
       <div className="flow-node-icon">
         <BrandLogo service={data.service} size={20} />
       </div>
@@ -108,8 +191,15 @@ const ConditionFlowNodeComponent = ({
   const shortField = data.field.replace(/^trigger\./, '');
   return (
     <div
-      className={`flow-node is-condition ${selected ? 'is-selected' : ''} ${runClassOf(data.runState)}`}
+      className={`flow-node is-condition ${selected ? 'is-selected' : ''} ${data.disabled ? 'is-disabled' : ''} ${runClassOf(data.runState)}`}
     >
+      <NodeHoverToolbar
+        id={id}
+        disabled={data.disabled}
+        onExecute={data.onQuickExecute}
+        onToggleDisable={data.onQuickToggleDisable}
+        onDelete={data.onQuickDelete}
+      />
       <Handle type="target" position={Position.Left} id="in" />
 
       <div className="flow-node-icon">{dict.studio.ifBadge}</div>
@@ -157,7 +247,16 @@ const ReactionFlowNodeComponent = ({
 }: NodeProps<Node<ReactionNodeData, 'reaction'>>) => {
   const { dict, locale } = useI18n();
   return (
-    <div className={`flow-node ${selected ? 'is-selected' : ''} ${runClassOf(data.runState)}`}>
+    <div
+      className={`flow-node ${selected ? 'is-selected' : ''} ${data.disabled ? 'is-disabled' : ''} ${runClassOf(data.runState)}`}
+    >
+      <NodeHoverToolbar
+        id={id}
+        disabled={data.disabled}
+        onExecute={data.onQuickExecute}
+        onToggleDisable={data.onQuickToggleDisable}
+        onDelete={data.onQuickDelete}
+      />
       <Handle type="target" position={Position.Left} id="in" />
 
       <div className="flow-node-icon">

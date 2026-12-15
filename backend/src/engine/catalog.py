@@ -175,6 +175,83 @@ SERVICE_DEFINITIONS: dict[str, ServiceDefinition] = {
         },
         reactions={},
     ),
+    "manual": ServiceDefinition(
+        name="manual",
+        display_name="Manual Trigger",
+        auth_type="none",
+        execution_mode="internal",
+        actions={
+            "manual_trigger": ActionDefinition(
+                name="manual_trigger",
+                description="Triggered manually when clicking Execute in AREA (no token required)",
+                output_keys=frozenset({"triggered_at", "triggered_by", "payload"}),
+                required_params=frozenset(),
+                trigger_types=("webhook",),
+                sample_payload={
+                    "triggered_at": "2026-12-15T09:00:00+00:00",
+                    "triggered_by": "manual",
+                    "payload": {"source": "studio"},
+                },
+            ),
+        },
+        reactions={},
+    ),
+    "webhook": ServiceDefinition(
+        name="webhook",
+        display_name="Webhook",
+        auth_type="none",
+        execution_mode="internal",
+        actions={
+            "incoming_http": ActionDefinition(
+                name="incoming_http",
+                description="Triggered on receiving an HTTP POST request at the workflow webhook URL",
+                output_keys=frozenset({"method", "body", "headers", "received_at"}),
+                required_params=frozenset(),
+                trigger_types=("webhook",),
+                sample_payload={
+                    "method": "POST",
+                    "body": {"event": "ping", "source": "external"},
+                    "headers": {"content-type": "application/json"},
+                    "received_at": "2026-12-15T09:00:00+00:00",
+                },
+            ),
+        },
+        reactions={},
+    ),
+    "subworkflow": ServiceDefinition(
+        name="subworkflow",
+        display_name="Sub-Workflow",
+        auth_type="none",
+        execution_mode="internal",
+        actions={
+            "called_by_workflow": ActionDefinition(
+                name="called_by_workflow",
+                description="Triggered when invoked by another workflow's Execute Workflow node",
+                output_keys=frozenset({"caller_workflow_id", "payload", "depth", "triggered_at"}),
+                required_params=frozenset(),
+                trigger_types=("webhook",),
+                sample_payload={
+                    "caller_workflow_id": "00000000-0000-0000-0000-000000000001",
+                    "payload": {"message": "hello from parent"},
+                    "depth": 1,
+                    "triggered_at": "2026-12-15T09:00:00+00:00",
+                },
+            ),
+        },
+        reactions={
+            "execute_workflow": ReactionDefinition(
+                name="execute_workflow",
+                description="Invoke another workflow owned by your account (max recursion depth 5)",
+                output_keys=frozenset({"target_workflow_id", "status", "depth"}),
+                required_params=frozenset({"workflow_id"}),
+                sample_output={
+                    "target_workflow_id": "00000000-0000-0000-0000-000000000002",
+                    "status": "queued",
+                    "depth": 1,
+                },
+            ),
+        },
+    ),
     "google": ServiceDefinition(
         name="google",
         display_name="Google Workspace",
