@@ -187,6 +187,14 @@ async def list_services(
     return results
 
 
+def _require_admin(user: User) -> None:
+    if getattr(user, "role", None) != "admin":
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Admin privileges are required to manage OAuth2 provider configurations.",
+        )
+
+
 @router.get(
     "/{service}/oauth-config",
     response_model=OAuthProviderConfigResponse,
@@ -194,10 +202,11 @@ async def list_services(
 )
 async def get_service_oauth_config(
     service: str,
-    _current_user: Annotated[User, Depends(get_current_user)],
+    current_user: Annotated[User, Depends(get_current_user)],
     db: Annotated[AsyncSession, Depends(get_db)],
     settings: Annotated[ServiceOAuthSettings, Depends(get_service_oauth_settings)],
 ) -> OAuthProviderConfigResponse:
+    _require_admin(current_user)
     slug = _normalize_service_slug(service)
     row = (await db.execute(select(Service).where(Service.name == slug))).scalar_one_or_none()
     db_override = _extract_db_oauth_override(row)
@@ -222,10 +231,11 @@ async def get_service_oauth_config(
 async def update_service_oauth_config(
     service: str,
     payload: OAuthProviderConfigUpdate,
-    _current_user: Annotated[User, Depends(get_current_user)],
+    current_user: Annotated[User, Depends(get_current_user)],
     db: Annotated[AsyncSession, Depends(get_db)],
     settings: Annotated[ServiceOAuthSettings, Depends(get_service_oauth_settings)],
 ) -> OAuthProviderConfigResponse:
+    _require_admin(current_user)
     slug = _normalize_service_slug(service)
     row = (await db.execute(select(Service).where(Service.name == slug))).scalar_one_or_none()
 
