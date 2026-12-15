@@ -15,9 +15,12 @@ export function ApiKeyConfigForm({
   onConnected,
 }: ApiKeyConfigFormProps) {
   const isDiscord = service === 'discord';
+  const isAI = service === 'ai';
   const isJenkins = service === 'jenkins';
   const [webhookUrl, setWebhookUrl] = useState('');
   const [botToken, setBotToken] = useState('');
+  const [aiProvider, setAiProvider] = useState('gemini');
+  const [aiModel, setAiModel] = useState('');
   const [username, setUsername] = useState('');
   const [apiToken, setApiToken] = useState('');
   const [baseUrl, setBaseUrl] = useState('');
@@ -34,6 +37,15 @@ export function ApiKeyConfigForm({
     if (isDiscord) {
       if (webhookUrl.trim()) credentials.webhook_url = webhookUrl.trim();
       if (botToken.trim()) credentials.bot_token = botToken.trim();
+    } else if (isAI) {
+      if (!apiToken.trim()) {
+        setError('Renseigne ta clé API LLM personnelle (stockée chiffrée AES-256-GCM).');
+        return;
+      }
+      credentials.provider = aiProvider;
+      credentials.api_key = apiToken.trim();
+      if (aiModel.trim()) credentials.model = aiModel.trim();
+      if (baseUrl.trim()) credentials.base_url = baseUrl.trim();
     } else if (isJenkins) {
       if (!baseUrl.trim() || !username.trim() || !apiToken.trim()) {
         setError("Renseigne l'URL de l'instance Jenkins, le nom d'utilisateur et l'API Token.");
@@ -133,6 +145,73 @@ export function ApiKeyConfigForm({
                   placeholder="MTIzNDU2Nzg5..."
                   value={botToken}
                   onChange={(e) => setBotToken(e.target.value)}
+                />
+              </div>
+            </>
+          ) : isAI ? (
+            <>
+              <div className="form-group">
+                <label className="form-label" htmlFor="ai-provider">
+                  Fournisseur LLM
+                </label>
+                <select
+                  id="ai-provider"
+                  className="form-input"
+                  value={aiProvider}
+                  onChange={(e) => setAiProvider(e.target.value)}
+                >
+                  <option value="gemini">Google Gemini</option>
+                  <option value="anthropic">Claude (Anthropic)</option>
+                  <option value="openai">ChatGPT (OpenAI)</option>
+                  <option value="openai_compatible">OpenAI-compatible (Groq, Mistral, OpenRouter, Ollama…)</option>
+                </select>
+              </div>
+
+              <div className="form-group">
+                <label className="form-label" htmlFor="ai-api-key">
+                  Clé API personnelle
+                </label>
+                <input
+                  id="ai-api-key"
+                  type="password"
+                  className="form-input"
+                  placeholder="AIza… / sk-ant-… / sk-…"
+                  value={apiToken}
+                  onChange={(e) => setApiToken(e.target.value)}
+                />
+              </div>
+
+              <div className="form-group">
+                <label className="form-label" htmlFor="ai-model">
+                  Modèle par défaut (optionnel)
+                </label>
+                <input
+                  id="ai-model"
+                  type="text"
+                  className="form-input"
+                  placeholder={
+                    aiProvider === 'gemini'
+                      ? 'gemini-2.5-flash'
+                      : aiProvider === 'anthropic'
+                        ? 'claude-sonnet-4-5-20250929'
+                        : 'gpt-4o-mini'
+                  }
+                  value={aiModel}
+                  onChange={(e) => setAiModel(e.target.value)}
+                />
+              </div>
+
+              <div className="form-group">
+                <label className="form-label" htmlFor="ai-base-url">
+                  URL de base API (optionnel — OpenAI-compatible)
+                </label>
+                <input
+                  id="ai-base-url"
+                  type="url"
+                  className="form-input"
+                  placeholder="https://api.groq.com/openai/v1"
+                  value={baseUrl}
+                  onChange={(e) => setBaseUrl(e.target.value)}
                 />
               </div>
             </>

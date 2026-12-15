@@ -164,6 +164,22 @@ class WorkflowRunner:
             sample_output = (
                 dict(react_def.sample_output) if (react_def and react_def.sample_output) else {"dry_run": True}
             )
+            if node.service == "ai":
+                raw_out = resolved_config.get("output_keys")
+                inst_keys: list[str] = []
+                if isinstance(raw_out, str):
+                    inst_keys = [k.strip() for k in raw_out.split(",") if k.strip()]
+                elif isinstance(raw_out, list):
+                    inst_keys = [str(k).strip() for k in raw_out if str(k).strip()]
+                for k in inst_keys:
+                    sample_output[k] = f"[dry-run:{k}]"
+                sample_output["dry_run"] = True
+                sample_output["request_preview"] = {
+                    "service": "ai",
+                    "reaction": node.reaction,
+                    "headers": {"Authorization": "***REDACTED***"},
+                    "config": sanitized_config,
+                }
             state.context[step_id] = sample_output
             state.executed_reaction_count += 1
             return StepResultSchema(
@@ -227,6 +243,7 @@ class WorkflowRunner:
             for secret_val in creds_plain.values():
                 if isinstance(secret_val, str) and secret_val:
                     state.seen_secrets.add(secret_val)
+            creds_plain["_user_id"] = str(user_id)
 
         effective_timeout = self._step_timeout_for(node)
         max_attempts = 1 + node.max_retries
