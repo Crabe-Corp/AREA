@@ -1875,59 +1875,81 @@ html[data-crabe-blackout='true'] .sun-bg-canvas {
 }
 
 /* ==========================================================================
-   Mode Soleil 3D — Design raffiné (primaire noir + accents solaires dynamiques)
+   Direction Artistique Solaire — Design raffiné sur l'ensemble de l'application
    ========================================================================== */
 
-.app-shell.is-home-sun {
+.app-shell.is-sun-theme,
+html[data-simple-mode='3d'] .auth-shell {
   --ease-sun-out: cubic-bezier(0.23, 1, 0.32, 1);
   font-optical-sizing: auto;
 }
 
-.app-shell.is-home-sun ::selection {
+.app-shell.is-sun-theme ::selection,
+html[data-simple-mode='3d'] .auth-shell ::selection {
   background-color: var(--sun-accent-soft);
   color: var(--color-on-surface);
 }
 
-.app-shell.is-home-sun :focus-visible {
+.app-shell.is-sun-theme :focus-visible,
+html[data-simple-mode='3d'] .auth-shell :focus-visible {
   outline: 2px solid var(--sun-accent);
   outline-offset: 2px;
 }
 
-.app-shell.is-home-sun .display-title {
+.app-shell.is-sun-theme .display-title,
+.app-shell.is-sun-theme .section-title,
+html[data-simple-mode='3d'] .auth-shell .section-title {
   line-height: 1.2;
-  letter-spacing: -0.025em;
+  letter-spacing: -0.02em;
   text-wrap: balance;
 }
 
-.app-shell.is-home-sun .cta-title {
+.app-shell.is-sun-theme .cta-title {
   letter-spacing: -0.015em;
   text-wrap: balance;
 }
 
-.app-shell.is-home-sun .notif-item-time,
-.app-shell.is-home-sun .user-meta,
-.app-shell.is-home-sun .sun-reset-link,
-.app-shell.is-home-sun .sun-slider-value {
+.app-shell.is-sun-theme .notif-item-time,
+.app-shell.is-sun-theme .user-meta,
+.app-shell.is-sun-theme .sun-reset-link,
+.app-shell.is-sun-theme .sun-slider-value {
   letter-spacing: 0.012em;
 }
 
-.app-shell.is-home-sun .notif-item-time,
-.app-shell.is-home-sun .status-badge,
-.app-shell.is-home-sun .notif-count {
+.app-shell.is-sun-theme .notif-item-time,
+.app-shell.is-sun-theme .status-badge,
+.app-shell.is-sun-theme .notif-count {
   font-variant-numeric: tabular-nums;
 }
 
 /* Surfaces opaques avec profondeur, micro-filet supérieur et transitions douces */
-[data-theme='dark'] .app-shell.is-home-sun .sidebar {
+[data-theme='dark'] .app-shell.is-sun-theme .sidebar {
   background-color: #0a0a0d;
   border-right: 1px solid rgba(255, 255, 255, 0.08);
   box-shadow: 12px 0 32px -12px rgba(0, 0, 0, 0.72);
   transition: background-color 220ms ease, border-color 220ms ease;
 }
 
-[data-theme='dark'] .app-shell.is-home-sun .cta-banner,
-[data-theme='dark'] .app-shell.is-home-sun .routine-card,
-[data-theme='dark'] .app-shell.is-home-sun .outlined-card {
+[data-theme='dark'] .app-shell.is-sun-theme :is(
+  .cta-banner,
+  .routine-card,
+  .outlined-card,
+  .catalog-card,
+  .detail-panel,
+  .danger-card,
+  .legal-article,
+  .connection-row,
+  .connections-admin-panel,
+  .connections-empty,
+  .notif-popover,
+  .cred-menu,
+  .cred-dialog,
+  .studio-bar,
+  .studio-canvas-shell,
+  .studio-panel,
+  .flow-node
+),
+html[data-theme='dark'][data-simple-mode='3d'] .auth-card {
   background-color: #0e0e12;
   border: 1px solid var(--color-outline-soft);
   box-shadow:
@@ -1937,22 +1959,39 @@ html[data-crabe-blackout='true'] .sun-bg-canvas {
   transition: border-color 220ms ease, background-color 220ms ease;
 }
 
-[data-theme='dark'] .app-shell.is-home-sun .cta-banner {
+[data-theme='dark'] .app-shell.is-sun-theme .cta-banner {
   background-color: #111116;
   border-color: var(--sun-accent-border);
   padding: 24px 28px;
 }
 
-[data-theme='light'] .app-shell.is-home-sun .sidebar {
+[data-theme='light'] .app-shell.is-sun-theme .sidebar {
   background-color: #ffffff;
   border-right: 1px solid var(--color-outline-soft);
   box-shadow: 8px 0 24px -12px rgba(10, 10, 14, 0.12);
   transition: background-color 220ms ease, border-color 220ms ease;
 }
 
-[data-theme='light'] .app-shell.is-home-sun .cta-banner,
-[data-theme='light'] .app-shell.is-home-sun .routine-card,
-[data-theme='light'] .app-shell.is-home-sun .outlined-card {
+[data-theme='light'] .app-shell.is-sun-theme :is(
+  .cta-banner,
+  .routine-card,
+  .outlined-card,
+  .catalog-card,
+  .detail-panel,
+  .danger-card,
+  .legal-article,
+  .connection-row,
+  .connections-admin-panel,
+  .connections-empty,
+  .notif-popover,
+  .cred-menu,
+  .cred-dialog,
+  .studio-bar,
+  .studio-canvas-shell,
+  .studio-panel,
+  .flow-node
+),
+html[data-theme='light'][data-simple-mode='3d'] .auth-card {
   background-color: #ffffff;
   border: 1px solid var(--color-outline-soft);
   box-shadow:
@@ -1961,12 +2000,12 @@ html[data-crabe-blackout='true'] .sun-bg-canvas {
   transition: border-color 220ms ease, background-color 220ms ease;
 }
 
-[data-theme='light'] .app-shell.is-home-sun .cta-banner {
+[data-theme='light'] .app-shell.is-sun-theme .cta-banner {
   border-color: var(--sun-accent-border);
   padding: 24px 28px;
 }
 
-/* Footer transparent conservé + vibrancy pour garantir la lisibilité sur la couronne solaire */
+/* Footer transparent conservé sur l'accueil 3D + vibrancy sur la couronne solaire */
 .app-shell.is-home-sun .app-footer {
   background-color: transparent;
   border-top-color: rgba(255, 255, 255, 0.12);
@@ -1982,13 +2021,13 @@ html[data-crabe-blackout='true'] .sun-bg-canvas {
 }
 
 /* Accents solaires lisibles sur les éléments d'état & repères */
-.app-shell.is-home-sun .brand-mark,
-.app-shell.is-home-sun .chain-arrow {
+.app-shell.is-sun-theme :is(.brand-mark, .chain-arrow, .builder-step-tag, .inline-link, .connections-admin-link, .cred-docs-row a),
+html[data-simple-mode='3d'] .auth-shell :is(.brand-mark, .inline-link) {
   color: var(--sun-accent);
   transition: color 220ms ease;
 }
 
-.app-shell.is-home-sun .nav-item {
+.app-shell.is-sun-theme .nav-item {
   transition:
     background-color 180ms var(--ease-sun-out),
     color 180ms var(--ease-sun-out),
@@ -1997,24 +2036,24 @@ html[data-crabe-blackout='true'] .sun-bg-canvas {
   border: 1px solid transparent;
 }
 
-.app-shell.is-home-sun .nav-item:active {
+.app-shell.is-sun-theme .nav-item:active {
   transform: scale(0.98);
 }
 
-.app-shell.is-home-sun .nav-item.is-active {
+.app-shell.is-sun-theme .nav-item.is-active {
   background-color: var(--sun-accent-soft);
   color: var(--sun-accent);
   border-color: var(--sun-accent-border);
 }
 
-.app-shell.is-home-sun .status-badge.is-primary {
+.app-shell.is-sun-theme .status-badge.is-primary {
   background-color: var(--sun-accent-soft);
   color: var(--sun-accent);
   border: 1px solid var(--sun-accent-border);
   transition: background-color 220ms ease, color 220ms ease, border-color 220ms ease;
 }
 
-.app-shell.is-home-sun .icon-badge {
+.app-shell.is-sun-theme .icon-badge {
   background-color: var(--sun-accent-soft);
   color: var(--sun-accent);
   border: 1px solid var(--color-outline-soft);
@@ -2022,7 +2061,8 @@ html[data-crabe-blackout='true'] .sun-bg-canvas {
 }
 
 /* Bouton primaire noir profond + liseré solaire + retour tactile immédiat */
-.app-shell.is-home-sun .primary-btn {
+.app-shell.is-sun-theme .primary-btn,
+html[data-simple-mode='3d'] .auth-shell .primary-btn {
   background-color: var(--color-primary);
   color: var(--color-on-primary);
   border: 1px solid var(--sun-accent-border);
@@ -2036,7 +2076,8 @@ html[data-crabe-blackout='true'] .sun-bg-canvas {
     box-shadow 180ms var(--ease-sun-out);
 }
 
-.app-shell.is-home-sun .primary-btn:hover {
+.app-shell.is-sun-theme .primary-btn:hover,
+html[data-simple-mode='3d'] .auth-shell .primary-btn:hover {
   opacity: 1;
   background-color: #16161c;
   border-color: var(--sun-accent);
@@ -2045,48 +2086,104 @@ html[data-crabe-blackout='true'] .sun-bg-canvas {
     0 10px 24px -8px rgba(0, 0, 0, 0.78);
 }
 
-.app-shell.is-home-sun .primary-btn:active {
+.app-shell.is-sun-theme .primary-btn:active,
+html[data-simple-mode='3d'] .auth-shell .primary-btn:active {
   transform: scale(0.97);
 }
 
-/* Cartes non cliquables : bordure douce sans soulèvement trompeur */
-.app-shell.is-home-sun .routine-card:hover {
+.app-shell.is-sun-theme .secondary-btn {
+  background-color: var(--sun-accent-soft);
+  color: var(--sun-accent);
+  border: 1px solid var(--sun-accent-border);
+  transition:
+    background-color 160ms var(--ease-sun-out),
+    color 160ms var(--ease-sun-out),
+    border-color 160ms var(--ease-sun-out),
+    transform 100ms ease-out;
+}
+
+.app-shell.is-sun-theme .secondary-btn:hover {
+  background-color: var(--color-primary);
+  color: var(--color-on-primary);
+  border-color: var(--sun-accent);
+}
+
+.app-shell.is-sun-theme .secondary-btn:active,
+.app-shell.is-sun-theme .ghost-btn:active,
+html[data-simple-mode='3d'] .auth-shell .ghost-btn:active {
+  transform: scale(0.97);
+}
+
+.app-shell.is-sun-theme .ghost-btn,
+html[data-simple-mode='3d'] .auth-shell .ghost-btn {
+  transition:
+    background-color 160ms var(--ease-sun-out),
+    color 160ms var(--ease-sun-out),
+    border-color 160ms var(--ease-sun-out),
+    transform 100ms ease-out;
+}
+
+.app-shell.is-sun-theme .ghost-btn:hover,
+html[data-simple-mode='3d'] .auth-shell .ghost-btn:hover {
+  background-color: var(--sun-accent-soft);
+  color: var(--sun-accent);
   border-color: var(--sun-accent-border);
 }
 
+/* Cartes : bordure douce solaire au survol */
+.app-shell.is-sun-theme :is(.routine-card, .catalog-card, .connection-row):hover {
+  border-color: var(--sun-accent-border);
+}
+
+/* Studio canvas & noeuds */
+.app-shell.is-sun-theme .studio-canvas-shell .react-flow {
+  --xy-edge-stroke-selected-default: var(--sun-accent);
+  --xy-connectionline-stroke-default: var(--sun-accent);
+}
+
+.app-shell.is-sun-theme .flow-node.is-selected {
+  border-color: var(--sun-accent);
+  box-shadow: 0 0 0 2px var(--sun-accent-soft), 0 12px 28px -10px rgba(0, 0, 0, 0.5);
+}
+
+.app-shell.is-sun-theme .studio-resize-handle:hover::after,
+.app-shell.is-sun-theme .studio-resize-handle.is-dragging::after {
+  background-color: var(--sun-accent);
+}
+
 /* Switches : état ON solaire + étirement tactile du pouce à l'appui (façon iOS) */
-.app-shell.is-home-sun .switch-track {
+.app-shell.is-sun-theme .switch-track {
   border-color: var(--color-outline-soft);
   background-color: var(--color-bg);
 }
 
-.app-shell.is-home-sun .switch-btn.is-on .switch-track {
+.app-shell.is-sun-theme .switch-btn.is-on .switch-track {
   background-color: var(--sun-accent);
   border-color: var(--sun-accent);
 }
 
-.app-shell.is-home-sun .switch-btn .switch-thumb {
+.app-shell.is-sun-theme .switch-btn .switch-thumb {
   transition:
     transform 180ms var(--ease-sun-out),
     width 110ms ease-out,
     background-color 180ms ease;
 }
 
-.app-shell.is-home-sun .switch-btn.is-on .switch-thumb {
+.app-shell.is-sun-theme .switch-btn.is-on .switch-thumb {
   background-color: var(--sun-accent-text);
 }
 
-.app-shell.is-home-sun .switch-btn:active .switch-thumb {
+.app-shell.is-sun-theme .switch-btn:active .switch-thumb {
   width: 21px;
 }
 
-.app-shell.is-home-sun .switch-btn.is-on:active .switch-thumb {
+.app-shell.is-sun-theme .switch-btn.is-on:active .switch-thumb {
   transform: translateX(16px);
 }
 
-/* Boutons d'en-tête & contrôles du soleil */
-.app-shell.is-home-sun .icon-btn,
-.app-shell.is-home-sun .filter-pill {
+/* Boutons d'en-tête, filtres, onglets & champs */
+.app-shell.is-sun-theme :is(.icon-btn, .filter-pill, .connections-tab),
+html[data-simple-mode='3d'] .auth-shell .icon-btn {
   transition:
     background-color 150ms var(--ease-sun-out),
     color 150ms var(--ease-sun-out),
@@ -2094,15 +2191,64 @@ html[data-crabe-blackout='true'] .sun-bg-canvas {
     transform 100ms ease-out;
 }
 
-.app-shell.is-home-sun .icon-btn:hover {
+.app-shell.is-sun-theme :is(.filter-pill, .connections-tab) {
+  border: 1px solid transparent;
+}
+
+.app-shell.is-sun-theme :is(.filter-pill, .connections-tab):hover {
+  background-color: var(--sun-accent-soft);
+  color: var(--color-on-surface);
+}
+
+.app-shell.is-sun-theme :is(.filter-pill, .connections-tab).is-active {
   background-color: var(--sun-accent-soft);
   color: var(--sun-accent);
   border-color: var(--sun-accent-border);
 }
 
-.app-shell.is-home-sun .icon-btn:active,
-.app-shell.is-home-sun .filter-pill:active {
+.app-shell.is-sun-theme .icon-btn:hover,
+html[data-simple-mode='3d'] .auth-shell .icon-btn:hover {
+  background-color: var(--sun-accent-soft);
+  color: var(--sun-accent);
+  border-color: var(--sun-accent-border);
+}
+
+.app-shell.is-sun-theme .notif-count {
+  background-color: var(--sun-accent-soft);
+  color: var(--sun-accent);
+  border: 1px solid var(--sun-accent-border);
+}
+
+.app-shell.is-sun-theme .icon-btn:active,
+.app-shell.is-sun-theme .filter-pill:active,
+.app-shell.is-sun-theme .connections-tab:active,
+html[data-simple-mode='3d'] .auth-shell .icon-btn:active {
   transform: scale(0.96);
+}
+
+.app-shell.is-sun-theme :is(.form-input, .form-select, .form-textarea, .connections-search, .connections-sort, .studio-title-input),
+html[data-simple-mode='3d'] .auth-shell :is(.form-input, .form-select, .form-textarea) {
+  transition: border-color 160ms ease, background-color 160ms ease, box-shadow 160ms ease;
+}
+
+.app-shell.is-sun-theme :is(.form-input, .form-select, .form-textarea, .connections-search, .connections-sort, .studio-title-input):focus,
+html[data-simple-mode='3d'] .auth-shell :is(.form-input, .form-select, .form-textarea):focus {
+  border-color: var(--sun-accent);
+  box-shadow: 0 0 0 3px var(--sun-accent-soft);
+  outline: none;
+}
+
+.app-shell.is-sun-theme .token-chip:hover,
+.app-shell.is-sun-theme .cred-type-item.is-active,
+.app-shell.is-sun-theme .cred-menu button:hover:not(:disabled) {
+  border-color: var(--sun-accent-border);
+  background-color: var(--sun-accent-soft);
+  color: var(--sun-accent);
+}
+
+.app-shell.is-sun-theme .cred-docs-row {
+  background: var(--sun-accent-soft);
+  border-color: var(--sun-accent-border);
 }
 
 .sun-controls {
@@ -2286,19 +2432,37 @@ html[data-crabe-blackout='true'] .sun-bg-canvas {
 }
 
 /* Contraste renforcé (préférence OS + toggle interne de l'app) */
-[data-contrast='reinforced'] .app-shell.is-home-sun .cta-banner,
-[data-contrast='reinforced'] .app-shell.is-home-sun .routine-card,
-[data-contrast='reinforced'] .app-shell.is-home-sun .outlined-card,
-[data-contrast='reinforced'] .app-shell.is-home-sun .sun-controls-panel {
+[data-contrast='reinforced'] .app-shell.is-sun-theme :is(
+  .cta-banner,
+  .routine-card,
+  .outlined-card,
+  .catalog-card,
+  .detail-panel,
+  .connection-row,
+  .studio-bar,
+  .studio-panel,
+  .flow-node,
+  .sun-controls-panel
+),
+html[data-contrast='reinforced'][data-simple-mode='3d'] .auth-card {
   border-width: 1.5px;
   border-color: var(--sun-accent);
 }
 
 @media (prefers-contrast: more) {
-  .app-shell.is-home-sun .cta-banner,
-  .app-shell.is-home-sun .routine-card,
-  .app-shell.is-home-sun .outlined-card,
-  .app-shell.is-home-sun .sun-controls-panel {
+  .app-shell.is-sun-theme :is(
+    .cta-banner,
+    .routine-card,
+    .outlined-card,
+    .catalog-card,
+    .detail-panel,
+    .connection-row,
+    .studio-bar,
+    .studio-panel,
+    .flow-node,
+    .sun-controls-panel
+  ),
+  html[data-simple-mode='3d'] .auth-card {
     border-width: 1.5px;
     border-color: var(--sun-accent);
   }
@@ -2315,12 +2479,18 @@ html[data-crabe-blackout='true'] .sun-bg-canvas {
   transition: opacity 150ms ease, visibility 0ms linear 0ms;
 }
 
-[data-motion='reduced'] .app-shell.is-home-sun .primary-btn:active,
-[data-motion='reduced'] .app-shell.is-home-sun .icon-btn:active,
-[data-motion='reduced'] .app-shell.is-home-sun .filter-pill:active,
-[data-motion='reduced'] .app-shell.is-home-sun .nav-item:active,
-[data-motion='reduced'] .app-shell.is-home-sun .sun-preset-btn:active,
-[data-motion='reduced'] .app-shell.is-home-sun .sun-reset-link:active {
+[data-motion='reduced'] .app-shell.is-sun-theme :is(
+  .primary-btn,
+  .secondary-btn,
+  .ghost-btn,
+  .icon-btn,
+  .filter-pill,
+  .connections-tab,
+  .nav-item,
+  .sun-preset-btn,
+  .sun-reset-link
+):active,
+html[data-motion='reduced'][data-simple-mode='3d'] .auth-shell :is(.primary-btn, .ghost-btn, .icon-btn):active {
   transform: none;
 }
 
@@ -2339,12 +2509,18 @@ html[data-crabe-blackout='true'] .sun-bg-canvas {
   .orbit-backdrop.is-activity,
   .sun-controls-panel,
   .sun-controls-panel[data-state='open'],
-  .app-shell.is-home-sun .primary-btn:active,
-  .app-shell.is-home-sun .icon-btn:active,
-  .app-shell.is-home-sun .filter-pill:active,
-  .app-shell.is-home-sun .nav-item:active,
-  .app-shell.is-home-sun .sun-preset-btn:active,
-  .app-shell.is-home-sun .sun-reset-link:active {
+  .app-shell.is-sun-theme :is(
+    .primary-btn,
+    .secondary-btn,
+    .ghost-btn,
+    .icon-btn,
+    .filter-pill,
+    .connections-tab,
+    .nav-item,
+    .sun-preset-btn,
+    .sun-reset-link
+  ):active,
+  html[data-simple-mode='3d'] .auth-shell :is(.primary-btn, .ghost-btn, .icon-btn):active {
     transform: none !important;
   }
 }

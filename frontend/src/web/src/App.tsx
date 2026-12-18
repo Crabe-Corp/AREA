@@ -232,7 +232,7 @@ export default function App() {
     for (const cssVar of SUN_UI_CSS_VARS) {
       rootStyle.removeProperty(cssVar);
     }
-    const useSunPalette = route === 'accueil' && !a11y.simpleMode;
+    const useSunPalette = !a11y.simpleMode;
     if (useSunPalette) {
       const dynamicVars = deriveUiColorsFromSun(sunConfig, theme);
       for (const [cssVar, value] of Object.entries(dynamicVars)) {
@@ -246,7 +246,7 @@ export default function App() {
         rootStyle.removeProperty(cssVar);
       }
     };
-  }, [route, a11y.simpleMode, sunConfig, theme]);
+  }, [a11y.simpleMode, sunConfig, theme]);
 
   const refreshServerData = useCallback(async () => {
     const [disc, wfData, srvData, syncedUser] = await Promise.all([
@@ -698,7 +698,9 @@ export default function App() {
     route !== 'accueil' && route !== 'builder' ? dict.routes.headers[route] : null;
 
   return (
-    <div className={`app-shell ${showSun3D ? 'is-home-sun' : ''}`}>
+    <div
+      className={`app-shell ${!a11y.simpleMode ? 'is-sun-theme' : ''} ${showSun3D ? 'is-home-sun' : ''}`}
+    >
       <a href="#main-content" className="skip-link">
         {dict.nav.skipToContent}
       </a>
