@@ -1069,6 +1069,15 @@ export async function logoutRequest(): Promise<void> {
   }, false).catch(() => undefined);
 }
 
+export async function exportGdprDataRequest(): Promise<Record<string, unknown> | null> {
+  try {
+    return await requestJson<Record<string, unknown>>('/api/v1/auth/me/export');
+  } catch (err) {
+    if (!shouldFallbackToMockDb(err)) throw err;
+    return null;
+  }
+}
+
 export async function deleteAccountRequest(): Promise<void> {
   const uid = activeUserId();
   try {
