@@ -1,6 +1,7 @@
 from collections.abc import Generator
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
+from typing import Any
 from uuid import UUID, uuid4
 
 import jwt
@@ -224,6 +225,54 @@ class InMemoryAuthRepository:
 
         self.oidc_accounts[(provider, provider_user_id)] = user.id
         return user
+
+    async def export_user_gdpr_data(self, *, user: FakeUser) -> dict[str, Any]:
+        return {
+            "schema": "solar.gdpr-portability.v1",
+            "exported_at": datetime.now(UTC),
+            "legal_basis": "GDPR Art. 15 (Right of access) & Art. 20 (Right to data portability)",
+            "data_inventory": [
+                {
+                    "category": "Identity & Account Profile",
+                    "table": "users",
+                    "purpose": "Account authentication and workflow ownership",
+                    "legal_basis": "Contract execution (Art. 6.1.b)",
+                    "retention": "Until account deletion (DELETE /api/v1/auth/me)",
+                    "excluded_secrets": ["password_hash"],
+                },
+            ],
+            "profile": user,
+            "oidc_accounts": [
+                {"provider": prov, "email": user.email, "created_at": user.created_at.isoformat()}
+                for (prov, _sub), uid in self.oidc_accounts.items()
+                if uid == user.id
+            ],
+            "sessions": [
+                {
+                    "id": str(sess.id),
+                    "user_agent": sess.user_agent,
+                    "ip_address": sess.ip_address,
+                    "created_at": sess.expires_at.isoformat(),
+                    "expires_at": sess.expires_at.isoformat(),
+                    "revoked_at": sess.revoked_at.isoformat() if sess.revoked_at else None,
+                }
+                for sess in self.sessions.values()
+                if sess.user_id == user.id
+            ],
+            "service_connections": [],
+            "workflows": [],
+            "execution_logs": [],
+        }
+
+    async def delete_user(self, *, user: FakeUser) -> None:
+        self.users_by_id.pop(user.id, None)
+        self.users_by_email.pop(user.email, None)
+        for token_hash, sess in list(self.sessions.items()):
+            if sess.user_id == user.id:
+                del self.sessions[token_hash]
+        for key, uid in list(self.oidc_accounts.items()):
+            if uid == user.id:
+                del self.oidc_accounts[key]
 
     async def rollback(self) -> None:
         return None
@@ -668,3 +717,87 @@ def test_sec_auth_login_rate_limit_429(
     )
     assert limited.status_code == 429
     assert int(limited.headers["Retry-After"]) >= 1
+
+
+def test_sec_gdpr_export_me_inventory_and_no_secrets(
+    auth_env: tuple[TestClient, InMemoryAuthRepository, CapturingEmailSender],
+) -> None:
+    client, _repo, mailer = auth_env
+    reg = client.post(
+        "/api/v1/auth/register",
+        json={
+            "name": "Alice GDPR",
+            "email": "alice-gdpr@epitech.eu",
+            "password": "StrongPassword123!",
+            "locale": "fr",
+        },
+    )
+    assert reg.status_code == 201
+    verify_token = mailer.sent[-1]["token"]
+    assert client.post("/api/v1/auth/verify", json={"token": verify_token}).status_code == 200
+
+    login_res = client.post(
+        "/api/v1/auth/login",
+        json={"email": "alice-gdpr@epitech.eu", "password": "StrongPassword123!"},
+    )
+    assert login_res.status_code == 200
+    access_token = login_res.json()["access_token"]
+
+    export_res = client.get(
+        "/api/v1/auth/me/export",
+        headers={"Authorization": f"Bearer {access_token}"},
+    )
+    assert export_res.status_code == 200
+    data = export_res.json()
+    assert data["schema"] == "solar.gdpr-portability.v1"
+    assert len(data["data_inventory"]) >= 1
+    assert data["profile"]["email"] == "alice-gdpr@epitech.eu"
+    assert "password_hash" not in data["profile"]
+    assert len(data["sessions"]) == 1
+    assert "refresh_token_hash" not in data["sessions"][0]
+
+
+def test_sec_gdpr_delete_me_cascades_and_invalidates_tokens(
+    auth_env: tuple[TestClient, InMemoryAuthRepository, CapturingEmailSender],
+) -> None:
+    client, _repo, mailer = auth_env
+    reg = client.post(
+        "/api/v1/auth/register",
+        json={
+            "name": "Bob Erasure",
+            "email": "bob-gdpr@epitech.eu",
+            "password": "StrongPassword123!",
+            "locale": "en",
+        },
+    )
+    assert reg.status_code == 201
+    verify_token = mailer.sent[-1]["token"]
+    assert client.post("/api/v1/auth/verify", json={"token": verify_token}).status_code == 200
+
+    login_res = client.post(
+        "/api/v1/auth/login",
+        json={"email": "bob-gdpr@epitech.eu", "password": "StrongPassword123!"},
+    )
+    assert login_res.status_code == 200
+    tokens = login_res.json()
+
+    del_res = client.delete(
+        "/api/v1/auth/me",
+        headers={"Authorization": f"Bearer {tokens['access_token']}"},
+    )
+    assert del_res.status_code == 200
+
+    assert (
+        client.get(
+            "/api/v1/auth/me",
+            headers={"Authorization": f"Bearer {tokens['access_token']}"},
+        ).status_code
+        == 401
+    )
+    assert (
+        client.post(
+            "/api/v1/auth/refresh",
+            json={"refresh_token": tokens["refresh_token"]},
+        ).status_code
+        == 401
+    )

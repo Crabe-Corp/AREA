@@ -4,6 +4,7 @@ import { StatusBadge } from '../../components/ui/StatusBadge';
 import { useI18n, type LocaleCode } from '../../i18n';
 import {
   deleteAccountRequest,
+  exportGdprDataRequest,
   fetchDiscoveryCatalog,
   getApiBaseUrl,
   logoutRequest,
@@ -173,23 +174,25 @@ export function SettingsView({
     }
   }
 
-  function handleExportGdprArchive() {
-    const archive = {
-      schema: 'solar.gdpr-portability.v1',
-      exported_at: new Date().toISOString(),
-      legal_basis: dict.settings.gdpr.legalBasis,
-      profile: user,
-      oauth_connections: services.map((s) => ({
-        service: s.service,
-        display_name: s.display_name,
-        auth_type: s.auth_type,
-        connected: s.connected,
-        scopes: s.scopes,
-        expires_at: s.expires_at,
-      })),
-      workflows,
-      execution_logs: logs,
-    };
+  async function handleExportGdprArchive() {
+    setErrorMsg(null);
+    const archive =
+      (await exportGdprDataRequest().catch(() => null)) ?? {
+        schema: 'solar.gdpr-portability.v1',
+        exported_at: new Date().toISOString(),
+        legal_basis: dict.settings.gdpr.legalBasis,
+        profile: user,
+        service_connections: services.map((s) => ({
+          service: s.service,
+          display_name: s.display_name,
+          auth_type: s.auth_type,
+          connected: s.connected,
+          scopes: s.scopes,
+          expires_at: s.expires_at,
+        })),
+        workflows,
+        execution_logs: logs,
+      };
     downloadJsonFile('solar-gdpr-export.json', archive);
     setFeedback(dict.settings.gdpr.archiveFeedback);
   }
@@ -513,7 +516,7 @@ export function SettingsView({
             <button
               type="button"
               className="secondary-btn"
-              onClick={handleExportGdprArchive}
+              onClick={() => void handleExportGdprArchive()}
             >
               <DownloadIcon />
               <span>{dict.settings.gdpr.exportArchiveBtn}</span>

@@ -1,4 +1,7 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../app.dart';
 import '../theme/solar_theme.dart';
@@ -227,6 +230,78 @@ class SettingsScreen extends StatelessWidget {
             ],
           ),
         ),
+        if (!state.isDemoMode && state.apiClient.hasSession) ...[
+          const SizedBox(height: 14),
+          Container(
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(
+              color: cs.surface,
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(
+                color: cs.outline.withValues(alpha: isDark ? 0.35 : 0.22),
+              ),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  s.isFr
+                      ? 'Données personnelles & RGPD (SEC-GDPR)'
+                      : 'Personal Data & GDPR (SEC-GDPR)',
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                    color: cs.onSurface,
+                  ),
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  s.isFr
+                      ? 'Exportez l’inventaire et la copie JSON de vos données (sans secrets) ou supprimez définitivement votre compte.'
+                      : 'Export your data inventory and JSON copy (without secrets) or permanently delete your account.',
+                  style: TextStyle(
+                    fontSize: 12,
+                    height: 1.4,
+                    color: solar.secondaryText,
+                  ),
+                ),
+                const SizedBox(height: 12),
+                SizedBox(
+                  width: double.infinity,
+                  child: OutlinedButton.icon(
+                    onPressed: () => _handleExportGdpr(context, state),
+                    icon: const Icon(Icons.download_rounded, size: 18),
+                    label: Text(
+                      s.isFr
+                          ? 'Exporter mes données (JSON)'
+                          : 'Export my data (JSON)',
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 8),
+                SizedBox(
+                  width: double.infinity,
+                  child: OutlinedButton.icon(
+                    style: OutlinedButton.styleFrom(
+                      backgroundColor:
+                          solar.error.withValues(alpha: isDark ? 0.16 : 0.08),
+                      foregroundColor: solar.error,
+                      side:
+                          BorderSide(color: solar.error.withValues(alpha: 0.5)),
+                    ),
+                    onPressed: () => _confirmDeleteAccount(context, state),
+                    icon: const Icon(Icons.delete_forever_rounded, size: 18),
+                    label: Text(
+                      s.isFr
+                          ? 'Supprimer mon compte (DELETE /me)'
+                          : 'Delete my account (DELETE /me)',
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
         const SizedBox(height: 16),
         OutlinedButton(
           style: OutlinedButton.styleFrom(
@@ -294,5 +369,97 @@ class SettingsScreen extends StatelessWidget {
       ),
       onSelected: (_) => state.setLocale(code),
     );
+  }
+
+  Future<void> _handleExportGdpr(
+    BuildContext context,
+    AreaAppState state,
+  ) async {
+    final s = state.strings;
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      final data = await state.exportGdprData();
+      if (!context.mounted) return;
+      final pretty = const JsonEncoder.withIndent('  ').convert(data);
+      await showDialog<void>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: Text(s.isFr ? 'Export RGPD (JSON)' : 'GDPR Export (JSON)'),
+          content: SizedBox(
+            width: double.maxFinite,
+            height: 320,
+            child: SingleChildScrollView(
+              child: SelectableText(
+                pretty,
+                style: const TextStyle(fontFamily: 'monospace', fontSize: 11),
+              ),
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(ctx).pop(),
+              child: Text(s.isFr ? 'Fermer' : 'Close'),
+            ),
+            FilledButton.icon(
+              onPressed: () async {
+                await Clipboard.setData(ClipboardData(text: pretty));
+                if (!ctx.mounted) return;
+                Navigator.of(ctx).pop();
+                messenger.showSnackBar(
+                  SnackBar(
+                    content: Text(
+                      s.isFr
+                          ? 'Archive RGPD copiée dans le presse-papiers.'
+                          : 'GDPR archive copied to clipboard.',
+                    ),
+                  ),
+                );
+              },
+              icon: const Icon(Icons.copy_rounded, size: 16),
+              label: Text(s.isFr ? 'Copier JSON' : 'Copy JSON'),
+            ),
+          ],
+        ),
+      );
+    } catch (e) {
+      messenger.showSnackBar(SnackBar(content: Text('$e')));
+    }
+  }
+
+  Future<void> _confirmDeleteAccount(
+    BuildContext context,
+    AreaAppState state,
+  ) async {
+    final s = state.strings;
+    final messenger = ScaffoldMessenger.of(context);
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(
+          s.isFr ? 'Supprimer définitivement ?' : 'Permanently delete?',
+        ),
+        content: Text(
+          s.isFr
+              ? 'Votre compte, vos workflows, vos connexions et vos logs seront définitivement supprimés.'
+              : 'Your account, workflows, service connections, and logs will be permanently deleted.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: Text(s.isFr ? 'Annuler' : 'Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: Text(s.isFr ? 'Supprimer' : 'Delete'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true) return;
+    try {
+      await state.deleteMyAccount();
+    } catch (e) {
+      messenger.showSnackBar(SnackBar(content: Text('$e')));
+    }
   }
 }

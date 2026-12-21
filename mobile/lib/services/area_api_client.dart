@@ -752,6 +752,46 @@ class AreaApiClient {
     );
   }
 
+  Future<Map<String, dynamic>> exportGdprData() async {
+    final res = await _withAuthRetry(() => _http
+        .get(
+          Uri.parse('$_cleanBase/api/v1/auth/me/export'),
+          headers: _headers(),
+        )
+        .timeout(const Duration(seconds: 10)));
+    if (res.statusCode >= 200 && res.statusCode < 300) {
+      return jsonDecode(res.body) as Map<String, dynamic>;
+    }
+    throw ApiClientException(
+      statusCode: res.statusCode,
+      message: _extractError(
+        res.body,
+        'Failed to export GDPR data (${res.statusCode})',
+      ),
+    );
+  }
+
+  Future<void> deleteMyAccount() async {
+    final res = await _withAuthRetry(() => _http
+        .delete(
+          Uri.parse('$_cleanBase/api/v1/auth/me'),
+          headers: _headers(),
+        )
+        .timeout(const Duration(seconds: 10)));
+    if (res.statusCode >= 200 && res.statusCode < 300) {
+      accessToken = null;
+      refreshToken = null;
+      return;
+    }
+    throw ApiClientException(
+      statusCode: res.statusCode,
+      message: _extractError(
+        res.body,
+        'Failed to delete account (${res.statusCode})',
+      ),
+    );
+  }
+
   Future<bool> disconnectService(String serviceId) async {
     final res = await _withAuthRetry(() => _http
         .delete(
