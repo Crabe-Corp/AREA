@@ -342,6 +342,33 @@ class AreaAppState extends ChangeNotifier {
     return res;
   }
 
+  Future<Map<String, dynamic>> exportGdprData() async {
+    if (!apiClient.hasSession) {
+      throw const ApiClientException(
+        statusCode: 401,
+        message: 'Authentication required',
+      );
+    }
+    return apiClient.exportGdprData();
+  }
+
+  Future<void> deleteMyAccount() async {
+    if (apiClient.hasSession) {
+      await apiClient.deleteMyAccount();
+    }
+    _isDemoMode = false;
+    _servicesNotImplemented = false;
+    _workflowsNotImplemented = false;
+    _user = DemoFixtures.defaultUser;
+    _workflows = <AreaWorkflow>[];
+    _logs = <ExecutionLogEntry>[];
+    _services = <ServiceConnection>[];
+    _notifications = <AppNotificationItem>[];
+    _homeState = HomeViewState.ready;
+    _isAuthenticated = false;
+    notifyListeners();
+  }
+
   void signOut() {
     unawaited(apiClient.logout());
     _isDemoMode = false;
