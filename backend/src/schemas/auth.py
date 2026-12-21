@@ -1,4 +1,5 @@
 from datetime import datetime
+from typing import Any
 from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, EmailStr, Field
@@ -65,3 +66,31 @@ class UserProfileResponse(BaseModel):
     locale: str = Field(..., examples=["fr"])
     is_verified: bool
     created_at: datetime
+
+
+class GdprDataInventoryItem(BaseModel):
+    """GDPR Article 15/30 personal data category descriptor (SEC-GDPR)."""
+
+    category: str
+    table: str
+    purpose: str
+    legal_basis: str
+    retention: str
+    excluded_secrets: list[str] = Field(default_factory=list)
+
+
+class GdprExportResponse(BaseModel):
+    """Full machine-readable GDPR data export for the authenticated user (SEC-GDPR)."""
+
+    model_config = ConfigDict(populate_by_name=True)
+
+    schema_version: str = Field(default="solar.gdpr-portability.v1", alias="schema")
+    exported_at: datetime
+    legal_basis: str = "GDPR Art. 15 (Right of access) & Art. 20 (Right to data portability)"
+    data_inventory: list[GdprDataInventoryItem]
+    profile: UserProfileResponse
+    oidc_accounts: list[dict[str, Any]]
+    sessions: list[dict[str, Any]]
+    service_connections: list[dict[str, Any]]
+    workflows: list[dict[str, Any]]
+    execution_logs: list[dict[str, Any]]

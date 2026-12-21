@@ -35,6 +35,7 @@ from src.auth.security import (
 from src.db.models.auth import User
 from src.logger.logger import logger as AppLogger
 from src.schemas.auth import (
+    GdprExportResponse,
     LoginRequest,
     LogoutRequest,
     RefreshRequest,
@@ -353,6 +354,33 @@ async def get_me(
     current_user: Annotated[User, Depends(get_current_user)],
 ) -> UserProfileResponse:
     return UserProfileResponse.model_validate(current_user)
+
+
+@router.get(
+    "/me/export",
+    response_model=GdprExportResponse,
+    summary="Export all personal data for the authenticated user (SEC-GDPR)",
+)
+async def export_me(
+    current_user: Annotated[User, Depends(get_current_user)],
+    repo: Annotated[AuthRepository, Depends(get_auth_repository)],
+) -> GdprExportResponse:
+    payload = await repo.export_user_gdpr_data(user=current_user)
+    return GdprExportResponse.model_validate(payload)
+
+
+@router.delete(
+    "/me",
+    response_model=MessageResponse,
+    status_code=status.HTTP_200_OK,
+    summary="Permanently delete authenticated user account and all personal data (SEC-GDPR)",
+)
+async def delete_me(
+    current_user: Annotated[User, Depends(get_current_user)],
+    repo: Annotated[AuthRepository, Depends(get_auth_repository)],
+) -> MessageResponse:
+    await repo.delete_user(user=current_user)
+    return MessageResponse(message="Account and all associated personal data have been permanently deleted.")
 
 
 @router.post(

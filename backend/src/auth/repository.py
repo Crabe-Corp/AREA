@@ -1,5 +1,5 @@
-from datetime import datetime
-from typing import Annotated
+from datetime import UTC, datetime
+from typing import Annotated, Any
 from uuid import UUID
 
 from fastapi import Depends
@@ -7,6 +7,9 @@ from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.db.models.auth import EmailVerificationToken, OidcAccount, User, UserSession
+from src.db.models.logs import ExecutionLog
+from src.db.models.services import OAuthToken, Service
+from src.db.models.workflows import Area
 from src.db.session import get_db
 
 
@@ -210,6 +213,157 @@ class AuthRepository:
         await self._db.commit()
         await self._db.refresh(user)
         return user
+
+    async def export_user_gdpr_data(self, *, user: User) -> dict[str, Any]:
+        """Collect all personal data for `user` without exposing secrets or token hashes (SEC-GDPR)."""
+        oidc_rows = list(
+            (await self._db.execute(select(OidcAccount).where(OidcAccount.user_id == user.id))).scalars().all()
+        )
+        session_rows = list(
+            (await self._db.execute(select(UserSession).where(UserSession.user_id == user.id))).scalars().all()
+        )
+        token_rows = list(
+            (
+                await self._db.execute(
+                    select(OAuthToken, Service)
+                    .join(Service, Service.id == OAuthToken.service_id)
+                    .where(OAuthToken.user_id == user.id)
+                )
+            ).all()
+        )
+        area_rows = list((await self._db.execute(select(Area).where(Area.user_id == user.id))).scalars().all())
+        area_ids = [area.id for area in area_rows]
+        log_rows: list[ExecutionLog] = []
+        if area_ids:
+            log_rows = list(
+                (await self._db.execute(select(ExecutionLog).where(ExecutionLog.area_id.in_(area_ids)))).scalars().all()
+            )
+
+        return {
+            "schema": "solar.gdpr-portability.v1",
+            "exported_at": datetime.now(UTC),
+            "legal_basis": "GDPR Art. 15 (Right of access) & Art. 20 (Right to data portability)",
+            "data_inventory": [
+                {
+                    "category": "Identity & Account Profile",
+                    "table": "users",
+                    "purpose": "Account authentication, localization, and workflow ownership",
+                    "legal_basis": "Contract execution (Art. 6.1.b)",
+                    "retention": "Until account deletion (DELETE /api/v1/auth/me)",
+                    "excluded_secrets": ["password_hash"],
+                },
+                {
+                    "category": "Linked OIDC Identities",
+                    "table": "oidc_accounts",
+                    "purpose": "Single sign-on (Google / GitHub) account linking",
+                    "legal_basis": "Contract execution (Art. 6.1.b)",
+                    "retention": "Until account deletion (cascade)",
+                    "excluded_secrets": [],
+                },
+                {
+                    "category": "Authentication Sessions",
+                    "table": "user_sessions",
+                    "purpose": "JWT refresh-token session management and security auditing",
+                    "legal_basis": "Legitimate interest / Security (Art. 6.1.f)",
+                    "retention": "7 days or until logout / account deletion",
+                    "excluded_secrets": ["refresh_token_hash"],
+                },
+                {
+                    "category": "Connected Service Authorizations",
+                    "table": "oauth_tokens",
+                    "purpose": "Execute user-configured Actions and REActions on third-party services",
+                    "legal_basis": "Explicit user consent (Art. 6.1.a)",
+                    "retention": "Until service disconnection or account deletion",
+                    "excluded_secrets": [
+                        "encrypted_access_token",
+                        "encrypted_refresh_token",
+                        "nonce_iv",
+                    ],
+                },
+                {
+                    "category": "Automation Workflows & Hooks",
+                    "table": "areas / hooks",
+                    "purpose": "Store and run user-defined automation pipelines",
+                    "legal_basis": "Contract execution (Art. 6.1.b)",
+                    "retention": "Until workflow or account deletion",
+                    "excluded_secrets": ["webhook_secret_hash"],
+                },
+                {
+                    "category": "Workflow Execution Logs",
+                    "table": "execution_logs",
+                    "purpose": "Provide execution trace and error diagnostics to the user",
+                    "legal_basis": "Contract execution (Art. 6.1.b)",
+                    "retention": "Until workflow or account deletion",
+                    "excluded_secrets": [],
+                },
+            ],
+            "profile": user,
+            "oidc_accounts": [
+                {
+                    "provider": row.provider,
+                    "email": row.email,
+                    "created_at": row.created_at.isoformat(),
+                }
+                for row in oidc_rows
+            ],
+            "sessions": [
+                {
+                    "id": str(row.id),
+                    "user_agent": row.user_agent,
+                    "ip_address": row.ip_address,
+                    "created_at": row.created_at.isoformat(),
+                    "expires_at": row.expires_at.isoformat(),
+                    "revoked_at": row.revoked_at.isoformat() if row.revoked_at else None,
+                }
+                for row in session_rows
+            ],
+            "service_connections": [
+                {
+                    "service": svc.name,
+                    "display_name": svc.display_name,
+                    "auth_type": svc.auth_type,
+                    "connected": token.revoked_at is None,
+                    "scopes": [s for s in (token.scopes or "").split() if s],
+                    "expires_at": token.expires_at.isoformat() if token.expires_at else None,
+                    "revoked_at": token.revoked_at.isoformat() if token.revoked_at else None,
+                    "created_at": token.created_at.isoformat(),
+                }
+                for token, svc in token_rows
+            ],
+            "workflows": [
+                {
+                    "id": str(area.id),
+                    "name": area.name,
+                    "description": area.description,
+                    "enabled": area.enabled,
+                    "trigger": area.trigger,
+                    "condition": area.condition,
+                    "reactions": area.reactions,
+                    "created_at": area.created_at.isoformat(),
+                    "updated_at": area.updated_at.isoformat(),
+                }
+                for area in area_rows
+            ],
+            "execution_logs": [
+                {
+                    "id": log.id,
+                    "area_id": str(log.area_id),
+                    "status": log.status,
+                    "steps_count": log.steps_count,
+                    "trigger_payload": log.trigger_payload,
+                    "step_results": log.step_results,
+                    "error_message": log.error_message,
+                    "duration_ms": log.duration_ms,
+                    "executed_at": log.executed_at.isoformat(),
+                }
+                for log in log_rows
+            ],
+        }
+
+    async def delete_user(self, *, user: User) -> None:
+        """Permanently delete a user and cascade-remove all owned personal data (SEC-GDPR)."""
+        await self._db.delete(user)
+        await self._db.commit()
 
     async def rollback(self) -> None:
         await self._db.rollback()
