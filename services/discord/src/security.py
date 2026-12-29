@@ -1,4 +1,5 @@
 import hmac
+import logging
 import re
 from typing import Annotated
 from urllib.parse import urlparse
@@ -6,6 +7,8 @@ from urllib.parse import urlparse
 from fastapi import Depends, Header, HTTPException, status
 
 from src.config import DiscordServiceSettings, get_settings
+
+logger = logging.getLogger("area.security.ssrf")
 
 ALLOWED_DISCORD_WEBHOOK_HOSTS = frozenset(
     {
@@ -37,20 +40,32 @@ def verify_internal_token(
 def validate_discord_webhook_url(raw_url: str) -> str:
     """Validate that a user-provided webhook URL targets Discord HTTPS webhooks only (anti-SSRF)."""
     cleaned = raw_url.strip()
+    if not cleaned or any(ch.isspace() or ord(ch) < 32 for ch in cleaned):
+        logger.warning("[SEC-SSRF] Blocked outbound request context=discord_webhook host=<empty> reason=malformed_url")
+        raise ValueError("Discord webhook URL is empty or contains invalid characters.")
     parsed = urlparse(cleaned)
+    host = (parsed.hostname or "").lower()
 
-    if parsed.scheme != "https":
-        raise ValueError("Discord webhook URL must use https.")
+    def _block(reason: str, msg: str) -> None:
+        logger.warning(
+            "[SEC-SSRF] Blocked outbound request context=discord_webhook host=%s reason=%s",
+            host or "<empty>",
+            reason,
+        )
+        raise ValueError(msg)
+
+    if parsed.scheme.lower() != "https":
+        _block("https_required", "Discord webhook URL must use https.")
     if parsed.username is not None or parsed.password is not None:
-        raise ValueError("Discord webhook URL must not contain userinfo.")
+        _block("embedded_credentials", "Discord webhook URL must not contain userinfo.")
     if parsed.port is not None and parsed.port != 443:
-        raise ValueError("Discord webhook URL must not specify a custom port.")
-    if parsed.hostname not in ALLOWED_DISCORD_WEBHOOK_HOSTS:
-        raise ValueError("Discord webhook URL host is not an allowed Discord domain.")
+        _block("disallowed_port", "Discord webhook URL must not specify a custom port.")
+    if host not in ALLOWED_DISCORD_WEBHOOK_HOSTS:
+        _block("disallowed_host", "Discord webhook URL host is not an allowed Discord domain.")
     if not DISCORD_WEBHOOK_PATH_RE.match(parsed.path):
-        raise ValueError("Discord webhook URL path is not a valid Discord webhook endpoint.")
+        _block("invalid_webhook_path", "Discord webhook URL path is not a valid Discord webhook endpoint.")
 
-    return f"https://{parsed.hostname}{parsed.path}"
+    return f"https://{host}{parsed.path}"
 
 
 def validate_snowflake(value: str, field_name: str = "channel_id") -> str:

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../app.dart';
 import '../theme/solar_theme.dart';
+import '../widgets/solar_choice_chip.dart';
 import 'server_config_screen.dart';
 
 class SettingsScreen extends StatelessWidget {
@@ -50,7 +51,9 @@ class SettingsScreen extends StatelessWidget {
                     ),
                     const SizedBox(height: 2),
                     Text(
-                      '${state.user.email} · ${state.user.isVerified ? (s.isFr ? 'Vérifié' : 'Verified') : ''}',
+                      state.user.isVerified
+                          ? '${state.user.email} · ${s.isFr ? 'Vérifié' : 'Verified'}'
+                          : state.user.email,
                       style: TextStyle(
                         fontSize: 12,
                         color: solar.secondaryText,
@@ -108,7 +111,7 @@ class SettingsScreen extends StatelessWidget {
                 ),
                 const SizedBox(height: 6),
                 Text(
-                  '${state.serverUrl}  ·  ✓ v0.2.0',
+                  state.serverUrl,
                   style: TextStyle(
                     fontFamily: 'monospace',
                     fontSize: 12,
@@ -146,31 +149,14 @@ class SettingsScreen extends StatelessWidget {
                 runSpacing: 8,
                 children: [
                   for (final planet in SolarPalette.values)
-                    ChoiceChip(
+                    SolarChoiceChip(
                       avatar: CircleAvatar(
                         backgroundColor: planet.previewSwatch,
                         radius: 7,
                       ),
-                      label: Text(planet.label(s.isFr)),
+                      label: planet.label(s.isFr),
                       selected: state.palette == planet,
-                      showCheckmark: false,
-                      selectedColor: solar.accentContainer,
-                      backgroundColor: cs.surface,
-                      side: BorderSide(
-                        color: state.palette == planet
-                            ? solar.accent
-                            : cs.outline.withValues(alpha: 0.25),
-                      ),
-                      labelStyle: TextStyle(
-                        fontSize: 12,
-                        fontWeight: state.palette == planet
-                            ? FontWeight.w600
-                            : FontWeight.w500,
-                        color: state.palette == planet
-                            ? solar.accent
-                            : solar.secondaryText,
-                      ),
-                      onSelected: (_) => state.setPalette(planet),
+                      onSelected: () => state.setPalette(planet),
                     ),
                 ],
               ),
@@ -202,9 +188,21 @@ class SettingsScreen extends StatelessWidget {
               Wrap(
                 spacing: 8,
                 children: [
-                  _modeChip(context, s.themeSystem, ThemeMode.system, state),
-                  _modeChip(context, s.themeLight, ThemeMode.light, state),
-                  _modeChip(context, s.themeDark, ThemeMode.dark, state),
+                  SolarChoiceChip(
+                    label: s.themeSystem,
+                    selected: state.themeMode == ThemeMode.system,
+                    onSelected: () => state.setThemeMode(ThemeMode.system),
+                  ),
+                  SolarChoiceChip(
+                    label: s.themeLight,
+                    selected: state.themeMode == ThemeMode.light,
+                    onSelected: () => state.setThemeMode(ThemeMode.light),
+                  ),
+                  SolarChoiceChip(
+                    label: s.themeDark,
+                    selected: state.themeMode == ThemeMode.dark,
+                    onSelected: () => state.setThemeMode(ThemeMode.dark),
+                  ),
                 ],
               ),
               const SizedBox(height: 14),
@@ -220,8 +218,16 @@ class SettingsScreen extends StatelessWidget {
               Wrap(
                 spacing: 8,
                 children: [
-                  _langChip(context, 'Français (FR)', 'fr', state),
-                  _langChip(context, 'English (EN)', 'en', state),
+                  SolarChoiceChip(
+                    label: 'Français (FR)',
+                    selected: state.locale == 'fr',
+                    onSelected: () => state.setLocale('fr'),
+                  ),
+                  SolarChoiceChip(
+                    label: 'English (EN)',
+                    selected: state.locale == 'en',
+                    onSelected: () => state.setLocale('en'),
+                  ),
                 ],
               ),
             ],
@@ -239,60 +245,6 @@ class SettingsScreen extends StatelessWidget {
           child: Text(s.logoutButton),
         ),
       ],
-    );
-  }
-
-  Widget _modeChip(
-    BuildContext context,
-    String label,
-    ThemeMode mode,
-    AreaAppState state,
-  ) {
-    final cs = context.cs;
-    final solar = context.solar;
-    final selected = state.themeMode == mode;
-    return ChoiceChip(
-      label: Text(label),
-      selected: selected,
-      showCheckmark: false,
-      selectedColor: solar.accentContainer,
-      backgroundColor: cs.surface,
-      side: BorderSide(
-        color: selected ? solar.accent : cs.outline.withValues(alpha: 0.25),
-      ),
-      labelStyle: TextStyle(
-        fontSize: 12,
-        fontWeight: FontWeight.w500,
-        color: selected ? solar.accent : solar.secondaryText,
-      ),
-      onSelected: (_) => state.setThemeMode(mode),
-    );
-  }
-
-  Widget _langChip(
-    BuildContext context,
-    String label,
-    String code,
-    AreaAppState state,
-  ) {
-    final cs = context.cs;
-    final solar = context.solar;
-    final selected = state.locale == code;
-    return ChoiceChip(
-      label: Text(label),
-      selected: selected,
-      showCheckmark: false,
-      selectedColor: solar.accentContainer,
-      backgroundColor: cs.surface,
-      side: BorderSide(
-        color: selected ? solar.accent : cs.outline.withValues(alpha: 0.25),
-      ),
-      labelStyle: TextStyle(
-        fontSize: 12,
-        fontWeight: FontWeight.w500,
-        color: selected ? solar.accent : solar.secondaryText,
-      ),
-      onSelected: (_) => state.setLocale(code),
     );
   }
 }

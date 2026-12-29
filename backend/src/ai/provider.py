@@ -4,29 +4,23 @@ import re
 from abc import ABC, abstractmethod
 from dataclasses import dataclass, field
 from typing import Any
-from urllib.parse import urlparse
 
 import httpx
 
 from src.ai.config import AISettings
 from src.ai.errors import AICredentialError, AIProviderError
+from src.security.ssrf import SSRFBlockedError, validate_outbound_url
 
 SUPPORTED_PROVIDERS = frozenset({"openai", "gemini", "anthropic", "openai_compatible", "deterministic"})
 _JSON_FENCE_RE = re.compile(r"```(?:json)?\s*(\{.*?\})\s*```", re.DOTALL)
-_BLOCKED_HOSTS = frozenset({"169.254.169.254", "metadata.google.internal"})
 
 
 def validate_provider_base_url(raw_url: str) -> str:
-    """Validate a user-supplied LLM base URL (http/https only, blocks cloud metadata)."""
-    cleaned = raw_url.strip().rstrip("/")
-    parsed = urlparse(cleaned)
-    if parsed.scheme not in {"http", "https"} or not parsed.hostname:
-        raise AICredentialError("AI base_url must be a valid http or https URL.", status_code=422)
-    if parsed.username is not None or parsed.password is not None:
-        raise AICredentialError("AI base_url must not embed credentials.", status_code=422)
-    if parsed.hostname.lower() in _BLOCKED_HOSTS:
-        raise AICredentialError("AI base_url targets a blocked metadata host.", status_code=422)
-    return cleaned
+    """Validate a user-supplied LLM base URL against SEC-SSRF rules."""
+    try:
+        return validate_outbound_url(raw_url, context="ai_provider")
+    except SSRFBlockedError as exc:
+        raise AICredentialError(str(exc), status_code=422) from exc
 
 
 @dataclass(frozen=True)

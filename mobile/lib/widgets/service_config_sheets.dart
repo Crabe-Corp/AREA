@@ -35,6 +35,25 @@ Future<void> showApiCredentialsSheet(
   );
 }
 
+Map<String, String> _parseKeyValueLines(
+  String raw, {
+  bool requireValue = false,
+}) {
+  final result = <String, String>{};
+  for (final line in raw.split('\n')) {
+    final trimmed = line.trim();
+    final idx = trimmed.indexOf('=');
+    if (idx > 0) {
+      final k = trimmed.substring(0, idx).trim();
+      final v = trimmed.substring(idx + 1).trim();
+      if (k.isNotEmpty && (!requireValue || v.isNotEmpty)) {
+        result[k] = v;
+      }
+    }
+  }
+  return result;
+}
+
 class _OAuthConfigSheet extends StatefulWidget {
   const _OAuthConfigSheet({this.serviceId, this.displayName});
 
@@ -131,8 +150,8 @@ class _OAuthConfigSheetState extends State<_OAuthConfigSheet> {
     if (slug.isEmpty || authorizeUrl.isEmpty || tokenUrl.isEmpty) {
       setState(() {
         _error = isFr
-            ? 'Renseignez au minimum l’identifiant, Authorize URL et Token URL.'
-            : 'Please fill in at least service slug, Authorize URL and Token URL.';
+            ? 'Veuillez renseigner l’identifiant, l’URL d’autorisation et l’URL de jeton.'
+            : 'Please fill in the identifier, Authorize URL and Token URL.';
       });
       return;
     }
@@ -143,16 +162,7 @@ class _OAuthConfigSheetState extends State<_OAuthConfigSheet> {
         .where((e) => e.isNotEmpty)
         .toList();
 
-    final extraParams = <String, String>{};
-    for (final line in _extraParamsCtrl.text.split('\n')) {
-      final trimmed = line.trim();
-      final idx = trimmed.indexOf('=');
-      if (idx > 0) {
-        final k = trimmed.substring(0, idx).trim();
-        final v = trimmed.substring(idx + 1).trim();
-        if (k.isNotEmpty) extraParams[k] = v;
-      }
-    }
+    final extraParams = _parseKeyValueLines(_extraParamsCtrl.text);
 
     final payload = <String, dynamic>{
       if (_nameCtrl.text.trim().isNotEmpty)
@@ -250,9 +260,8 @@ class _OAuthConfigSheetState extends State<_OAuthConfigSheet> {
                 TextField(
                   controller: _slugCtrl,
                   decoration: InputDecoration(
-                    labelText: isFr
-                        ? 'Identifiant du service (slug)'
-                        : 'Service identifier (slug)',
+                    labelText:
+                        isFr ? 'Identifiant du service' : 'Service identifier',
                     hintText: 'spotify, slack, linear',
                   ),
                 ),
@@ -281,7 +290,7 @@ class _OAuthConfigSheetState extends State<_OAuthConfigSheet> {
                       ? (isFr
                           ? 'Client Secret (déjà configuré, laisser vide pour conserver)'
                           : 'Client Secret (already set, leave empty to keep)')
-                      : 'Client Secret (AES-256-GCM)',
+                      : 'Client Secret',
                 ),
               ),
               const SizedBox(height: 12),
@@ -363,8 +372,8 @@ class _OAuthConfigSheetState extends State<_OAuthConfigSheet> {
                 onChanged: (v) => setState(() => _supportsRefresh = v),
                 title: Text(
                   isFr
-                      ? 'Supporte le refresh_token automatique'
-                      : 'Supports automatic refresh_token',
+                      ? 'Renouvellement automatique de la session'
+                      : 'Automatic session refresh',
                   style: const TextStyle(fontSize: 13),
                 ),
               ),
@@ -440,24 +449,12 @@ class _ApiCredentialsSheetState extends State<_ApiCredentialsSheet> {
   Future<void> _submit() async {
     final state = AreaAppScope.of(context);
     final isFr = state.strings.isFr;
-    final creds = <String, String>{};
+    final creds = _parseKeyValueLines(_extraCtrl.text, requireValue: true);
 
     final k = _keyCtrl.text.trim();
     final v = _valueCtrl.text.trim();
     if (k.isNotEmpty && v.isNotEmpty) {
       creds[k] = v;
-    }
-
-    for (final line in _extraCtrl.text.split('\n')) {
-      final trimmed = line.trim();
-      final idx = trimmed.indexOf('=');
-      if (idx > 0) {
-        final ek = trimmed.substring(0, idx).trim();
-        final ev = trimmed.substring(idx + 1).trim();
-        if (ek.isNotEmpty && ev.isNotEmpty) {
-          creds[ek] = ev;
-        }
-      }
     }
 
     if (creds.isEmpty) {

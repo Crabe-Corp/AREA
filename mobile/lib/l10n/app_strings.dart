@@ -45,7 +45,6 @@ class AppStrings {
   String get registerSubtitle => _l10n.registerSubtitle;
   String get rateLimitTitle => _l10n.rateLimitTitle;
   String get rateLimitDesc => _l10n.rateLimitDesc;
-  String get simulate429 => _l10n.simulate429;
   String get demoQuickAccess => _l10n.demoQuickAccess;
 
   String get todayHeader => _l10n.todayHeader;

@@ -20,6 +20,7 @@ from src.schemas.services import (
     ServiceConnectionStatus,
     ServiceCredentialsUpdate,
 )
+from src.security.ssrf import SSRFBlockedError, validate_outbound_url
 from src.services.credentials import (
     aad_for_user_token,
     encode_refresh_token,
@@ -227,6 +228,21 @@ async def update_service_oauth_config(
     settings: Annotated[ServiceOAuthSettings, Depends(get_service_oauth_settings)],
 ) -> OAuthProviderConfigResponse:
     slug = _normalize_service_slug(service)
+    try:
+        validated_authorize_url = validate_outbound_url(
+            payload.authorize_url,
+            context=f"oauth_config:{slug}:authorize_url",
+        )
+        validated_token_url = validate_outbound_url(
+            payload.token_url,
+            context=f"oauth_config:{slug}:token_url",
+        )
+    except SSRFBlockedError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail=str(exc),
+        ) from exc
+
     row = (await db.execute(select(Service).where(Service.name == slug))).scalar_one_or_none()
 
     if row is None:
@@ -246,8 +262,8 @@ async def update_service_oauth_config(
     existing_oauth = dict(existing_meta.get("oauth_config") or {})
 
     oauth_config: dict[str, Any] = {
-        "authorize_url": payload.authorize_url.strip(),
-        "token_url": payload.token_url.strip(),
+        "authorize_url": validated_authorize_url,
+        "token_url": validated_token_url,
         "scopes": [s.strip() for s in payload.scopes if s.strip()],
         "token_auth_method": payload.token_auth_method,
         "supports_refresh": payload.supports_refresh,

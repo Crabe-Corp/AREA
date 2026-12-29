@@ -9,6 +9,7 @@ from pydantic import ValidationError
 from src.client import JenkinsAPIError
 from src.config import get_settings
 from src.routes import router
+from src.security import SSRFBlockedError, SSRFProtectedTransport
 
 
 @asynccontextmanager
@@ -16,7 +17,11 @@ async def lifespan(application: FastAPI) -> AsyncIterator[None]:
     """Manage a shared async HTTP client across the microservice lifecycle."""
     settings = get_settings()
     if getattr(application.state, "http_client", None) is None:
-        async with httpx.AsyncClient(timeout=settings.http_timeout_sec) as http_client:
+        async with httpx.AsyncClient(
+            timeout=settings.http_timeout_sec,
+            follow_redirects=False,
+            transport=SSRFProtectedTransport(),
+        ) as http_client:
             application.state.http_client = http_client
             yield
             application.state.http_client = None
@@ -45,6 +50,13 @@ def create_app(http_client: httpx.AsyncClient | None = None) -> FastAPI:
             status_code=exc.status_code,
             content={"detail": exc.detail},
             headers=headers,
+        )
+
+    @application.exception_handler(SSRFBlockedError)
+    async def handle_ssrf_blocked(_request: Request, exc: SSRFBlockedError) -> JSONResponse:
+        return JSONResponse(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            content={"detail": str(exc)},
         )
 
     @application.exception_handler(ValidationError)

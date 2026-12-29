@@ -96,7 +96,7 @@ class ExecutionLogScreen extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  'TRIGGER PAYLOAD (${entry.triggerSource})',
+                  s.isFr ? 'DONNÉES DU DÉCLENCHEUR' : 'TRIGGER DATA',
                   style: TextStyle(
                     fontFamily: 'monospace',
                     fontSize: 11,
@@ -229,9 +229,7 @@ class ExecutionLogScreen extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    s.isFr
-                        ? 'DÉTAIL DE L’ERREUR (0 secret exposé · SYS-SECRETS)'
-                        : 'ERROR DETAIL (0 secrets exposed · SYS-SECRETS)',
+                    s.isFr ? 'DÉTAIL DE L’ERREUR' : 'ERROR DETAILS',
                     style: TextStyle(
                       fontSize: 11,
                       fontWeight: FontWeight.w600,

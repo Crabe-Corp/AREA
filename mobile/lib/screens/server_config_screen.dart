@@ -141,8 +141,8 @@ class _ServerConfigScreenState extends State<ServerConfigScreen> {
               const SizedBox(height: 6),
               Text(
                 s.isFr
-                    ? 'Astuce : 10.0.2.2 sur émulateur Android, ou IP locale du PC sur téléphone.'
-                    : 'Tip: use 10.0.2.2 on Android Emulator, or your PC local IP on a real phone.',
+                    ? 'Saisissez l’adresse de votre serveur SOLAR.'
+                    : 'Enter your SOLAR server address.',
                 style: TextStyle(
                   fontSize: 12,
                   color: solar.secondaryText,
@@ -248,11 +248,9 @@ class _DiagnosticCard extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  diagnostic == null
-                      ? '${strings.serverReachable} · v0.2.0'
-                      : (diagnostic!.reachable
-                          ? '${strings.serverReachable} · v${diagnostic!.version}'
-                          : strings.serverOfflineDemo),
+                  diagnostic == null || diagnostic!.reachable
+                      ? strings.serverReachable
+                      : strings.serverOfflineDemo,
                   style: TextStyle(
                     fontSize: 13,
                     fontWeight: FontWeight.w600,
@@ -261,7 +259,8 @@ class _DiagnosticCard extends StatelessWidget {
                 ),
                 const SizedBox(height: 2),
                 Text(
-                  diagnostic?.message ?? 'GET /about.json · 200 OK · 18 ms',
+                  diagnostic?.message ??
+                      (strings.isFr ? 'Serveur prêt' : 'Server ready'),
                   style: TextStyle(
                     fontSize: 12,
                     color: solar.secondaryText,

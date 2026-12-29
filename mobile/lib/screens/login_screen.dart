@@ -82,11 +82,11 @@ class _LoginScreenState extends State<LoginScreen> {
       if (!mounted) return;
       final msg = e.statusCode == 403
           ? (state.strings.isFr
-              ? 'Email non vérifié — valide le lien reçu (Mailpit http://localhost:8025).'
-              : 'Email not verified — validate the link first.')
+              ? 'Votre adresse e-mail n’est pas encore vérifiée. Consultez votre boîte de réception.'
+              : 'Your email address is not verified yet. Please check your inbox.')
           : (e.statusCode == 401
               ? (state.strings.isFr
-                  ? 'Email ou mot de passe incorrect.'
+                  ? 'Adresse e-mail ou mot de passe incorrect.'
                   : 'Invalid email or password.')
               : e.message);
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
@@ -234,14 +234,15 @@ a{display:inline-block;margin-top:16px;padding:12px 20px;background:#234B89;colo
       }
     } on ApiClientException catch (e) {
       if (!mounted) return;
+      final label = provider[0].toUpperCase() + provider.substring(1);
       final msg = e.statusCode == 501
           ? (isFr
-              ? 'OIDC ($provider) non implémenté côté serveur (HTTP 501).'
-              : 'OIDC ($provider) not implemented on server (HTTP 501).')
+              ? 'La connexion avec $label n’est pas disponible sur ce serveur.'
+              : 'Sign-in with $label is not available on this server.')
           : (e.statusCode == 503
               ? (isFr
-                  ? 'Identifiants OAuth2 ($provider) non configurés sur le serveur (HTTP 503).'
-                  : 'OAuth2 ($provider) credentials not configured on server (HTTP 503).')
+                  ? 'La connexion avec $label n’est pas encore configurée.'
+                  : 'Sign-in with $label is not configured yet.')
               : e.message);
       messenger.showSnackBar(SnackBar(content: Text(msg)));
     } catch (_) {
@@ -250,8 +251,8 @@ a{display:inline-block;margin-top:16px;padding:12px 20px;background:#234B89;colo
         SnackBar(
           content: Text(
             isFr
-                ? 'Serveur injoignable pour OIDC ($provider).'
-                : 'Server unreachable for OIDC ($provider).',
+                ? 'Impossible de joindre le serveur pour le moment.'
+                : 'Unable to reach the server right now.',
           ),
         ),
       );
@@ -278,12 +279,6 @@ a{display:inline-block;margin-top:16px;padding:12px 20px;background:#234B89;colo
             const Text('SOLAR'),
           ],
         ),
-        actions: [
-          TextButton(
-            onPressed: () => _startCooldown(isRateLimited ? 0 : 42),
-            child: Text(isRateLimited ? 'Reset 429' : s.simulate429),
-          ),
-        ],
       ),
       body: SafeArea(
         child: SingleChildScrollView(
@@ -631,11 +626,12 @@ class _OidcCallbackDialogState extends State<_OidcCallbackDialog> {
 
   @override
   Widget build(BuildContext context) {
+    final providerLabel = widget.provider.isEmpty
+        ? ''
+        : widget.provider[0].toUpperCase() + widget.provider.substring(1);
     return AlertDialog(
       title: Text(
-        widget.isFr
-            ? 'Connexion ${widget.provider.toUpperCase()}'
-            : '${widget.provider.toUpperCase()} Sign-In',
+        widget.isFr ? 'Connexion $providerLabel' : '$providerLabel Sign-In',
       ),
       content: Column(
         mainAxisSize: MainAxisSize.min,

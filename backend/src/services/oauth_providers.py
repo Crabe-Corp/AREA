@@ -14,6 +14,7 @@ import jwt
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 from src.auth.config import AuthSettings, get_auth_settings
+from src.security.ssrf import SSRFBlockedError, SSRFProtectedTransport
 from src.services.crypto import TokenCipher
 
 DEFAULT_PROVIDERS_CONFIG_PATH = Path(__file__).resolve().parents[2] / "config" / "oauth_providers.json"
@@ -388,7 +389,11 @@ class ServiceOAuthClient:
         redirect_uri = cfg.redirect_uri_for(service, db_override=db_override)
 
         try:
-            async with httpx.AsyncClient(timeout=10.0) as client:
+            async with httpx.AsyncClient(
+                timeout=10.0,
+                follow_redirects=False,
+                transport=SSRFProtectedTransport(context=f"oauth_exchange:{service}"),
+            ) as client:
                 if provider.token_auth_method == "basic_json":
                     response = await client.post(
                         provider.token_url,
@@ -412,6 +417,8 @@ class ServiceOAuthClient:
                             "redirect_uri": redirect_uri,
                         },
                     )
+        except SSRFBlockedError as exc:
+            raise ServiceOAuthExchangeError(f"Blocked unsafe OAuth2 token URL for '{service}': {exc}") from exc
         except httpx.HTTPError as exc:
             raise ServiceOAuthExchangeError(f"OAuth2 token request failed for '{service}'.") from exc
 
@@ -436,7 +443,11 @@ class ServiceOAuthClient:
         client_id, client_secret = cfg.credentials_for(service, db_override=db_override)
 
         try:
-            async with httpx.AsyncClient(timeout=10.0) as client:
+            async with httpx.AsyncClient(
+                timeout=10.0,
+                follow_redirects=False,
+                transport=SSRFProtectedTransport(context=f"oauth_refresh:{service}"),
+            ) as client:
                 response = await client.post(
                     provider.token_url,
                     headers={"Accept": "application/json"},
@@ -447,6 +458,8 @@ class ServiceOAuthClient:
                         "client_secret": client_secret,
                     },
                 )
+        except SSRFBlockedError as exc:
+            raise ServiceOAuthExchangeError(f"Blocked unsafe OAuth2 token URL for '{service}': {exc}") from exc
         except httpx.HTTPError as exc:
             raise ServiceOAuthExchangeError(f"OAuth2 token refresh failed for '{service}'.") from exc
 

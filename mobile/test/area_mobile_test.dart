@@ -44,7 +44,8 @@ void main() {
 
     await tester.tap(find.text('Workflows'));
     await tester.pumpAndSettle();
-    expect(find.text('Création & édition des nœuds sur l’interface Web AREA.'),
+    expect(
+        find.text('Créez et modifiez vos workflows depuis l’application Web.'),
         findsOneWidget);
 
     await tester.tap(find.text('Services'));

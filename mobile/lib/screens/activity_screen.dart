@@ -4,6 +4,7 @@ import '../app.dart';
 import '../models/api_models.dart';
 import '../theme/solar_theme.dart';
 import '../widgets/activity_card.dart';
+import '../widgets/solar_choice_chip.dart';
 import 'execution_log_screen.dart';
 
 class ActivityScreen extends StatefulWidget {
@@ -37,10 +38,26 @@ class _ActivityScreenState extends State<ActivityScreen> {
           spacing: 8,
           runSpacing: 8,
           children: [
-            _chip(context, '${s.filterAll} (${state.logs.length})', 0),
-            _chip(context, s.filterSucceeded, 1),
-            _chip(context, s.runningLabel, 2),
-            _chip(context, s.filterErrors, 3),
+            SolarChoiceChip(
+              label: '${s.filterAll} (${state.logs.length})',
+              selected: _filter == 0,
+              onSelected: () => setState(() => _filter = 0),
+            ),
+            SolarChoiceChip(
+              label: s.filterSucceeded,
+              selected: _filter == 1,
+              onSelected: () => setState(() => _filter = 1),
+            ),
+            SolarChoiceChip(
+              label: s.runningLabel,
+              selected: _filter == 2,
+              onSelected: () => setState(() => _filter = 2),
+            ),
+            SolarChoiceChip(
+              label: s.filterErrors,
+              selected: _filter == 3,
+              onSelected: () => setState(() => _filter = 3),
+            ),
           ],
         ),
         const SizedBox(height: 12),
@@ -122,28 +139,6 @@ class _ActivityScreenState extends State<ActivityScreen> {
             ),
           ),
       ],
-    );
-  }
-
-  Widget _chip(BuildContext context, String label, int idx) {
-    final cs = context.cs;
-    final solar = context.solar;
-    final selected = _filter == idx;
-    return ChoiceChip(
-      label: Text(label),
-      selected: selected,
-      showCheckmark: false,
-      selectedColor: solar.accentContainer,
-      backgroundColor: cs.surface,
-      side: BorderSide(
-        color: selected ? solar.accent : cs.outline.withValues(alpha: 0.25),
-      ),
-      labelStyle: TextStyle(
-        fontSize: 12,
-        fontWeight: FontWeight.w500,
-        color: selected ? solar.accent : solar.secondaryText,
-      ),
-      onSelected: (_) => setState(() => _filter = idx),
     );
   }
 }

@@ -27,13 +27,13 @@ class AppLocalizationsEn extends AppLocalizations {
   String get serverTitle => 'Application server';
 
   @override
-  String get serverSubtitle => 'Configure your AREA application server network address before signing in. Editable anytime in settings.';
+  String get serverSubtitle => 'Configure your SOLAR server address before signing in. Editable anytime in settings.';
 
   @override
-  String get serverUrlLabel => 'AREA server HTTP / HTTPS address';
+  String get serverUrlLabel => 'Server address';
 
   @override
-  String get testConnection => 'Test connection (/health & /about.json)';
+  String get testConnection => 'Test connection';
 
   @override
   String get saveAndContinue => 'Save and continue';
@@ -48,16 +48,16 @@ class AppLocalizationsEn extends AppLocalizations {
   String get presetProd => 'Production';
 
   @override
-  String get serverReachable => 'AREA server reachable';
+  String get serverReachable => 'Server connected';
 
   @override
-  String get serverOfflineDemo => 'Local server unreachable · demo mode available';
+  String get serverOfflineDemo => 'Server unreachable · demo mode available';
 
   @override
   String get loginTitle => 'Sign in';
 
   @override
-  String get loginSubtitle => 'Monitor and toggle your automated AREA workflows.';
+  String get loginSubtitle => 'Monitor and toggle your SOLAR workflows.';
 
   @override
   String get emailLabel => 'Email address';
@@ -87,7 +87,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get modify => 'Edit';
 
   @override
-  String get oidcDivider => 'SSO OPENID CONNECT (PKCE)';
+  String get oidcDivider => 'OR CONTINUE WITH';
 
   @override
   String get continueGithub => 'Continue with GitHub';
@@ -96,19 +96,16 @@ class AppLocalizationsEn extends AppLocalizations {
   String get continueGoogle => 'Continue with Google';
 
   @override
-  String get pkceNote => 'Authentication via system browser + PKCE S256 (no embedded WebView).';
+  String get pkceNote => 'Secure sign-in via your system browser.';
 
   @override
-  String get registerSubtitle => 'Create your local AREA account. A single-use confirmation link will be sent to your email address.';
+  String get registerSubtitle => 'Create your SOLAR account. A confirmation link will be sent to your email address.';
 
   @override
   String get rateLimitTitle => 'Too many attempts';
 
   @override
   String get rateLimitDesc => 'Please wait a moment before trying again.';
-
-  @override
-  String get simulate429 => 'Simulate HTTP 429';
 
   @override
   String get demoQuickAccess => 'Quick demo access (offline)';
@@ -171,7 +168,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get searchWorkflowHint => 'Search a workflow or service…';
 
   @override
-  String get webBuilderNotice => 'Node creation & editing happen in the AREA Web builder.';
+  String get webBuilderNotice => 'Create and edit your workflows from the Web app.';
 
   @override
   String get filterAll => 'All';
@@ -195,7 +192,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get fullHistory => 'Full history →';
 
   @override
-  String get stepTraceTitle => 'Step-by-step trace (step_results)';
+  String get stepTraceTitle => 'Execution steps';
 
   @override
   String get pendingReviewHeader => 'PENDING REVIEW (APPROVAL ON WEB)';
@@ -207,7 +204,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get filterErrors => 'Errors';
 
   @override
-  String get servicesDiscoveryNote => 'Catalog dynamically discovered from GET /about.json';
+  String get servicesDiscoveryNote => 'Available services';
 
   @override
   String get connected => '✓ Connected';
@@ -216,10 +213,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get connectCta => 'Connect →';
 
   @override
-  String get revokeDisconnect => 'Revoke & Disconnect (DELETE /services)';
+  String get revokeDisconnect => 'Disconnect service';
 
   @override
-  String get discoveredCapabilities => 'Discovered capabilities (/about.json)';
+  String get discoveredCapabilities => 'Available actions & reactions';
 
   @override
   String get notificationsTitle => 'Notifications';
@@ -249,13 +246,13 @@ class AppLocalizationsEn extends AppLocalizations {
   String get themeDark => 'Dark';
 
   @override
-  String get langTitle => 'App language (FIN-04)';
+  String get langTitle => 'App language';
 
   @override
   String get reduceMotionTitle => 'Reduce orbital animations';
 
   @override
-  String get reduceMotionSubtitle => 'Instant transitions · WCAG 2.1 AA';
+  String get reduceMotionSubtitle => 'Instant transitions';
 
   @override
   String get logoutButton => 'Sign out of this session';
