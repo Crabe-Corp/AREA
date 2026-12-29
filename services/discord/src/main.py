@@ -15,7 +15,10 @@ async def lifespan(application: FastAPI) -> AsyncIterator[None]:
     """Manage a shared async HTTP client across the microservice lifecycle."""
     settings = get_settings()
     if getattr(application.state, "http_client", None) is None:
-        async with httpx.AsyncClient(timeout=settings.http_timeout_sec) as http_client:
+        async with httpx.AsyncClient(
+            timeout=settings.http_timeout_sec,
+            follow_redirects=False,
+        ) as http_client:
             application.state.http_client = http_client
             yield
             application.state.http_client = None
