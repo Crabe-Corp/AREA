@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../app.dart';
 import '../models/api_models.dart';
 import '../theme/solar_theme.dart';
+import '../widgets/solar_choice_chip.dart';
 import 'execution_log_screen.dart';
 
 class NotificationsScreen extends StatefulWidget {
@@ -46,14 +47,21 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
           Wrap(
             spacing: 8,
             children: [
-              _chip(
-                  context, '${s.filterAll} (${state.notifications.length})', 0),
-              _chip(
-                context,
-                '${s.unreadFilter} (${state.unreadNotificationCount})',
-                1,
+              SolarChoiceChip(
+                label: '${s.filterAll} (${state.notifications.length})',
+                selected: _filter == 0,
+                onSelected: () => setState(() => _filter = 0),
               ),
-              _chip(context, s.alertsFilter, 2),
+              SolarChoiceChip(
+                label: '${s.unreadFilter} (${state.unreadNotificationCount})',
+                selected: _filter == 1,
+                onSelected: () => setState(() => _filter = 1),
+              ),
+              SolarChoiceChip(
+                label: s.alertsFilter,
+                selected: _filter == 2,
+                onSelected: () => setState(() => _filter = 2),
+              ),
             ],
           ),
           const SizedBox(height: 14),
@@ -155,28 +163,6 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
           ],
         ],
       ),
-    );
-  }
-
-  Widget _chip(BuildContext context, String label, int idx) {
-    final cs = context.cs;
-    final solar = context.solar;
-    final selected = _filter == idx;
-    return ChoiceChip(
-      label: Text(label),
-      selected: selected,
-      showCheckmark: false,
-      selectedColor: cs.primaryContainer,
-      backgroundColor: cs.surface,
-      side: BorderSide(
-        color: selected ? cs.primary : cs.outline.withValues(alpha: 0.45),
-      ),
-      labelStyle: TextStyle(
-        fontSize: 12,
-        fontWeight: FontWeight.w500,
-        color: selected ? cs.primary : solar.secondaryText,
-      ),
-      onSelected: (_) => setState(() => _filter = idx),
     );
   }
 }

@@ -33,7 +33,7 @@ class RateLimitException implements Exception {
   final String message;
 
   @override
-  String toString() => 'RateLimitException($retryAfterSeconds s): $message';
+  String toString() => message;
 }
 
 class ApiClientException implements Exception {
@@ -43,7 +43,7 @@ class ApiClientException implements Exception {
   final String message;
 
   @override
-  String toString() => 'ApiClientException($statusCode): $message';
+  String toString() => message;
 }
 
 class AreaApiClient {
@@ -101,7 +101,7 @@ class AreaApiClient {
           version: healthJson['version']?.toString() ?? '0.2.0',
           latencyMs: sw.elapsedMilliseconds,
           servicesCount: services.length,
-          message: 'GET /about.json · 200 OK · ${sw.elapsedMilliseconds} ms',
+          message: 'Serveur connecté · ${sw.elapsedMilliseconds} ms',
         );
       }
       return ServerDiagnostic(
@@ -109,7 +109,7 @@ class AreaApiClient {
         version: '—',
         latencyMs: sw.elapsedMilliseconds,
         servicesCount: 0,
-        message: 'HTTP ${healthRes.statusCode} / ${aboutRes.statusCode}',
+        message: 'Serveur indisponible',
       );
     } on TimeoutException {
       return const ServerDiagnostic(
@@ -117,15 +117,15 @@ class AreaApiClient {
         version: '—',
         latencyMs: 0,
         servicesCount: 0,
-        message: 'Timeout (> 4s)',
+        message: 'Délai d’attente dépassé',
       );
-    } catch (e) {
-      return ServerDiagnostic(
+    } catch (_) {
+      return const ServerDiagnostic(
         reachable: false,
         version: '—',
         latencyMs: 0,
         servicesCount: 0,
-        message: e.toString(),
+        message: 'Impossible de joindre le serveur',
       );
     }
   }
@@ -158,7 +158,7 @@ class AreaApiClient {
     }
     throw ApiClientException(
       statusCode: res.statusCode,
-      message: 'Login failed (${res.statusCode})',
+      message: _extractError(res.body, 'Connexion impossible.'),
     );
   }
 
@@ -191,7 +191,7 @@ class AreaApiClient {
     if (res.statusCode < 200 || res.statusCode >= 300) {
       throw ApiClientException(
         statusCode: res.statusCode,
-        message: 'Registration failed (${res.statusCode})',
+        message: _extractError(res.body, 'Création du compte impossible.'),
       );
     }
   }
@@ -636,7 +636,7 @@ class AreaApiClient {
     }
     throw ApiClientException(
       statusCode: res.statusCode,
-      message: 'Dry-run failed (${res.statusCode})',
+      message: _extractError(res.body, 'Test impossible pour le moment.'),
     );
   }
 
@@ -660,7 +660,7 @@ class AreaApiClient {
     }
     throw ApiClientException(
       statusCode: res.statusCode,
-      message: 'Execute failed (${res.statusCode})',
+      message: _extractError(res.body, 'Exécution impossible pour le moment.'),
     );
   }
 

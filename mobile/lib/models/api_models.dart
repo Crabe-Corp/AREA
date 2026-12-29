@@ -909,7 +909,7 @@ class DemoFixtures {
           id: 1048,
           workflowId: 'wf-jenkins-incident',
           workflowName: 'Incident CI Jenkins',
-          subtitle: 'Échec étape 3/4 (Notion HTTP 502)',
+          subtitle: 'Échec à l’étape 3/4 (Notion indisponible)',
           status: RunStatus.error,
           timeLabel: '07:15',
           timestampFull: 'Aujourd’hui · 07:15:04',
@@ -938,13 +938,13 @@ class DemoFixtures {
             ),
             ExecutionStepTrace(
               title: '4. Notion · create_database_item',
-              detail: 'HTTP 502 Bad Gateway · upstream timeout',
+              detail: 'Service Notion indisponible (délai dépassé)',
               status: RunStatus.error,
               durationMs: 184,
             ),
           ],
           errorMessage:
-              'NotionConnectorError: POST /v1/pages returned 502 after 184 ms. Step 4 (Gmail) skipped.',
+              'Le service Notion n’a pas répondu à temps. L’étape suivante (Gmail) a été ignorée.',
         ),
         ExecutionLogEntry(
           id: 1047,
@@ -988,13 +988,13 @@ class DemoFixtures {
           stepResults: [
             ExecutionStepTrace(
               title: '1. Discord · send_message (#ops)',
-              detail: 'HTTP 401 Unauthorized · Token expiré',
+              detail: 'Session expirée ou révoquée',
               status: RunStatus.error,
               durationMs: 92,
             ),
           ],
           errorMessage:
-              'DiscordAuthError: Bot token expired or revoked. Reconnect service in Services tab.',
+              'La connexion Discord a expiré. Reconnectez le service depuis l’onglet Services.',
         ),
       ];
 
@@ -1003,7 +1003,7 @@ class DemoFixtures {
           id: 'github',
           displayName: 'GitHub',
           authType: 'oauth2',
-          authLabel: 'OAuth2 · PKCE',
+          authLabel: 'OAuth2',
           connected: true,
           scopes: ['repo', 'read:user'],
           accountHint: '@graigware',
@@ -1041,7 +1041,7 @@ class DemoFixtures {
           id: 'google',
           displayName: 'Google Workspace',
           authType: 'oauth2',
-          authLabel: 'OAuth2 · PKCE',
+          authLabel: 'OAuth2',
           connected: true,
           scopes: ['gmail.readonly', 'gmail.send', 'calendar.events'],
           accountHint: 'gregoire.fageot@epitech.eu',
@@ -1099,7 +1099,7 @@ class DemoFixtures {
           connected: true,
           scopes: ['send_messages', 'embed_links'],
           accountHint: 'Crabe-Corp (#ops, #releases)',
-          expiresLabel: 'Bot Token chiffré AES-256-GCM',
+          expiresLabel: 'Clé enregistrée',
           capabilities: [
             ServiceCapability(
               kind: 'ACTION',
@@ -1123,7 +1123,7 @@ class DemoFixtures {
           connected: true,
           scopes: ['job.read', 'job.build'],
           accountHint: 'ci.crabe-corp.local',
-          expiresLabel: 'API Token chiffré AES-256-GCM',
+          expiresLabel: 'Clé enregistrée',
           capabilities: [
             ServiceCapability(
               kind: 'ACTION',
@@ -1152,7 +1152,7 @@ class DemoFixtures {
           id: 'notif-1',
           title: 'Échec d’exécution · Incident CI Jenkins',
           description:
-              'L’étape 3/4 (Notion API) a renvoyé HTTP 502 après 184 ms. Consultez la trace #1048.',
+              'L’étape 3/4 (Notion) a échoué. Consultez les détails de l’exécution #1048.',
           timeLabel: 'Il y a 12 min · Non lue',
           status: RunStatus.error,
           unread: true,

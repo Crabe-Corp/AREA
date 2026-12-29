@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../app.dart';
 import '../services/area_api_client.dart';
 import '../theme/solar_theme.dart';
+import '../widgets/solar_choice_chip.dart';
 
 class RegisterScreen extends StatefulWidget {
   const RegisterScreen({super.key});
@@ -184,8 +185,8 @@ class _RegisterScreenState extends State<RegisterScreen> {
               Text(
                 hasLength
                     ? (s.isFr
-                        ? '✓ Minimum 8 caractères · haché côté serveur'
-                        : '✓ Minimum 8 characters · hashed server-side')
+                        ? '✓ Minimum 8 caractères'
+                        : '✓ At least 8 characters')
                     : (s.isFr
                         ? '• Minimum 8 caractères requis'
                         : '• Minimum 8 characters required'),
@@ -207,34 +208,20 @@ class _RegisterScreenState extends State<RegisterScreen> {
               Row(
                 children: [
                   Expanded(
-                    child: ChoiceChip(
-                      label: const Center(child: Text('Français (FR)')),
+                    child: SolarChoiceChip(
+                      label: 'Français (FR)',
                       selected: state.locale == 'fr',
-                      showCheckmark: false,
-                      selectedColor: solar.accentContainer,
-                      backgroundColor: cs.surface,
-                      side: BorderSide(
-                        color: state.locale == 'fr'
-                            ? solar.accent
-                            : cs.outline.withValues(alpha: 0.25),
-                      ),
-                      onSelected: (_) => state.setLocale('fr'),
+                      centerLabel: true,
+                      onSelected: () => state.setLocale('fr'),
                     ),
                   ),
                   const SizedBox(width: 10),
                   Expanded(
-                    child: ChoiceChip(
-                      label: const Center(child: Text('English (EN)')),
+                    child: SolarChoiceChip(
+                      label: 'English (EN)',
                       selected: state.locale == 'en',
-                      showCheckmark: false,
-                      selectedColor: solar.accentContainer,
-                      backgroundColor: cs.surface,
-                      side: BorderSide(
-                        color: state.locale == 'en'
-                            ? solar.accent
-                            : cs.outline.withValues(alpha: 0.25),
-                      ),
-                      onSelected: (_) => state.setLocale('en'),
+                      centerLabel: true,
+                      onSelected: () => state.setLocale('en'),
                     ),
                   ),
                 ],
@@ -298,9 +285,8 @@ class _VerificationDialogState extends State<_VerificationDialog> {
     } else {
       setState(() {
         _submitting = false;
-        _errorText = widget.isFr
-            ? 'Token invalide ou expiré'
-            : 'Invalid or expired token';
+        _errorText =
+            widget.isFr ? 'Code invalide ou expiré' : 'Invalid or expired code';
       });
     }
   }
@@ -317,16 +303,16 @@ class _VerificationDialogState extends State<_VerificationDialog> {
         children: [
           Text(
             widget.isFr
-                ? 'Compte créé ! Récupère le token dans Mailpit (http://localhost:8025) ou colle le lien de l’email.'
-                : 'Account created! Grab the token from Mailpit (http://localhost:8025) or paste the email link.',
+                ? 'Compte créé ! Saisissez le code ou collez le lien de confirmation reçu par e-mail.'
+                : 'Account created! Enter the code or paste the confirmation link sent to your email.',
           ),
           const SizedBox(height: 12),
           TextField(
             controller: _tokenCtrl,
             decoration: InputDecoration(
               labelText: widget.isFr
-                  ? 'Token ou lien de vérification'
-                  : 'Verification token or link',
+                  ? 'Code ou lien de vérification'
+                  : 'Verification code or link',
               errorText: _errorText,
             ),
           ),

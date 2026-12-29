@@ -37,9 +37,7 @@ class ServicesScreen extends StatelessWidget {
                       size: 28, color: solar.progress),
                   const SizedBox(height: 12),
                   Text(
-                    s.isFr
-                        ? 'Services non implémentés côté serveur'
-                        : 'Services not implemented on server',
+                    s.isFr ? 'Services indisponibles' : 'Services unavailable',
                     style: TextStyle(
                       fontSize: 16,
                       fontWeight: FontWeight.w700,
@@ -49,8 +47,8 @@ class ServicesScreen extends StatelessWidget {
                   const SizedBox(height: 6),
                   Text(
                     s.isFr
-                        ? 'L’endpoint /api/v1/services renvoie HTTP 501 (en cours côté backend). Activez le mode démo si vous souhaitez prévisualiser le catalogue.'
-                        : 'The /api/v1/services endpoint returns HTTP 501 (pending on backend). Switch to demo mode to preview the catalog.',
+                        ? 'La gestion des services n’est pas disponible sur ce serveur. Vous pouvez passer en mode démo pour explorer le catalogue.'
+                        : 'Service management is not available on this server. You can switch to demo mode to explore the catalog.',
                     style: TextStyle(
                       fontSize: 13,
                       height: 1.45,
@@ -103,8 +101,8 @@ class ServicesScreen extends StatelessWidget {
                   Expanded(
                     child: Text(
                       s.isFr
-                          ? 'Catalogue réel (/about.json) · Connexion OAuth2 non implémentée (HTTP 501)'
-                          : 'Live catalog (/about.json) · OAuth2 connect not implemented (HTTP 501)',
+                          ? 'La connexion directe aux services n’est pas disponible sur ce serveur.'
+                          : 'Direct service sign-in is not available on this server.',
                       style: TextStyle(
                         fontSize: 12,
                         color: solar.secondaryText,
@@ -130,7 +128,7 @@ class ServicesScreen extends StatelessWidget {
               onPressed: () => showOAuthConfigSheet(context),
               icon: const Icon(Icons.add_rounded, size: 18),
               label: Text(
-                s.isFr ? 'Ajouter un service OAuth2' : 'Add OAuth2 service',
+                s.isFr ? 'Ajouter un service' : 'Add a service',
               ),
             ),
           ],

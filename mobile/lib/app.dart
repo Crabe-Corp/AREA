@@ -302,12 +302,6 @@ class AreaAppState extends ChangeNotifier {
     await syncWithBackend();
   }
 
-  Future<String?> requestServiceAuthorizationUrl(String serviceId) async {
-    if (!apiClient.hasSession) return null;
-    final info = await apiClient.getServiceAuthorizeUrl(serviceId);
-    return info.authorizationUrl;
-  }
-
   Future<Map<String, dynamic>?> fetchServiceOAuthConfig(
     String serviceId,
   ) async {

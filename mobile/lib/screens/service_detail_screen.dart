@@ -46,8 +46,8 @@ class ServiceDetailScreen extends StatelessWidget {
               children: [
                 Text(
                   svc.connected
-                      ? '✓ ${svc.authLabel.toUpperCase()} · AES-256-GCM AT REST'
-                      : '○ ${svc.authLabel.toUpperCase()}',
+                      ? (s.isFr ? '✓ CONNECTÉ' : '✓ CONNECTED')
+                      : (s.isFr ? '○ NON CONNECTÉ' : '○ NOT CONNECTED'),
                   style: TextStyle(
                     fontFamily: 'monospace',
                     fontSize: 11,
@@ -57,7 +57,9 @@ class ServiceDetailScreen extends StatelessWidget {
                 ),
                 const SizedBox(height: 6),
                 Text(
-                  '${svc.accountHint} · scopes: ${svc.scopes.join(', ')}',
+                  svc.scopes.isEmpty
+                      ? svc.accountHint
+                      : '${svc.accountHint} · ${svc.scopes.join(', ')}',
                   style: TextStyle(
                     fontSize: 13,
                     fontWeight: FontWeight.w500,
@@ -95,8 +97,8 @@ class ServiceDetailScreen extends StatelessWidget {
                           SnackBar(
                             content: Text(
                               s.isFr
-                                  ? 'Connexion OAuth2 non implémentée côté serveur (HTTP 501).'
-                                  : 'OAuth2 connection not implemented on server (HTTP 501).',
+                                  ? 'La connexion à ce service n’est pas disponible pour le moment.'
+                                  : 'Connecting to this service is not available right now.',
                             ),
                           ),
                         );
@@ -338,8 +340,8 @@ class _ServiceOAuthCallbackDialogState
         children: [
           Text(
             widget.isFr
-                ? 'Autorisez l’application dans Chrome, puis copiez-collez l’URL de redirection ici.'
-                : 'Authorize the app in Chrome, then paste the redirect URL here.',
+                ? 'Autorisez l’accès dans votre navigateur, puis collez l’URL de redirection ici.'
+                : 'Authorize access in your browser, then paste the redirect URL here.',
             style: const TextStyle(fontSize: 13),
           ),
           const SizedBox(height: 12),

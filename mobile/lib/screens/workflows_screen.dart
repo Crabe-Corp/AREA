@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../app.dart';
 import '../models/api_models.dart';
 import '../theme/solar_theme.dart';
+import '../widgets/solar_choice_chip.dart';
 import '../widgets/workflow_card.dart';
 import 'workflow_detail_screen.dart';
 
@@ -63,23 +64,20 @@ class _WorkflowsScreenState extends State<WorkflowsScreen> {
           spacing: 8,
           runSpacing: 8,
           children: [
-            _buildChip(
-              context,
+            SolarChoiceChip(
               label: '${s.filterAll} (${all.length})',
               selected: _filter == 0,
-              onTap: () => setState(() => _filter = 0),
+              onSelected: () => setState(() => _filter = 0),
             ),
-            _buildChip(
-              context,
+            SolarChoiceChip(
               label: '${s.filterActive} ($activeCount)',
               selected: _filter == 1,
-              onTap: () => setState(() => _filter = 1),
+              onSelected: () => setState(() => _filter = 1),
             ),
-            _buildChip(
-              context,
+            SolarChoiceChip(
               label: '${s.filterPaused} ($pausedCount)',
               selected: _filter == 2,
-              onTap: () => setState(() => _filter = 2),
+              onSelected: () => setState(() => _filter = 2),
             ),
             FilterChip(
               avatar: Icon(
@@ -202,32 +200,6 @@ class _WorkflowsScreenState extends State<WorkflowsScreen> {
             const SizedBox(height: 10),
           ],
       ],
-    );
-  }
-
-  Widget _buildChip(
-    BuildContext context, {
-    required String label,
-    required bool selected,
-    required VoidCallback onTap,
-  }) {
-    final cs = context.cs;
-    final solar = context.solar;
-    return ChoiceChip(
-      label: Text(label),
-      selected: selected,
-      showCheckmark: false,
-      selectedColor: solar.accentContainer,
-      backgroundColor: cs.surface,
-      side: BorderSide(
-        color: selected ? solar.accent : cs.outline.withValues(alpha: 0.25),
-      ),
-      labelStyle: TextStyle(
-        fontSize: 12,
-        fontWeight: FontWeight.w500,
-        color: selected ? solar.accent : solar.secondaryText,
-      ),
-      onSelected: (_) => onTap(),
     );
   }
 }

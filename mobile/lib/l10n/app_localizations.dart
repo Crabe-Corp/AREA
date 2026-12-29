@@ -134,19 +134,19 @@ abstract class AppLocalizations {
   /// No description provided for @serverSubtitle.
   ///
   /// In en, this message translates to:
-  /// **'Configure your AREA application server network address before signing in. Editable anytime in settings.'**
+  /// **'Configure your SOLAR server address before signing in. Editable anytime in settings.'**
   String get serverSubtitle;
 
   /// No description provided for @serverUrlLabel.
   ///
   /// In en, this message translates to:
-  /// **'AREA server HTTP / HTTPS address'**
+  /// **'Server address'**
   String get serverUrlLabel;
 
   /// No description provided for @testConnection.
   ///
   /// In en, this message translates to:
-  /// **'Test connection (/health & /about.json)'**
+  /// **'Test connection'**
   String get testConnection;
 
   /// No description provided for @saveAndContinue.
@@ -176,13 +176,13 @@ abstract class AppLocalizations {
   /// No description provided for @serverReachable.
   ///
   /// In en, this message translates to:
-  /// **'AREA server reachable'**
+  /// **'Server connected'**
   String get serverReachable;
 
   /// No description provided for @serverOfflineDemo.
   ///
   /// In en, this message translates to:
-  /// **'Local server unreachable · demo mode available'**
+  /// **'Server unreachable · demo mode available'**
   String get serverOfflineDemo;
 
   /// No description provided for @loginTitle.
@@ -194,7 +194,7 @@ abstract class AppLocalizations {
   /// No description provided for @loginSubtitle.
   ///
   /// In en, this message translates to:
-  /// **'Monitor and toggle your automated AREA workflows.'**
+  /// **'Monitor and toggle your SOLAR workflows.'**
   String get loginSubtitle;
 
   /// No description provided for @emailLabel.
@@ -254,7 +254,7 @@ abstract class AppLocalizations {
   /// No description provided for @oidcDivider.
   ///
   /// In en, this message translates to:
-  /// **'SSO OPENID CONNECT (PKCE)'**
+  /// **'OR CONTINUE WITH'**
   String get oidcDivider;
 
   /// No description provided for @continueGithub.
@@ -272,13 +272,13 @@ abstract class AppLocalizations {
   /// No description provided for @pkceNote.
   ///
   /// In en, this message translates to:
-  /// **'Authentication via system browser + PKCE S256 (no embedded WebView).'**
+  /// **'Secure sign-in via your system browser.'**
   String get pkceNote;
 
   /// No description provided for @registerSubtitle.
   ///
   /// In en, this message translates to:
-  /// **'Create your local AREA account. A single-use confirmation link will be sent to your email address.'**
+  /// **'Create your SOLAR account. A confirmation link will be sent to your email address.'**
   String get registerSubtitle;
 
   /// No description provided for @rateLimitTitle.
@@ -292,12 +292,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Please wait a moment before trying again.'**
   String get rateLimitDesc;
-
-  /// No description provided for @simulate429.
-  ///
-  /// In en, this message translates to:
-  /// **'Simulate HTTP 429'**
-  String get simulate429;
 
   /// No description provided for @demoQuickAccess.
   ///
@@ -422,7 +416,7 @@ abstract class AppLocalizations {
   /// No description provided for @webBuilderNotice.
   ///
   /// In en, this message translates to:
-  /// **'Node creation & editing happen in the AREA Web builder.'**
+  /// **'Create and edit your workflows from the Web app.'**
   String get webBuilderNotice;
 
   /// No description provided for @filterAll.
@@ -470,7 +464,7 @@ abstract class AppLocalizations {
   /// No description provided for @stepTraceTitle.
   ///
   /// In en, this message translates to:
-  /// **'Step-by-step trace (step_results)'**
+  /// **'Execution steps'**
   String get stepTraceTitle;
 
   /// No description provided for @pendingReviewHeader.
@@ -494,7 +488,7 @@ abstract class AppLocalizations {
   /// No description provided for @servicesDiscoveryNote.
   ///
   /// In en, this message translates to:
-  /// **'Catalog dynamically discovered from GET /about.json'**
+  /// **'Available services'**
   String get servicesDiscoveryNote;
 
   /// No description provided for @connected.
@@ -512,13 +506,13 @@ abstract class AppLocalizations {
   /// No description provided for @revokeDisconnect.
   ///
   /// In en, this message translates to:
-  /// **'Revoke & Disconnect (DELETE /services)'**
+  /// **'Disconnect service'**
   String get revokeDisconnect;
 
   /// No description provided for @discoveredCapabilities.
   ///
   /// In en, this message translates to:
-  /// **'Discovered capabilities (/about.json)'**
+  /// **'Available actions & reactions'**
   String get discoveredCapabilities;
 
   /// No description provided for @notificationsTitle.
@@ -578,7 +572,7 @@ abstract class AppLocalizations {
   /// No description provided for @langTitle.
   ///
   /// In en, this message translates to:
-  /// **'App language (FIN-04)'**
+  /// **'App language'**
   String get langTitle;
 
   /// No description provided for @reduceMotionTitle.
@@ -590,7 +584,7 @@ abstract class AppLocalizations {
   /// No description provided for @reduceMotionSubtitle.
   ///
   /// In en, this message translates to:
-  /// **'Instant transitions · WCAG 2.1 AA'**
+  /// **'Instant transitions'**
   String get reduceMotionSubtitle;
 
   /// No description provided for @logoutButton.

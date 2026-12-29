@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 
 import '../app.dart';
+import '../l10n/app_strings.dart';
+import '../models/api_models.dart';
 import '../theme/solar_theme.dart';
 import '../widgets/activity_card.dart';
 import '../widgets/compact_toggle.dart';
@@ -162,20 +164,26 @@ class WorkflowDetailScreen extends StatelessWidget {
                         SnackBar(
                           content: Text(
                             res != null
-                                ? 'Dry-run : ${res.status.name.toUpperCase()} (${res.durationMs} ms)'
+                                ? '${s.isFr ? 'Test' : 'Test'} : ${_statusLabel(res.status, s)} (${res.durationMs} ms)'
                                 : (s.isFr
-                                    ? 'Mode démo : simulation locale OK'
-                                    : 'Demo mode: local dry-run OK'),
+                                    ? 'Mode démo : simulation locale réussie'
+                                    : 'Demo mode: local test succeeded'),
                           ),
                         ),
                       );
                     } catch (e) {
                       messenger.showSnackBar(
-                        SnackBar(content: Text('Dry-run error: $e')),
+                        SnackBar(
+                          content: Text(
+                            s.isFr
+                                ? 'Impossible de tester ce workflow : $e'
+                                : 'Unable to test this workflow: $e',
+                          ),
+                        ),
                       );
                     }
                   },
-                  child: Text(s.isFr ? 'Tester' : 'Dry-run'),
+                  child: Text(s.isFr ? 'Tester' : 'Test'),
                 ),
               ),
               const SizedBox(width: 10),
@@ -189,7 +197,7 @@ class WorkflowDetailScreen extends StatelessWidget {
                         SnackBar(
                           content: Text(
                             res != null
-                                ? '${s.isFr ? 'Exécution' : 'Run'} : ${res.status.name.toUpperCase()} (${res.durationMs} ms)'
+                                ? '${s.isFr ? 'Exécution' : 'Run'} : ${_statusLabel(res.status, s)} (${res.durationMs} ms)'
                                 : (s.isFr
                                     ? 'Mode démo : exécution simulée'
                                     : 'Demo mode: simulated run'),
@@ -198,11 +206,17 @@ class WorkflowDetailScreen extends StatelessWidget {
                       );
                     } catch (e) {
                       messenger.showSnackBar(
-                        SnackBar(content: Text('Run error: $e')),
+                        SnackBar(
+                          content: Text(
+                            s.isFr
+                                ? 'Impossible d’exécuter ce workflow : $e'
+                                : 'Unable to run this workflow: $e',
+                          ),
+                        ),
                       );
                     }
                   },
-                  child: Text(s.isFr ? 'Exécuter' : 'Execute'),
+                  child: Text(s.isFr ? 'Exécuter' : 'Run'),
                 ),
               ),
             ],
@@ -237,6 +251,12 @@ class WorkflowDetailScreen extends StatelessWidget {
       ),
     );
   }
+
+  String _statusLabel(RunStatus status, AppStrings s) => switch (status) {
+        RunStatus.ok => s.succeededLabel,
+        RunStatus.running => s.runningLabel,
+        RunStatus.error => s.failedLabel,
+      };
 }
 
 class _StatItem extends StatelessWidget {
