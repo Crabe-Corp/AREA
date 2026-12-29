@@ -9,6 +9,7 @@ from src.ai.errors import AICredentialError, AIInputTooLargeError
 from src.ai.provider import LLMRequest, default_model_for, resolve_provider
 from src.ai.quota import AIQuotaTracker
 from src.engine.registry import BaseReaction, BaseService, ServiceRegistry
+from src.security.ssrf import SSRFProtectedTransport
 
 _DEFAULT_CACHE = AICache()
 _DEFAULT_QUOTA = AIQuotaTracker()
@@ -148,7 +149,11 @@ async def _run_llm_request(
             timeout_sec=effective_timeout,
         )
     else:
-        async with httpx.AsyncClient(timeout=effective_timeout) as http_client:
+        async with httpx.AsyncClient(
+            timeout=effective_timeout,
+            follow_redirects=False,
+            transport=SSRFProtectedTransport(context="ai_connector"),
+        ) as http_client:
             llm_res = await provider.generate(
                 req,
                 api_key,
