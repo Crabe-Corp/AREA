@@ -26,19 +26,37 @@ import {
   getFallbackServiceCatalog,
 } from '../../data/seedData';
 import { LanguageSwitchButton, useI18n } from '../../i18n';
-import { listCredentials, preflightDraftRequest } from '../../lib/api/client';
+import {
+  executeWorkflowRequest,
+  fetchWorkflows,
+  listCredentials,
+  preflightDraftRequest,
+} from '../../lib/api/client';
 import type {
   AppRoute,
   ConditionOperator,
   CredentialSummary,
   ReactionSpec,
   ServiceItem,
+  StepResultItem,
   ThemeMode,
   WorkflowCreateRequest,
   WorkflowResponse,
+  WorkflowRunResponse,
   WorkflowUpdateRequest,
 } from '../../types/api';
 import { CredentialModal } from '../services/CredentialModal';
+import {
+  AiAgentInspector,
+  DEFAULT_AGENT_CONFIG,
+  parseAgentConfig,
+  serializeAgentConfig,
+} from './AiAgentInspector';
+import { AiAgentSlotDrawer, PROVIDER_CATALOG, type AgentSlotKind } from './AiAgentSlotDrawer';
+import { AiSubNodeInspector } from './AiSubNodeInspector';
+import { NodeIoTabs, NodeIoViewer, type InspectorTab } from './NodeIoTabs';
+import { NodePickerDrawer } from './NodePickerDrawer';
+import { ReactionConfigInspector } from './ReactionConfigInspector';
 import { ScheduleTriggerInspector } from './ScheduleTriggerInspector';
 import {
   WebhookTriggerInspector,
@@ -48,6 +66,8 @@ import {
 import {
   STUDIO_EDGE_TYPES,
   STUDIO_NODE_TYPES,
+  type AgentConnectedSummary,
+  type AiSubNodeData,
   type ConditionNodeData,
   type NodeRunState,
   type ReactionNodeData,
@@ -108,6 +128,37 @@ function makeEdge(source: string, target: string, sourceHandle?: string | null):
     type: 'studio',
     markerEnd: { type: MarkerType.ArrowClosed },
   };
+}
+
+function slotToHandle(slot: AgentSlotKind): string {
+  if (slot === 'model') return 'ai_model';
+  if (slot === 'memory') return 'ai_memory';
+  if (slot === 'output') return 'ai_output';
+  return 'ai_tool';
+}
+
+function makeAiSubEdge(subNodeId: string, agentId: string, slot: AgentSlotKind): StudioEdge {
+  return {
+    id: `e-aisub-${subNodeId}-${agentId}`,
+    source: subNodeId,
+    target: agentId,
+    sourceHandle: 'ai_out',
+    targetHandle: slotToHandle(slot),
+    type: 'aiSub',
+  };
+}
+
+function inferProviderPreset(model: string): (typeof PROVIDER_CATALOG)[number] {
+  const lower = model.toLowerCase();
+  if (lower.includes('gemini')) return PROVIDER_CATALOG[0];
+  if (lower.includes('claude')) return PROVIDER_CATALOG[1];
+  if (lower.includes('gpt') || lower.startsWith('o1') || lower.startsWith('o3') || lower.startsWith('o4')) {
+    return PROVIDER_CATALOG[2];
+  }
+  if (lower.includes('llama')) return PROVIDER_CATALOG[3];
+  if (lower.includes('mistral')) return PROVIDER_CATALOG[4];
+  if (lower.includes('deterministic')) return PROVIDER_CATALOG[5];
+  return PROVIDER_CATALOG[0];
 }
 
 const AUTH_FREE_SERVICES = new Set(['schedule', 'manual', 'webhook', 'subworkflow']);
@@ -173,6 +224,98 @@ function hydrateWorkflowGraph(workflow?: WorkflowResponse | null): {
     y: number,
   ): StudioNode => {
     const { target, template } = extractReactionFields(spec);
+    const parsedAgent = spec.service === 'ai' ? parseAgentConfig(spec.config) : undefined;
+    if (parsedAgent) {
+      const subY = y + 175;
+      let cursorSubX = x - 75;
+      if (parsedAgent.model || spec.credential_id) {
+        const preset = inferProviderPreset(parsedAgent.model || 'gemini');
+        const subId = `aisub-model-${id}`;
+        nodes.push({
+          id: subId,
+          type: 'aiSub',
+          position: { x: cursorSubX, y: subY },
+          data: {
+            kind: 'aiSub',
+            slot: 'model',
+            parentAgentId: id,
+            title: preset.label,
+            subtitle: parsedAgent.model || preset.defaultModel,
+            service: 'ai',
+            logoId: preset.logoId,
+            provider: preset.provider,
+            model: parsedAgent.model || '',
+            credentialId: spec.credential_id ?? null,
+          },
+        });
+        edges.push(makeAiSubEdge(subId, id, 'model'));
+        cursorSubX += 110;
+      }
+      if (parsedAgent.memory_enabled) {
+        const subId = `aisub-memory-${id}`;
+        const backend = parsedAgent.memory_backend ?? 'redis';
+        nodes.push({
+          id: subId,
+          type: 'aiSub',
+          position: { x: cursorSubX, y: subY },
+          data: {
+            kind: 'aiSub',
+            slot: 'memory',
+            parentAgentId: id,
+            title: backend === 'simple' ? 'Simple Memory' : 'Redis Chat Memory',
+            subtitle: `${parsedAgent.memory_session_id} · ${parsedAgent.memory_window} msgs`,
+            service: 'memory',
+            memoryBackend: backend,
+            sessionId: parsedAgent.memory_session_id,
+            memoryWindow: parsedAgent.memory_window,
+          },
+        });
+        edges.push(makeAiSubEdge(subId, id, 'memory'));
+        cursorSubX += 110;
+      }
+      parsedAgent.tools.forEach((tool, tIdx) => {
+        const subId = `aisub-tool-${id}-${tIdx}`;
+        nodes.push({
+          id: subId,
+          type: 'aiSub',
+          position: { x: cursorSubX, y: subY },
+          data: {
+            kind: 'aiSub',
+            slot: 'tools',
+            parentAgentId: id,
+            title: tool.service === 'database' ? 'PostgreSQL' : tool.service,
+            subtitle: tool.reaction,
+            service: tool.service,
+            reaction: tool.reaction,
+            toolName: tool.name || `${tool.service}_${tool.reaction}`,
+            description: tool.description ?? '',
+            credentialId: tool.credential_id ?? null,
+            defaultConfig: tool.default_config ?? {},
+          },
+        });
+        edges.push(makeAiSubEdge(subId, id, 'tools'));
+        cursorSubX += 105;
+      });
+      if (parsedAgent.output_keys.trim()) {
+        const subId = `aisub-output-${id}`;
+        nodes.push({
+          id: subId,
+          type: 'aiSub',
+          position: { x: cursorSubX, y: subY },
+          data: {
+            kind: 'aiSub',
+            slot: 'output',
+            parentAgentId: id,
+            title: 'Structured Output',
+            subtitle: parsedAgent.output_keys,
+            service: 'output',
+            outputKeys: parsedAgent.output_keys,
+          },
+        });
+        edges.push(makeAiSubEdge(subId, id, 'output'));
+      }
+    }
+
     return {
       id,
       type: 'reaction',
@@ -180,22 +323,51 @@ function hydrateWorkflowGraph(workflow?: WorkflowResponse | null): {
       data: {
         kind: 'reaction',
         service: spec.service,
-        reaction: spec.reaction,
+        reaction: spec.service === 'ai' ? 'agent' : spec.reaction,
         target,
         template,
+        customConfig: spec.service === 'ai' ? undefined : { ...(spec.config ?? {}) },
+        credentialId: spec.credential_id ?? null,
+        agentConfig: parsedAgent,
         runState: 'idle',
       },
     };
   };
 
+  const appendExtraTriggers = (firstTargetId: string | null) => {
+    const extras = workflow.extra_triggers ?? [];
+    extras.forEach((extra, idx) => {
+      const extraId = `trigger-extra-${idx + 1}`;
+      nodes.push({
+        id: extraId,
+        type: 'trigger',
+        position: { x: 80, y: 180 + (idx + 1) * 115 },
+        data: {
+          kind: 'trigger',
+          service: extra.service,
+          action: extra.action,
+          target: extractTriggerTarget(extra),
+          credentialId: extra.credential_id ?? null,
+          runState: 'idle',
+        },
+      });
+      if (firstTargetId) {
+        edges.push(makeEdge(extraId, firstTargetId, 'out'));
+      }
+    });
+  };
+
   if (!workflow.condition) {
     let prevId = 'trigger-root';
+    let firstTargetId: string | null = null;
     workflow.reactions.forEach((spec, idx) => {
       const nodeId = spec.id ?? `react-${idx + 1}`;
+      if (idx === 0) firstTargetId = nodeId;
       nodes.push(toReactionNode(spec, nodeId, 380 + idx * 290, 180));
       edges.push(makeEdge(prevId, nodeId, 'out'));
       prevId = nodeId;
     });
+    appendExtraTriggers(firstTargetId);
     return { nodes, edges };
   }
 
@@ -206,9 +378,11 @@ function hydrateWorkflowGraph(workflow?: WorkflowResponse | null): {
   const effectiveThen = hasBranches ? thenList : workflow.reactions;
 
   let prevId = 'trigger-root';
+  let firstTargetId: string | null = null;
   let cursorX = 370;
   preReactions.forEach((spec, idx) => {
     const nodeId = spec.id ?? `react-pre-${idx + 1}`;
+    if (idx === 0) firstTargetId = nodeId;
     nodes.push(toReactionNode(spec, nodeId, cursorX, 180));
     edges.push(makeEdge(prevId, nodeId, 'out'));
     prevId = nodeId;
@@ -216,6 +390,8 @@ function hydrateWorkflowGraph(workflow?: WorkflowResponse | null): {
   });
 
   const condId = 'cond-1';
+  if (!firstTargetId) firstTargetId = condId;
+  appendExtraTriggers(firstTargetId);
   nodes.push({
     id: condId,
     type: 'condition',
@@ -268,7 +444,8 @@ function collectBranchReactions(
   const collected: (StudioNode & { data: ReactionNodeData })[] = [];
   const queue: string[] = [];
 
-  for (const edge of edges) {
+  const mainEdges = edges.filter((e) => e.type !== 'aiSub');
+  for (const edge of mainEdges) {
     if (edge.source === startId && handleFilter(edge.sourceHandle) && !visited.has(edge.target)) {
       visited.add(edge.target);
       queue.push(edge.target);
@@ -282,7 +459,7 @@ function collectBranchReactions(
     if (current.data.kind === 'reaction') {
       collected.push(current as StudioNode & { data: ReactionNodeData });
     }
-    for (const edge of edges) {
+    for (const edge of mainEdges) {
       if (edge.source === currentId && !visited.has(edge.target)) {
         visited.add(edge.target);
         queue.push(edge.target);
@@ -294,21 +471,24 @@ function collectBranchReactions(
 }
 
 function compileGraph(nodes: StudioNode[], edges: Edge[], missingTriggerMsg: string) {
-  const triggerNode = nodes.find(
+  const triggerNodes = nodes.filter(
     (n): n is StudioNode & { data: TriggerNodeData } => n.data.kind === 'trigger',
   );
+  const triggerNode = triggerNodes[0];
   if (!triggerNode) {
     throw new Error(missingTriggerMsg);
   }
+  const extraTriggerNodes = triggerNodes.slice(1);
 
   let conditionNode: (StudioNode & { data: ConditionNodeData }) | null = null;
   const preReactions: (StudioNode & { data: ReactionNodeData })[] = [];
-  const visited = new Set<string>([triggerNode.id]);
-  const queue: string[] = [triggerNode.id];
+  const visited = new Set<string>(triggerNodes.map((t) => t.id));
+  const queue: string[] = triggerNodes.map((t) => t.id);
 
+  const mainEdges = edges.filter((e) => e.type !== 'aiSub');
   while (queue.length > 0) {
     const currentId = queue.shift()!;
-    const outgoing = edges.filter((e) => e.source === currentId);
+    const outgoing = mainEdges.filter((e) => e.source === currentId);
 
     for (const edge of outgoing) {
       if (visited.has(edge.target)) continue;
@@ -346,6 +526,8 @@ function compileGraph(nodes: StudioNode[], edges: Edge[], missingTriggerMsg: str
 
   return {
     triggerNode,
+    triggerNodes,
+    extraTriggerNodes,
     conditionNode,
     preReactions,
     thenReactions,
@@ -418,6 +600,32 @@ function StudioInner({
     nodeId: string;
     service: string;
   } | null>(null);
+  const [agentDrawerSlot, setAgentDrawerSlot] = useState<{
+    nodeId: string;
+    slot: AgentSlotKind;
+  } | null>(null);
+  const [switchActionForNode, setSwitchActionForNode] = useState<{
+    nodeId: string;
+    initialService: string | null;
+  } | null>(null);
+  const [allWorkflows, setAllWorkflows] = useState<WorkflowResponse[]>([]);
+  const [lastRun, setLastRun] = useState<WorkflowRunResponse | null>(null);
+  const [executingLive, setExecutingLive] = useState(false);
+  const [inspectorTab, setInspectorTab] = useState<InspectorTab>('parameters');
+
+  useEffect(() => {
+    let cancelled = false;
+    fetchWorkflows()
+      .then((res) => {
+        if (!cancelled) setAllWorkflows(res.items);
+      })
+      .catch(() => {
+        /* ignore offline/mock */
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -459,11 +667,20 @@ function StudioInner({
   );
 
   const availableFields = useMemo(() => {
-    if (!triggerNode) return ['title', 'author', 'url'];
-    const srv = triggerServices.find((s) => s.name === triggerNode.data.service);
-    const act = srv?.actions.find((a) => a.name === triggerNode.data.action);
-    return act?.outputFields ?? ['title', 'author', 'url'];
-  }, [triggerNode, triggerServices]);
+    const allTriggers = nodes.filter(
+      (n): n is StudioNode & { data: TriggerNodeData } => n.data.kind === 'trigger',
+    );
+    if (allTriggers.length === 0) return ['title', 'author', 'url'];
+    const merged = new Set<string>();
+    for (const trig of allTriggers) {
+      const srv = triggerServices.find((s) => s.name === trig.data.service);
+      const act = srv?.actions.find((a) => a.name === trig.data.action);
+      for (const f of act?.outputFields ?? ['title', 'author', 'url']) {
+        merged.add(f);
+      }
+    }
+    return Array.from(merged);
+  }, [nodes, triggerServices]);
 
   const selectedNodeIds = useMemo(
     () => nodes.filter((n) => n.selected).map((n) => n.id),
@@ -498,6 +715,60 @@ function StudioInner({
     setContextMenu(null);
     setPickerSearch('');
     setPickerCategory('root');
+  }
+
+  function addTriggerNode(serviceName: string, actionName?: string) {
+    const srv = triggerServices.find((s) => s.name === serviceName);
+    const defaultActionMap: Record<string, string> = {
+      manual: 'manual_trigger',
+      webhook: 'incoming_http',
+      subworkflow: 'called_by_workflow',
+      schedule: 'cron',
+    };
+    const nextAction =
+      actionName ?? srv?.actions[0]?.name ?? defaultActionMap[serviceName] ?? '';
+    const nextTarget =
+      serviceName === 'webhook'
+        ? serializeWebhookTarget(parseWebhookTarget(''))
+        : defaultTriggerTarget(serviceName, nextAction);
+
+    const existingTriggers = nodes.filter((n) => n.type === 'trigger');
+    const maxY = existingTriggers.reduce((acc, n) => Math.max(acc, n.position.y), 65);
+    const newId =
+      existingTriggers.length === 0
+        ? 'trigger-root'
+        : `trigger-${crypto.randomUUID().slice(0, 8)}`;
+
+    const pos = contextMenu?.flowPos
+      ? contextMenu.flowPos
+      : {
+          x: existingTriggers[0]?.position.x ?? 80,
+          y: existingTriggers.length === 0 ? 180 : maxY + 115,
+        };
+
+    const newNode: StudioNode = {
+      id: newId,
+      type: 'trigger',
+      position: pos,
+      data: {
+        kind: 'trigger',
+        service: serviceName,
+        action: nextAction,
+        credentialId: null,
+        target: nextTarget,
+        runState: 'idle',
+      },
+    };
+
+    const firstDownstream =
+      nodes.find((n) => n.type === 'reaction') ?? nodes.find((n) => n.type === 'condition');
+    setNodes((prev) => [...prev, newNode]);
+    if (firstDownstream) {
+      setEdges((prev) => [...prev, makeEdge(newId, firstDownstream.id, 'out')]);
+    }
+    setSelectedId(newId);
+    setErrorMsg(null);
+    closePicker();
   }
 
   function switchTriggerService(serviceName: string) {
@@ -553,12 +824,23 @@ function StudioInner({
     setErrorMsg(null);
   }
 
-  function addReaction(serviceName: string) {
+  function addReaction(
+    serviceName: string,
+    reactionName?: string,
+    overrideDefaultConfig?: Record<string, unknown>,
+  ) {
     const srv = reactionServices.find((s) => s.name === serviceName) ?? reactionServices[0];
     if (!srv || srv.reactions.length === 0) return;
 
-    const first = srv.reactions[0];
-    const defaults = Object.values(first.defaultConfig ?? {});
+    const isAi = srv.name === 'ai';
+    const picked =
+      (reactionName ? srv.reactions.find((r) => r.name === reactionName) : null) ??
+      (isAi ? srv.reactions.find((r) => r.name === 'agent') : null) ??
+      srv.reactions[0];
+    const baseDefaultCfg = { ...(picked.defaultConfig ?? {}), ...(overrideDefaultConfig ?? {}) };
+    const defaults = Object.values(baseDefaultCfg).map((v) =>
+      typeof v === 'string' ? v : JSON.stringify(v),
+    );
     const targetEdge = pickerEdgeId ? edges.find((e) => e.id === pickerEdgeId) ?? null : null;
     const src = targetEdge
       ? { id: targetEdge.source, handle: targetEdge.sourceHandle ?? 'out' }
@@ -589,9 +871,11 @@ function StudioInner({
       data: {
         kind: 'reaction',
         service: srv.name,
-        reaction: first.name,
-        target: defaults[0] ?? '987654321098765432',
+        reaction: isAi ? 'agent' : picked.name,
+        target: defaults[0] ?? '',
         template: defaults[1] ?? defaults[0] ?? '{{ trigger.title }}',
+        customConfig: isAi ? undefined : baseDefaultCfg,
+        agentConfig: isAi ? { ...DEFAULT_AGENT_CONFIG, tools: [] } : undefined,
         runState: 'idle',
       },
     };
@@ -690,6 +974,8 @@ function StudioInner({
   }
 
   const handleQuickAppend = useCallback((sourceId: string, sourceHandle?: string) => {
+    setAgentDrawerSlot(null);
+    setSwitchActionForNode(null);
     setPickerEdgeId(null);
     setPickerPosition(null);
     setPickerSource({ id: sourceId, handle: sourceHandle });
@@ -697,6 +983,8 @@ function StudioInner({
   }, []);
 
   const handleInsertOnEdge = useCallback((edgeId: string) => {
+    setAgentDrawerSlot(null);
+    setSwitchActionForNode(null);
     setPickerSource(null);
     setPickerPosition(null);
     setPickerEdgeId(edgeId);
@@ -713,11 +1001,19 @@ function StudioInner({
   const pickerRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    if (!showPicker && !selectedId && !contextMenu) return;
+    if (!showPicker && !selectedId && !contextMenu && !agentDrawerSlot && !switchActionForNode) return;
     function onKeyDown(e: globalThis.KeyboardEvent) {
       if (e.key !== 'Escape') return;
       if (contextMenu) {
         setContextMenu(null);
+        return;
+      }
+      if (agentDrawerSlot) {
+        setAgentDrawerSlot(null);
+        return;
+      }
+      if (switchActionForNode) {
+        setSwitchActionForNode(null);
         return;
       }
       if (showPicker) {
@@ -730,7 +1026,7 @@ function StudioInner({
     }
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [contextMenu, showPicker, selectedId]);
+  }, [agentDrawerSlot, contextMenu, selectedId, showPicker, switchActionForNode]);
 
   useEffect(() => {
     if (!showPicker) return;
@@ -771,33 +1067,174 @@ function StudioInner({
 
   const handleQuickDelete = useCallback(
     (nodeId: string) => {
-      setNodes((prev) => prev.filter((n) => n.id !== nodeId));
-      setEdges((prev) => prev.filter((e) => e.source !== nodeId && e.target !== nodeId));
+      setNodes((prev) => {
+        const orphanSubIds = new Set(
+          prev
+            .filter((n) => n.type === 'aiSub' && n.data.parentAgentId === nodeId)
+            .map((n) => n.id),
+        );
+        return prev.filter((n) => n.id !== nodeId && !orphanSubIds.has(n.id));
+      });
+      setEdges((prev) =>
+        prev.filter((e) => e.source !== nodeId && e.target !== nodeId),
+      );
       setSelectedId((prev) => (prev === nodeId ? null : prev));
     },
     [setEdges, setNodes],
   );
 
+  const handleOpenAgentSlot = useCallback((nodeId: string, slot: AgentSlotKind) => {
+    setShowPicker(false);
+    setSwitchActionForNode(null);
+    setContextMenu(null);
+    setSelectedId(nodeId);
+    setAgentDrawerSlot({ nodeId, slot });
+  }, []);
+
+  const attachAiSubNode = useCallback(
+    (
+      agentId: string,
+      slot: AgentSlotKind,
+      subData: {
+        title: string;
+        subtitle: string;
+        service: string;
+        logoId?: string;
+        provider?: string;
+        model?: string;
+        credentialId?: string | null;
+        memoryBackend?: 'simple' | 'redis';
+        sessionId?: string;
+        memoryWindow?: number;
+        reaction?: string;
+        toolName?: string;
+        description?: string;
+        defaultConfig?: Record<string, unknown>;
+        outputKeys?: string;
+      },
+    ) => {
+      const agentNode = nodes.find((n) => n.id === agentId);
+      if (!agentNode) return;
+      const isSingleton = slot !== 'tools';
+      const existingForAgent = nodes.filter(
+        (n): n is StudioNode & { data: AiSubNodeData } =>
+          n.type === 'aiSub' && n.data.parentAgentId === agentId,
+      );
+      const existingSameSlot = isSingleton
+        ? existingForAgent.find((n) => n.data.slot === slot)
+        : undefined;
+
+      const slotXOffsets: Record<AgentSlotKind, number> = {
+        model: -60,
+        memory: 50,
+        tools: 145,
+        output: 245,
+      };
+      const existingToolsCount = existingForAgent.filter((n) => n.data.slot === 'tools').length;
+      const pos = existingSameSlot
+        ? existingSameSlot.position
+        : {
+            x:
+              agentNode.position.x +
+              slotXOffsets[slot] +
+              (slot === 'tools' ? existingToolsCount * 105 : 0),
+            y: agentNode.position.y + 175,
+          };
+
+      const newId = existingSameSlot ? existingSameSlot.id : `aisub-${slot}-${crypto.randomUUID().slice(0, 8)}`;
+      const newNode: StudioNode = {
+        id: newId,
+        type: 'aiSub',
+        position: pos,
+        data: {
+          ...subData,
+          kind: 'aiSub',
+          slot,
+          parentAgentId: agentId,
+        },
+      };
+
+      setNodes((prev) =>
+        existingSameSlot
+          ? prev.map((n) => (n.id === existingSameSlot.id ? newNode : n))
+          : [...prev, newNode],
+      );
+      setEdges((prev) => {
+        const edge = makeAiSubEdge(newId, agentId, slot);
+        if (prev.some((e) => e.source === newId && e.target === agentId && e.type === 'aiSub')) {
+          return prev;
+        }
+        return [...prev, edge];
+      });
+      setSelectedId(newId);
+    },
+    [nodes, setEdges, setNodes],
+  );
+
+  const agentConnectedById = useMemo(() => {
+    const map = new Map<string, AgentConnectedSummary>();
+    const nodeById = new Map(nodes.map((n) => [n.id, n]));
+    for (const edge of edges) {
+      if (edge.type !== 'aiSub') continue;
+      const src = nodeById.get(edge.source);
+      if (!src || src.type !== 'aiSub') continue;
+      const entry = map.get(edge.target) ?? {
+        hasModel: false,
+        hasMemory: false,
+        toolsCount: 0,
+        hasOutput: false,
+      };
+      if (src.data.slot === 'model') entry.hasModel = true;
+      else if (src.data.slot === 'memory') entry.hasMemory = true;
+      else if (src.data.slot === 'tools') entry.toolsCount += 1;
+      else if (src.data.slot === 'output') entry.hasOutput = true;
+      map.set(edge.target, entry);
+    }
+    return map;
+  }, [edges, nodes]);
+
   const nodesWithCallbacks = useMemo(
     () =>
-      nodes.map((node) => ({
-        ...node,
-        data: {
-          ...node.data,
-          onQuickAppend: handleQuickAppend,
-          onQuickExecute: () => void dryRunRef.current(),
-          onQuickToggleDisable: handleQuickToggleDisable,
-          onQuickDelete: handleQuickDelete,
-        },
-      })) as StudioNode[],
-    [handleQuickAppend, handleQuickDelete, handleQuickToggleDisable, nodes],
+      nodes.map((node) => {
+        if (node.type === 'aiSub') {
+          return {
+            ...node,
+            data: {
+              ...node.data,
+              onQuickDelete: handleQuickDelete,
+            },
+          } as StudioNode;
+        }
+        return {
+          ...node,
+          data: {
+            ...node.data,
+            ...(node.type === 'reaction' && node.data.service === 'ai'
+              ? { agentConnected: agentConnectedById.get(node.id) }
+              : {}),
+            onQuickAppend: handleQuickAppend,
+            onQuickExecute: () => void dryRunRef.current(),
+            onQuickToggleDisable: handleQuickToggleDisable,
+            onQuickDelete: handleQuickDelete,
+            onOpenAgentSlot: handleOpenAgentSlot,
+          },
+        } as StudioNode;
+      }),
+    [
+      agentConnectedById,
+      handleOpenAgentSlot,
+      handleQuickAppend,
+      handleQuickDelete,
+      handleQuickToggleDisable,
+      nodes,
+    ],
   );
 
   const edgesWithCallbacks = useMemo(
     () =>
       edges.map((edge) => ({
         ...edge,
-        type: 'studio',
+        type: edge.type === 'aiSub' ? 'aiSub' : 'studio',
         data: {
           ...edge.data,
           onInsertOnEdge: handleInsertOnEdge,
@@ -812,13 +1249,21 @@ function StudioInner({
       if (!connection.source || !connection.target || connection.source === connection.target) {
         return;
       }
+      const isAiSubConn =
+        connection.sourceHandle === 'ai_out' ||
+        Boolean(connection.targetHandle?.startsWith('ai_'));
       setEdges((eds) =>
         addEdge(
-          {
-            ...connection,
-            type: 'studio',
-            markerEnd: { type: MarkerType.ArrowClosed },
-          },
+          isAiSubConn
+            ? {
+                ...connection,
+                type: 'aiSub',
+              }
+            : {
+                ...connection,
+                type: 'studio',
+                markerEnd: { type: MarkerType.ArrowClosed },
+              },
           eds,
         ),
       );
@@ -828,7 +1273,11 @@ function StudioInner({
 
   function updateNodeData(
     nodeId: string,
-    patch: Partial<TriggerNodeData> | Partial<ConditionNodeData> | Partial<ReactionNodeData>,
+    patch:
+      | Partial<TriggerNodeData>
+      | Partial<ConditionNodeData>
+      | Partial<ReactionNodeData>
+      | Partial<AiSubNodeData>,
   ) {
     setNodes((prev) =>
       prev.map((n) =>
@@ -863,22 +1312,69 @@ function StudioInner({
   }
 
   function toReactionSpec(r: StudioNode & { data: ReactionNodeData }): ReactionSpec {
+    const isAiAgent = r.data.service === 'ai';
+    if (!isAiAgent) {
+      const hasCustom = Boolean(
+        r.data.customConfig && Object.keys(r.data.customConfig).length > 0,
+      );
+      return {
+        id: r.id,
+        service: r.data.service,
+        reaction: r.data.reaction,
+        credential_id: r.data.credentialId || null,
+        config: hasCustom
+          ? { ...(r.data.customConfig ?? {}) }
+          : buildReactionConfig(
+              r.data.service,
+              r.data.reaction,
+              r.data.target,
+              r.data.template,
+            ),
+      };
+    }
+
+    const baseCfg = r.data.agentConfig ?? DEFAULT_AGENT_CONFIG;
+    const connectedSubs = edges
+      .filter((e) => e.type === 'aiSub' && e.target === r.id)
+      .map((e) => nodes.find((n) => n.id === e.source))
+      .filter((n): n is StudioNode & { data: AiSubNodeData } => Boolean(n && n.type === 'aiSub'));
+
+    const modelSub = connectedSubs.find((n) => n.data.slot === 'model');
+    const memorySub = connectedSubs.find((n) => n.data.slot === 'memory');
+    const outputSub = connectedSubs.find((n) => n.data.slot === 'output');
+    const toolSubs = connectedSubs.filter((n) => n.data.slot === 'tools');
+
+    const mergedConfig = {
+      ...baseCfg,
+      model: modelSub ? (modelSub.data.model ?? '') : baseCfg.model,
+      memory_enabled: Boolean(memorySub),
+      memory_backend: memorySub?.data.memoryBackend ?? 'redis',
+      memory_session_id: memorySub?.data.sessionId ?? baseCfg.memory_session_id,
+      memory_window: memorySub?.data.memoryWindow ?? baseCfg.memory_window,
+      output_keys: outputSub ? (outputSub.data.outputKeys ?? '') : '',
+      tools: toolSubs.map((t) => ({
+        name: t.data.toolName || `${t.data.service}_${t.data.reaction ?? ''}`,
+        service: t.data.service,
+        reaction: t.data.reaction ?? '',
+        description: t.data.description,
+        credential_id: t.data.credentialId ?? null,
+        default_config: t.data.defaultConfig ?? {},
+      })),
+    };
+
     return {
-      service: r.data.service,
-      reaction: r.data.reaction,
-      credential_id: r.data.credentialId || null,
-      config: buildReactionConfig(
-        r.data.service,
-        r.data.reaction,
-        r.data.target,
-        r.data.template,
-      ),
+      id: r.id,
+      service: 'ai',
+      reaction: 'agent',
+      credential_id: modelSub?.data.credentialId ?? r.data.credentialId ?? null,
+      config: serializeAgentConfig(mergedConfig),
     };
   }
 
   function buildDraftPayload(): WorkflowCreateRequest {
     const {
       triggerNode: root,
+      extraTriggerNodes,
       conditionNode,
       preReactions,
       thenReactions,
@@ -895,18 +1391,21 @@ function StudioInner({
     const builtElse = elseReactions.map(toReactionSpec);
     const builtAll = allReactions.map(toReactionSpec);
 
+    const toTrigSpec = (t: StudioNode & { data: TriggerNodeData }) => ({
+      service: t.data.service,
+      action: t.data.action,
+      credential_id: t.data.credentialId || null,
+      config: buildTriggerConfig(t.data.service, t.data.action, t.data.target),
+    });
+
     return {
       name: name.trim() || dict.studio.defaultRoutineName,
       description: `${formatServiceLabel(root.data.service, locale)} → ${builtAll
         .map((r) => formatServiceLabel(r.service, locale))
         .join(' → ')}`,
       enabled: editingWorkflow ? editingWorkflow.enabled : true,
-      trigger: {
-        service: root.data.service,
-        action: root.data.action,
-        credential_id: root.data.credentialId || null,
-        config: buildTriggerConfig(root.data.service, root.data.action, root.data.target),
-      },
+      trigger: toTrigSpec(root),
+      extra_triggers: extraTriggerNodes.map(toTrigSpec),
       condition: conditionNode
         ? {
             field: conditionNode.data.field.trim(),
@@ -922,6 +1421,58 @@ function StudioInner({
         : null,
       reactions: conditionNode ? builtPre : builtAll,
     };
+  }
+
+  async function handleExecuteLive() {
+    if (!editingWorkflow) {
+      setErrorMsg("Enregistre d'abord le workflow avant de l'exécuter en réel.");
+      return;
+    }
+    setErrorMsg(null);
+    setExecutingLive(true);
+    try {
+      const draft = buildDraftPayload();
+      if (onUpdate) {
+        await onUpdate(editingWorkflow.id, draft);
+      }
+      setNodes((prev) =>
+        prev.map((n) =>
+          n.type === 'aiSub' ? n : ({ ...n, data: { ...n.data, runState: 'running' } } as StudioNode),
+        ),
+      );
+      const res = await executeWorkflowRequest(editingWorkflow.id, {});
+      setLastRun(res);
+
+      const stepById = new Map<string, StepResultItem>(
+        (res.step_results ?? []).map((st) => [st.step_id, st]),
+      );
+      setNodes((prev) =>
+        prev.map((n) => {
+          if (n.type === 'aiSub') return n;
+          if (n.type === 'trigger') {
+            return { ...n, data: { ...n.data, runState: 'success' } } as StudioNode;
+          }
+          const st = stepById.get(n.id);
+          if (!st) {
+            return { ...n, data: { ...n.data, runState: 'idle' } } as StudioNode;
+          }
+          const runState: NodeRunState = st.status === 'failed' ? 'error' : 'success';
+          return { ...n, data: { ...n.data, runState } } as StudioNode;
+        }),
+      );
+      if (res.status === 'failed' && res.error_message) {
+        setErrorMsg(res.error_message);
+      }
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : "Échec de l'exécution du workflow.");
+      setNodes((prev) =>
+        prev.map((n) =>
+          n.type === 'aiSub' ? n : ({ ...n, data: { ...n.data, runState: 'idle' } } as StudioNode),
+        ),
+      );
+    } finally {
+      setExecutingLive(false);
+    }
   }
 
   async function handleDryRun() {
@@ -1017,6 +1568,9 @@ function StudioInner({
     }
   }
 
+  const showTriggerOnlyPicker: boolean =
+    showPicker && (pickerCategory === 'triggers' || pickerCategory === 'trigger_apps');
+
   return (
     <section className="studio-page" aria-label={dict.studio.pageAria}>
       <h1 className="sr-only">{dict.studio.pageAria}</h1>
@@ -1044,6 +1598,8 @@ function StudioInner({
             aria-haspopup="menu"
             aria-expanded={showPicker}
             onClick={() => {
+              setAgentDrawerSlot(null);
+              setSwitchActionForNode(null);
               setPickerSource(null);
               setPickerEdgeId(null);
               setPickerPosition(null);
@@ -1058,10 +1614,21 @@ function StudioInner({
             type="button"
             className="ghost-btn"
             onClick={() => void handleDryRun()}
-            disabled={testing}
+            disabled={testing || executingLive}
           >
             {testing ? dict.studio.testingBtn : dict.studio.testBtn}
           </button>
+
+          {editingWorkflow && (
+            <button
+              type="button"
+              className="studio-execute-btn"
+              onClick={() => void handleExecuteLive()}
+              disabled={executingLive || testing}
+            >
+              {executingLive ? 'Exécution…' : '▶ Execute'}
+            </button>
+          )}
 
           <button type="submit" className="primary-btn" disabled={submitting}>
             {submitting
@@ -1121,6 +1688,8 @@ function StudioInner({
               return;
             }
             setSelectedId(node.id);
+            setAgentDrawerSlot(null);
+            setSwitchActionForNode(null);
             closePicker();
           }}
           selectionOnDrag
@@ -1131,6 +1700,8 @@ function StudioInner({
           multiSelectionKeyCode={['Shift', 'Meta', 'Control']}
           onPaneClick={() => {
             setSelectedId(null);
+            setAgentDrawerSlot(null);
+            setSwitchActionForNode(null);
             closePicker();
           }}
           onPaneContextMenu={(e) => {
@@ -1254,7 +1825,7 @@ function StudioInner({
                     type="button"
                     role="menuitem"
                     className="studio-context-item"
-                    onClick={() => switchTriggerService(srv.name)}
+                    onClick={() => addTriggerNode(srv.name)}
                   >
                     <BrandLogo service={srv.name} size={16} />
                     <span>{srv.displayName ?? formatServiceLabel(srv.name, locale)}</span>
@@ -1264,19 +1835,33 @@ function StudioInner({
               </>
             )}
 
+            <p className="studio-picker-section-title">{locale === 'en' ? 'AI' : 'IA'}</p>
+            <button
+              type="button"
+              role="menuitem"
+              className="studio-context-item"
+              onClick={() => addReaction('ai', 'agent')}
+            >
+              <BrandLogo service="ai" size={16} />
+              <span>AI Agent</span>
+            </button>
+
+            <div className="studio-picker-divider" />
             <p className="studio-picker-section-title">{dict.studio.nodeTitles.reaction}</p>
-            {reactionServices.map((srv) => (
-              <button
-                key={`ctx-react-${srv.name}`}
-                type="button"
-                role="menuitem"
-                className="studio-context-item"
-                onClick={() => addReaction(srv.name)}
-              >
-                <BrandLogo service={srv.name} size={16} />
-                <span>{srv.displayName ?? formatServiceLabel(srv.name, locale)}</span>
-              </button>
-            ))}
+            {reactionServices
+              .filter((srv) => srv.name !== 'ai')
+              .map((srv) => (
+                <button
+                  key={`ctx-react-${srv.name}`}
+                  type="button"
+                  role="menuitem"
+                  className="studio-context-item"
+                  onClick={() => addReaction(srv.name)}
+                >
+                  <BrandLogo service={srv.name} size={16} />
+                  <span>{srv.displayName ?? formatServiceLabel(srv.name, locale)}</span>
+                </button>
+              ))}
 
             <div className="studio-picker-divider" />
             <button
@@ -1293,7 +1878,94 @@ function StudioInner({
           </div>
         )}
 
-        {showPicker && (
+        {agentDrawerSlot && (
+          <AiAgentSlotDrawer
+            slot={agentDrawerSlot.slot}
+            width={panelWidth}
+            catalog={reactionServices}
+            credentials={vaultCredentials}
+            onAttachModel={(payload) =>
+              attachAiSubNode(agentDrawerSlot.nodeId, 'model', {
+                title: payload.title,
+                subtitle: payload.model,
+                service: 'ai',
+                logoId: payload.logoId,
+                provider: payload.provider,
+                model: payload.model,
+                credentialId: payload.credentialId,
+              })
+            }
+            onAttachMemory={(payload) =>
+              attachAiSubNode(agentDrawerSlot.nodeId, 'memory', {
+                title: payload.title,
+                subtitle: 'default · 12 msgs',
+                service: 'memory',
+                memoryBackend: payload.backend,
+                sessionId: 'default',
+                memoryWindow: 12,
+              })
+            }
+            onAttachTool={(payload) =>
+              attachAiSubNode(agentDrawerSlot.nodeId, 'tools', {
+                title: payload.service === 'database' ? 'PostgreSQL' : payload.service,
+                subtitle: payload.reaction,
+                service: payload.service,
+                reaction: payload.reaction,
+                toolName: `${payload.service}_${payload.reaction}`,
+                description: payload.description,
+                credentialId: payload.credentialId,
+                defaultConfig: {},
+              })
+            }
+            onAttachOutput={(keys) =>
+              attachAiSubNode(agentDrawerSlot.nodeId, 'output', {
+                title: 'Structured Output',
+                subtitle: keys || 'JSON',
+                service: 'output',
+                outputKeys: keys,
+              })
+            }
+            onClose={() => setAgentDrawerSlot(null)}
+          />
+        )}
+
+        {!agentDrawerSlot && switchActionForNode && (
+          <NodePickerDrawer
+            title="Changer d'action"
+            width={panelWidth}
+            services={reactionServices}
+            allowCondition={false}
+            initialService={switchActionForNode.initialService}
+            onSelectAction={(svc, react, defCfg) => {
+              const isAi = svc === 'ai';
+              updateNodeData(switchActionForNode.nodeId, {
+                service: svc,
+                reaction: isAi ? 'agent' : react,
+                credentialId: null,
+                customConfig: isAi ? undefined : { ...(defCfg ?? {}) },
+                agentConfig: isAi ? { ...DEFAULT_AGENT_CONFIG, tools: [] } : undefined,
+              });
+              setSwitchActionForNode(null);
+            }}
+            onClose={() => setSwitchActionForNode(null)}
+          />
+        )}
+
+        {!agentDrawerSlot && !switchActionForNode && showPicker && !showTriggerOnlyPicker && (
+          <NodePickerDrawer
+            title={dict.studio.pickerAria}
+            width={panelWidth}
+            services={reactionServices}
+            triggerServices={triggerServices}
+            allowCondition={!nodes.some((n) => n.type === 'condition')}
+            onSelectCondition={addCondition}
+            onSelectTrigger={(svc, act) => addTriggerNode(svc, act)}
+            onSelectAction={(svc, react, defCfg) => addReaction(svc, react, defCfg)}
+            onClose={closePicker}
+          />
+        )}
+
+        {!agentDrawerSlot && !switchActionForNode && showTriggerOnlyPicker && (
           <aside
             ref={pickerRef}
             className="studio-panel"
@@ -1447,32 +2119,59 @@ function StudioInner({
                         </>
                       )}
 
-                      {matchingReactions.length > 0 && (
+                      {matchingReactions.some((s) => s.name === 'ai') && (
+                        <>
+                          <p className="studio-picker-section-title">
+                            {locale === 'en' ? 'AI' : 'IA'}
+                          </p>
+                          <button
+                            type="button"
+                            role="menuitem"
+                            className="studio-picker-row"
+                            onClick={() => addReaction('ai', 'agent')}
+                          >
+                            <span className="studio-picker-row-icon">
+                              <BrandLogo service="ai" size={18} />
+                            </span>
+                            <div className="studio-picker-row-text">
+                              <p className="studio-picker-row-title">AI Agent</p>
+                              <p className="studio-picker-row-desc">
+                                Model, Memory, Tools &amp; JSON Output
+                              </p>
+                            </div>
+                          </button>
+                          <div className="studio-picker-divider" />
+                        </>
+                      )}
+
+                      {matchingReactions.filter((s) => s.name !== 'ai').length > 0 && (
                         <>
                           <p className="studio-picker-section-title">
                             {dict.studio.nodeTitles.reaction}
                           </p>
-                          {matchingReactions.map((srv) => (
-                            <button
-                              key={srv.name}
-                              type="button"
-                              role="menuitem"
-                              className="studio-picker-row"
-                              onClick={() => addReaction(srv.name)}
-                            >
-                              <span className="studio-picker-row-icon">
-                                <BrandLogo service={srv.name} size={18} />
-                              </span>
-                              <div className="studio-picker-row-text">
-                                <p className="studio-picker-row-title">
-                                  {srv.displayName ?? formatServiceLabel(srv.name, locale)}
-                                </p>
-                                <p className="studio-picker-row-desc">
-                                  {srv.reactions.map((r) => r.name).join(', ')}
-                                </p>
-                              </div>
-                            </button>
-                          ))}
+                          {matchingReactions
+                            .filter((s) => s.name !== 'ai')
+                            .map((srv) => (
+                              <button
+                                key={srv.name}
+                                type="button"
+                                role="menuitem"
+                                className="studio-picker-row"
+                                onClick={() => addReaction(srv.name)}
+                              >
+                                <span className="studio-picker-row-icon">
+                                  <BrandLogo service={srv.name} size={18} />
+                                </span>
+                                <div className="studio-picker-row-text">
+                                  <p className="studio-picker-row-title">
+                                    {srv.displayName ?? formatServiceLabel(srv.name, locale)}
+                                  </p>
+                                  <p className="studio-picker-row-desc">
+                                    {srv.reactions.map((r) => r.name).join(', ')}
+                                  </p>
+                                </div>
+                              </button>
+                            ))}
                         </>
                       )}
 
@@ -1507,7 +2206,9 @@ function StudioInner({
                 if (pickerCategory === 'apps') {
                   return (
                     <div className="studio-picker-list">
-                      {reactionServices.map((srv) => (
+                      {reactionServices
+                        .filter((srv) => srv.name !== 'ai')
+                        .map((srv) => (
                         <button
                           key={srv.name}
                           type="button"
@@ -1790,7 +2491,7 @@ function StudioInner({
           </aside>
         )}
 
-        {selectedNode && !showPicker && (
+        {selectedNode && !showPicker && !agentDrawerSlot && !switchActionForNode && (
           <aside
             className="studio-panel"
             style={{ width: panelWidth }}
@@ -1818,14 +2519,20 @@ function StudioInner({
                       ? dict.studio.nodeTitles.trigger
                       : selectedNode.data.kind === 'condition'
                         ? dict.studio.nodeTitles.condition
-                        : dict.studio.nodeTitles.reaction}
+                        : selectedNode.data.kind === 'aiSub'
+                          ? selectedNode.data.title
+                          : selectedNode.data.service === 'ai'
+                            ? 'AI Agent'
+                            : dict.studio.nodeTitles.reaction}
                   </h2>
                   <p className="studio-panel-sub">
                     {selectedNode.data.kind === 'trigger'
                       ? `${selectedNode.data.service}.${selectedNode.data.action}`
                       : selectedNode.data.kind === 'reaction'
                         ? `${selectedNode.data.service}.${selectedNode.data.reaction}`
-                        : selectedNode.data.field}
+                        : selectedNode.data.kind === 'aiSub'
+                          ? selectedNode.data.subtitle || selectedNode.data.slot
+                          : selectedNode.data.field}
                   </p>
                 </div>
               </div>
@@ -1846,7 +2553,81 @@ function StudioInner({
               </button>
             </div>
 
+            <NodeIoTabs
+              activeTab={inspectorTab}
+              onTabChange={setInspectorTab}
+              hasInput={Boolean(lastRun)}
+              hasOutput={Boolean(
+                lastRun &&
+                  (selectedNode.type === 'trigger' ||
+                    (lastRun.step_results ?? []).some((s) => s.step_id === selectedNode.id) ||
+                    (selectedNode.type === 'aiSub' &&
+                      (lastRun.step_results ?? []).some(
+                        (s) => s.step_id === selectedNode.data.parentAgentId,
+                      ))),
+              )}
+              stepStatus={
+                (lastRun?.step_results ?? []).find((s) => s.step_id === selectedNode.id)?.status ??
+                null
+              }
+            />
+
             <div className="studio-panel-body">
+              {inspectorTab !== 'parameters' ? (
+                (() => {
+                  const steps = lastRun?.step_results ?? [];
+                  const directStep = steps.find((s) => s.step_id === selectedNode.id) ?? null;
+                  const parentAgentStep =
+                    selectedNode.type === 'aiSub'
+                      ? (steps.find((s) => s.step_id === selectedNode.data.parentAgentId) ?? null)
+                      : null;
+
+                  let ioData: unknown = null;
+                  let stepForMeta: StepResultItem | null = directStep;
+
+                  if (inspectorTab === 'input') {
+                    if (selectedNode.type === 'trigger') {
+                      ioData = lastRun?.context?.trigger ?? null;
+                    } else if (directStep?.resolved_config) {
+                      ioData = directStep.resolved_config;
+                    } else if (parentAgentStep?.resolved_config) {
+                      ioData = parentAgentStep.resolved_config;
+                    } else if (lastRun?.context) {
+                      ioData = lastRun.context;
+                    }
+                  } else {
+                    if (selectedNode.type === 'trigger') {
+                      ioData = lastRun?.context?.trigger ?? null;
+                    } else if (selectedNode.type === 'aiSub') {
+                      stepForMeta = parentAgentStep;
+                      const outObj = parentAgentStep?.output ?? null;
+                      if (selectedNode.data.slot === 'tools' && outObj && Array.isArray(outObj.tool_calls)) {
+                        ioData = outObj.tool_calls.filter(
+                          (tc: Record<string, unknown>) =>
+                            tc.service === selectedNode.data.service &&
+                            tc.reaction === selectedNode.data.reaction,
+                        );
+                      } else {
+                        ioData = outObj;
+                      }
+                    } else if (directStep) {
+                      ioData = directStep.output ?? null;
+                    }
+                  }
+
+                  return (
+                    <NodeIoViewer
+                      mode={inspectorTab}
+                      data={ioData}
+                      stepResult={stepForMeta}
+                      executing={executingLive}
+                      canExecute={Boolean(editingWorkflow)}
+                      onExecute={() => void handleExecuteLive()}
+                    />
+                  );
+                })()
+              ) : (
+                <>
               {selectedNode.data.kind === 'trigger' && (
                 <>
                   <div className="studio-field-section">
@@ -1874,7 +2655,8 @@ function StudioInner({
                     </div>
                   </div>
 
-                  {!AUTH_FREE_SERVICES.has(selectedNode.data.service) && (
+                  {!AUTH_FREE_SERVICES.has(selectedNode.data.service) &&
+                    selectedNode.data.service !== 'ai' && (
                     <div className="studio-field-section">
                       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
                         <label className="form-label" htmlFor="dr-trig-cred" style={{ margin: 0 }}>
@@ -2092,32 +2874,28 @@ function StudioInner({
                 </>
               )}
 
-              {selectedNode.data.kind === 'reaction' && (
-                <>
-                  <div className="studio-field-section">
-                    <span className="form-label">{dict.studio.fields.service}</span>
-                    <div className="studio-service-grid">
-                      {reactionServices.map((s) => (
-                        <button
-                          key={s.name}
-                          type="button"
-                          className={`studio-service-chip ${selectedNode.data.service === s.name ? 'is-active' : ''}`}
-                          onClick={() => {
-                            updateNodeData(selectedNode.id, {
-                              service: s.name,
-                              reaction: s.reactions[0]?.name ?? '',
-                              credentialId: null,
-                            });
-                          }}
-                        >
-                          <BrandLogo service={s.name} size={16} />
-                          <span>{s.displayName ?? formatServiceLabel(s.name, locale)}</span>
-                        </button>
-                      ))}
-                    </div>
-                  </div>
+              {selectedNode.type === 'aiSub' && (
+                <AiSubNodeInspector
+                  nodeId={selectedNode.id}
+                  data={selectedNode.data}
+                  credentials={vaultCredentials}
+                  onChange={(patch) => updateNodeData(selectedNode.id, patch)}
+                  onCreateCredential={(svc) =>
+                    setCredModalForNode({ nodeId: selectedNode.id, service: svc })
+                  }
+                  onSwitchProvider={() =>
+                    setAgentDrawerSlot({
+                      nodeId: selectedNode.data.parentAgentId,
+                      slot: selectedNode.data.slot,
+                    })
+                  }
+                />
+              )}
 
-                  {!AUTH_FREE_SERVICES.has(selectedNode.data.service) && (
+              {selectedNode.type === 'reaction' && (
+                <>
+                  {!AUTH_FREE_SERVICES.has(selectedNode.data.service) &&
+                    selectedNode.data.service !== 'ai' && (
                     <div className="studio-field-section">
                       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
                         <label className="form-label" htmlFor="dr-react-cred" style={{ margin: 0 }}>
@@ -2167,78 +2945,90 @@ function StudioInner({
                     </div>
                   )}
 
-                  <div className="studio-field-section">
-                    <span className="form-label">{dict.studio.fields.action}</span>
-                    <div className="studio-option-list">
-                      {reactionServices
-                        .find((s) => s.name === selectedNode.data.service)
-                        ?.reactions.map((r) => (
-                          <button
-                            key={r.name}
-                            type="button"
-                            className={`studio-option-card ${selectedNode.data.reaction === r.name ? 'is-active' : ''}`}
-                            onClick={() => updateNodeData(selectedNode.id, { reaction: r.name })}
-                          >
-                            <span className="studio-option-name">{r.description}</span>
-                            <span className="studio-option-code">{r.name}</span>
-                          </button>
-                        ))}
-                    </div>
-                  </div>
-
-                  <div className="studio-field-section">
-                    <label className="form-label" htmlFor="dr-react-target">
-                      {dict.studio.fields.destination}
-                    </label>
-                    <input
-                      id="dr-react-target"
-                      className="form-input"
-                      value={selectedNode.data.target}
-                      placeholder={
-                        selectedNode.data.service === 'github'
-                          ? selectedNode.data.reaction === 'comment_pr_or_issue'
-                            ? 'owner/repo#42'
-                            : 'owner/repo'
-                          : selectedNode.data.service === 'discord'
-                            ? 'channel_id / https://discord.com/api/webhooks/...'
-                            : ''
+                  {selectedNode.data.service === 'ai' ? (
+                    <AiAgentInspector
+                      config={selectedNode.data.agentConfig ?? DEFAULT_AGENT_CONFIG}
+                      connected={
+                        agentConnectedById.get(selectedNode.id) ?? {
+                          hasModel: false,
+                          hasMemory: false,
+                          toolsCount: 0,
+                          hasOutput: false,
+                        }
                       }
-                      onChange={(e) =>
-                        updateNodeData(selectedNode.id, { target: e.target.value })
+                      availableFields={availableFields}
+                      onChange={(nextCfg) =>
+                        updateNodeData(selectedNode.id, { agentConfig: nextCfg })
+                      }
+                      onOpenSlot={(slot) =>
+                        setAgentDrawerSlot({ nodeId: selectedNode.id, slot })
                       }
                     />
-                  </div>
-
-                  <div className="studio-field-section">
-                    <label className="form-label" htmlFor="dr-react-tpl">
-                      {dict.studio.fields.messageData}
-                    </label>
-                    <textarea
-                      id="dr-react-tpl"
-                      className="form-textarea"
-                      value={selectedNode.data.template}
-                      onChange={(e) =>
-                        updateNodeData(selectedNode.id, { template: e.target.value })
+                  ) : (
+                    <ReactionConfigInspector
+                      key={`${selectedNode.id}-${selectedNode.data.service}-${selectedNode.data.reaction}`}
+                      service={selectedNode.data.service}
+                      reaction={selectedNode.data.reaction}
+                      config={
+                        selectedNode.data.customConfig &&
+                        Object.keys(selectedNode.data.customConfig).length > 0
+                          ? selectedNode.data.customConfig
+                          : buildReactionConfig(
+                              selectedNode.data.service,
+                              selectedNode.data.reaction,
+                              selectedNode.data.target,
+                              selectedNode.data.template,
+                            )
+                      }
+                      availableTokens={[
+                        ...availableFields.map((f) => `trigger.${f}`),
+                        ...nodes
+                          .filter(
+                            (n): n is StudioNode & { data: ReactionNodeData } =>
+                              n.type === 'reaction' && n.data.service === 'ai' && n.id !== selectedNode.id,
+                          )
+                          .flatMap((ag) => {
+                            const outSub = nodes.find(
+                              (s) =>
+                                s.type === 'aiSub' &&
+                                s.data.parentAgentId === ag.id &&
+                                s.data.slot === 'output',
+                            );
+                            const rawKeys =
+                              outSub && outSub.type === 'aiSub'
+                                ? (outSub.data.outputKeys ?? '')
+                                : (ag.data.agentConfig?.output_keys ?? '');
+                            const parsedKeys = rawKeys
+                              .split(',')
+                              .map((k) => k.trim())
+                              .filter(Boolean);
+                            return [`${ag.id}.response`, ...parsedKeys.map((k) => `${ag.id}.${k}`)];
+                          }),
+                      ]}
+                      workflows={allWorkflows}
+                      currentWorkflowId={editingWorkflow?.id ?? null}
+                      onChange={(nextCfg) => {
+                        const extracted = extractReactionFields({
+                          service: selectedNode.data.service,
+                          reaction: selectedNode.data.reaction,
+                          config: nextCfg,
+                        });
+                        updateNodeData(selectedNode.id, {
+                          customConfig: nextCfg,
+                          target: extracted.target,
+                          template: extracted.template,
+                        });
+                      }}
+                      onSwitchAction={() =>
+                        setSwitchActionForNode({
+                          nodeId: selectedNode.id,
+                          initialService: selectedNode.data.service,
+                        })
                       }
                     />
-                    <div className="token-row">
-                      {availableFields.map((field) => (
-                        <button
-                          key={field}
-                          type="button"
-                          className="token-chip"
-                          onClick={() =>
-                            updateNodeData(selectedNode.id, {
-                              template:
-                                `${selectedNode.data.template} {{ trigger.${field} }}`.trim(),
-                            })
-                          }
-                        >
-                          {fmt(dict.studio.tokenChipPrefix, { field })}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
+                  )}
+                </>
+              )}
                 </>
               )}
             </div>
