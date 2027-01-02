@@ -41,3 +41,17 @@ class AIProviderError(AINodeError):
 
     def __init__(self, message: str, *, status_code: int = 502) -> None:
         super().__init__(message, status_code=status_code, error_code="AI_PROVIDER_ERROR")
+
+
+class AIPromptInjectionError(AINodeError):
+    """Raised when AI-GUARD blocks a prompt-injection or jailbreak attempt."""
+
+    def __init__(self, categories: tuple[str, ...], *, risk_score: int = 0) -> None:
+        joined = ", ".join(categories) if categories else "unknown"
+        super().__init__(
+            f"Prompt blocked by AI-GUARD (detected: {joined}).",
+            status_code=422,
+            error_code="AI_PROMPT_INJECTION_DETECTED",
+        )
+        self.categories = categories
+        self.risk_score = risk_score
