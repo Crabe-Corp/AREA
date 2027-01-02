@@ -820,6 +820,35 @@ export async function testCredential(credentialId: string): Promise<CredentialTe
   );
 }
 
+export interface AIModelItem {
+  id: string;
+  display_name: string;
+}
+
+export interface AIModelListResponse {
+  provider: string;
+  models: AIModelItem[];
+}
+
+export async function fetchAiModelsLive(payload: {
+  provider: string;
+  api_key: string;
+  base_url?: string;
+}): Promise<AIModelListResponse> {
+  return requestJson<AIModelListResponse>('/api/v1/credentials/ai/models', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+}
+
+export async function fetchAiModelsForCredential(
+  credentialId: string,
+): Promise<AIModelListResponse> {
+  return requestJson<AIModelListResponse>(
+    `/api/v1/credentials/${encodeURIComponent(credentialId)}/models`,
+  );
+}
+
 export async function loginUser(
   payload: LoginRequest,
 ): Promise<{ user: UserProfileResponse; simulated: boolean }> {
