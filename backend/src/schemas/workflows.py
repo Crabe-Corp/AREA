@@ -92,6 +92,7 @@ class WorkflowCreateRequest(BaseModel):
     description: str = Field(default="", max_length=500)
     enabled: bool = True
     trigger: TriggerSpec
+    extra_triggers: list[TriggerSpec] = Field(default_factory=list, max_length=10)
     condition: ConditionSpec | None = None
     reactions: list[ReactionSpec] = Field(default_factory=list)
 
@@ -114,6 +115,7 @@ class WorkflowUpdateRequest(BaseModel):
     description: str | None = Field(default=None, max_length=500)
     enabled: bool | None = None
     trigger: TriggerSpec | None = None
+    extra_triggers: list[TriggerSpec] | None = None
     condition: ConditionSpec | None = None
     clear_condition: bool = False
     reactions: list[ReactionSpec] | None = None
@@ -128,6 +130,7 @@ class WorkflowResponse(BaseModel):
     description: str
     enabled: bool
     trigger: TriggerSpec
+    extra_triggers: list[TriggerSpec] = Field(default_factory=list)
     condition: ConditionSpec | None = None
     reactions: list[ReactionSpec]
     created_at: datetime

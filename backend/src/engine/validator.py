@@ -786,9 +786,55 @@ def validate_workflow_detailed(
                 allow_dynamic=False,
             )
 
-    available_scopes: dict[str, set[str] | None] = {
-        "trigger": set(trigger_action_def.output_keys) if trigger_action_def is not None else None
-    }
+    trigger_keys: set[str] | None = set(trigger_action_def.output_keys) if trigger_action_def is not None else None
+    for idx, extra_trig in enumerate(normalized.extra_triggers):
+        extra_svc = service_definitions.get(extra_trig.service)
+        if extra_svc is None:
+            errors.append(
+                WorkflowIssue(
+                    code="UNKNOWN_SERVICE",
+                    layer="catalog",
+                    severity="error",
+                    node_id=f"extra_trigger_{idx}",
+                    service=extra_trig.service,
+                    field=f"extra_triggers[{idx}].service",
+                    message=f"Extra trigger service '{extra_trig.service}' does not exist in catalog.",
+                    action_hint="fix_config",
+                )
+            )
+            continue
+        extra_act = extra_svc.actions.get(extra_trig.action)
+        if extra_act is None:
+            errors.append(
+                WorkflowIssue(
+                    code="UNKNOWN_ACTION",
+                    layer="catalog",
+                    severity="error",
+                    node_id=f"extra_trigger_{idx}",
+                    service=extra_trig.service,
+                    field=f"extra_triggers[{idx}].action",
+                    message=(
+                        f"Extra trigger action '{extra_trig.action}' does not exist for service '{extra_trig.service}'."
+                    ),
+                    action_hint="fix_config",
+                )
+            )
+            continue
+        if strict_params:
+            _validate_static_params(
+                service=extra_trig.service,
+                action_or_reaction=extra_trig.action,
+                config=extra_trig.config,
+                required_params=extra_act.required_params,
+                node_id=f"extra_trigger_{idx}",
+                location=f"extra_triggers[{idx}].config",
+                errors=errors,
+                allow_dynamic=False,
+            )
+        if trigger_keys is not None:
+            trigger_keys.update(extra_act.output_keys)
+
+    available_scopes: dict[str, set[str] | None] = {"trigger": trigger_keys}
 
     has_branches = normalized.condition is not None and bool(
         normalized.condition.then_reactions or normalized.condition.else_reactions

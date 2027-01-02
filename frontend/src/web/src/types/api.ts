@@ -252,6 +252,9 @@ export interface StepResultItem {
   service?: string | null;
   reaction?: string | null;
   status: ExecutionStatus;
+  resolved_config?: Record<string, unknown> | null;
+  output?: Record<string, unknown> | null;
+  attempts?: number;
   error_code?: string | null;
   error_message?: string | null;
   duration_ms?: number;
@@ -264,6 +267,7 @@ export interface WorkflowRunResponse {
   status: ExecutionStatus;
   steps_count: number;
   step_results?: StepResultItem[];
+  context?: Record<string, unknown> | null;
   error_code?: string | null;
   error_message: string | null;
   duration_ms: number;
@@ -315,6 +319,7 @@ export interface WorkflowCreateRequest {
   description?: string;
   enabled?: boolean;
   trigger: TriggerSpec;
+  extra_triggers?: TriggerSpec[];
   condition?: ConditionSpec | null;
   reactions: ReactionSpec[];
 }
@@ -324,6 +329,7 @@ export interface WorkflowUpdateRequest {
   description?: string;
   enabled?: boolean;
   trigger?: TriggerSpec;
+  extra_triggers?: TriggerSpec[];
   condition?: ConditionSpec | null;
   clear_condition?: boolean;
   reactions?: ReactionSpec[];
@@ -337,6 +343,7 @@ export interface WorkflowResponse {
   enabled: boolean;
   pinnedHome?: boolean;
   trigger: TriggerSpec;
+  extra_triggers?: TriggerSpec[];
   condition: ConditionSpec | null;
   reactions: ReactionSpec[];
   created_at: string;

@@ -239,6 +239,52 @@ export function getFallbackServiceCatalog(locale?: LocaleCode): ServiceItem[] {
         },
       ],
     },
+    {
+      name: 'ai',
+      displayName: 'AI (LLM)',
+      actions: [],
+      reactions: [
+        {
+          name: 'agent',
+          description:
+            locale === 'en'
+              ? 'AI Agent with pluggable tools (PostgreSQL, GitHub, Discord, Jenkins) and optional Redis memory'
+              : 'AI Agent avec outils branchables (PostgreSQL, GitHub, Discord, Jenkins) et mémoire Redis optionnelle',
+          defaultConfig: { prompt: '{{ trigger.title }}' },
+        },
+        {
+          name: 'generate',
+          description:
+            locale === 'en'
+              ? 'Generate text or structured JSON fields using an LLM'
+              : 'Génère du texte ou du JSON structuré avec un LLM',
+          defaultConfig: { prompt: '{{ trigger.title }}' },
+        },
+        {
+          name: 'classify',
+          description:
+            locale === 'en'
+              ? 'Classify input text into one of the provided categories'
+              : 'Classe un texte dans une des catégories fournies',
+          defaultConfig: { text: '{{ trigger.title }}', categories: 'info, incident' },
+        },
+      ],
+    },
+    {
+      name: 'database',
+      displayName: 'PostgreSQL',
+      actions: [],
+      reactions: [
+        {
+          name: 'query_readonly',
+          description:
+            locale === 'en'
+              ? 'Run a read-only SELECT query on your external PostgreSQL database'
+              : 'Requête SQL SELECT en lecture seule sur ta base PostgreSQL externe',
+          defaultConfig: { query: 'SELECT 1 AS status LIMIT 10' },
+        },
+      ],
+    },
   ];
 }
 
@@ -361,6 +407,9 @@ export function buildReactionConfig(
   }
   if (service === 'jenkins') {
     return { job_name: cleanTarget || 'solar-staging-deploy' };
+  }
+  if (service === 'database') {
+    return { query: cleanTpl || 'SELECT 1 AS status LIMIT 10' };
   }
   if (service === 'subworkflow') {
     let parsedPayload: unknown = cleanTpl;

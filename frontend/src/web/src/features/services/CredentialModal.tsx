@@ -2,7 +2,13 @@ import { useEffect, useMemo, useState, type FormEvent, type KeyboardEvent as Rea
 import { BrandLogo } from '../../components/ui/BrandLogo';
 import { formatServiceLabel } from '../../data/seedData';
 import { useI18n, type LocaleCode } from '../../i18n';
-import { createCredential, updateCredential } from '../../lib/api/client';
+import {
+  createCredential,
+  fetchAiModelsForCredential,
+  fetchAiModelsLive,
+  updateCredential,
+  type AIModelItem,
+} from '../../lib/api/client';
 import type { CredentialSummary } from '../../types/api';
 
 interface CredentialFieldSpec {
@@ -18,7 +24,7 @@ interface CredentialFieldSpec {
 export const DOCS_BASE_URL = 'https://crabe-corp.github.io/AREA/credentials';
 
 export function getCredentialDocsUrl(service: string): string {
-  const known = new Set(['github', 'discord', 'jenkins', 'ai', 'google', 'notion']);
+  const known = new Set(['github', 'discord', 'jenkins', 'ai', 'database', 'google', 'notion']);
   return known.has(service) ? `${DOCS_BASE_URL}/${service}/` : `${DOCS_BASE_URL}/overview/`;
 }
 
@@ -125,6 +131,27 @@ export const API_CREDENTIAL_TYPES: CredentialType[] = [
   { id: 'ai_anthropic', name: 'Anthropic API (Claude)', service: 'ai', fixed: { provider: 'anthropic' }, fields: aiFields('sk-ant-…', 'claude-sonnet-4-5-20250929') },
   { id: 'ai_openai', name: 'OpenAI API (ChatGPT)', service: 'ai', fixed: { provider: 'openai' }, fields: aiFields('sk-…', 'gpt-4o-mini') },
   { id: 'ai_compatible', name: 'OpenAI-compatible API', service: 'ai', fixed: { provider: 'openai_compatible' }, fields: aiFields('sk-…', 'llama-3.3-70b-versatile', true) },
+  {
+    id: 'database_postgres',
+    name: 'PostgreSQL (externe read-only)',
+    service: 'database',
+    fields: [
+      {
+        key: 'connection_url',
+        label: 'URL PostgreSQL externe (postgresql://...)',
+        type: 'password',
+        placeholder: 'postgresql://readonly:pass@db.supabase.co:5432/postgres',
+        required: true,
+        hint: 'Utilise un utilisateur SQL lecture seule. Les hôtes internes/localhost sont bloqués (anti-SSRF).',
+      },
+      {
+        key: 'sslmode',
+        label: 'SSL Mode (prefer / require / disable)',
+        type: 'text',
+        placeholder: 'require',
+      },
+    ],
+  },
 ];
 
 const GENERIC_FIELDS: CredentialFieldSpec[] = [
@@ -201,6 +228,54 @@ export function CredentialModal({
   const [showSecrets, setShowSecrets] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [liveModels, setLiveModels] = useState<AIModelItem[]>([]);
+  const [modelFilter, setModelFilter] = useState('');
+  const [loadingModels, setLoadingModels] = useState(false);
+  const [modelsNote, setModelsNote] = useState<string | null>(null);
+
+  const filteredLiveModels = useMemo(() => {
+    const q = modelFilter.trim().toLowerCase();
+    if (!q) return liveModels;
+    return liveModels.filter(
+      (m) => m.id.toLowerCase().includes(q) || m.display_name.toLowerCase().includes(q),
+    );
+  }, [liveModels, modelFilter]);
+
+  async function handleLoadModels() {
+    if (!selected || selected.service !== 'ai') return;
+    const provider = selected.fixed?.provider ?? 'openai';
+    const apiKey = (values.api_key ?? '').trim();
+    const baseUrl = (values.base_url ?? '').trim() || undefined;
+    setLoadingModels(true);
+    setModelsNote(null);
+    setError(null);
+    try {
+      const res = apiKey
+        ? await fetchAiModelsLive({ provider, api_key: apiKey, base_url: baseUrl })
+        : editing
+          ? await fetchAiModelsForCredential(editing.id)
+          : null;
+      if (!res) {
+        setModelsNote('Renseigne d’abord ta clé API pour charger les modèles.');
+        return;
+      }
+      setLiveModels(res.models);
+      setModelsNote(
+        res.models.length > 0
+          ? `${res.models.length} modèle(s) chargé(s) en direct depuis ${res.provider}.`
+          : 'Aucun modèle retourné par le fournisseur.',
+      );
+      if (res.models.length > 0 && !(values.model ?? '').trim()) {
+        setValues((prev) => ({ ...prev, model: res.models[0].id }));
+      }
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : 'Impossible de récupérer les modèles en direct.',
+      );
+    } finally {
+      setLoadingModels(false);
+    }
+  }
 
   useEffect(() => {
     function onKey(e: KeyboardEvent) {
@@ -223,6 +298,8 @@ export function CredentialModal({
     }
     setSelected(type);
     setValues({});
+    setLiveModels([]);
+    setModelsNote(null);
     setError(null);
   }
 
@@ -368,23 +445,83 @@ export function CredentialModal({
               />
             </div>
 
-            {selected.fields.map((field) => (
-              <div className="form-group" key={field.key} style={{ marginBottom: 0 }}>
-                <label className="form-label" htmlFor={`cred-field-${field.key}`}>
-                  {field.label}
-                  {editing && field.type === 'password' ? ' (laisser vide pour conserver)' : ''}
-                </label>
-                <input
-                  id={`cred-field-${field.key}`}
-                  type={field.type === 'password' && showSecrets ? 'text' : field.type}
-                  className="form-input"
-                  placeholder={field.placeholder}
-                  value={values[field.key] ?? ''}
-                  onChange={(e) => setValues((prev) => ({ ...prev, [field.key]: e.target.value }))}
-                />
-                {field.hint && <p className="form-hint">{field.hint}</p>}
-              </div>
-            ))}
+            {selected.fields.map((field) => {
+              const isAiModelField = selected.service === 'ai' && field.key === 'model';
+              return (
+                <div className="form-group" key={field.key} style={{ marginBottom: 0 }}>
+                  <div
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      gap: 8,
+                    }}
+                  >
+                    <label className="form-label" htmlFor={`cred-field-${field.key}`}>
+                      {field.label}
+                      {editing && field.type === 'password' ? ' (laisser vide pour conserver)' : ''}
+                    </label>
+                    {isAiModelField && (
+                      <button
+                        type="button"
+                        className="ghost-btn"
+                        style={{ padding: '3px 9px', fontSize: 11 }}
+                        disabled={loadingModels}
+                        onClick={() => void handleLoadModels()}
+                      >
+                        {loadingModels ? 'Chargement…' : '↻ Charger les modèles'}
+                      </button>
+                    )}
+                  </div>
+                  {isAiModelField && liveModels.length > 0 ? (
+                    <div className="cred-model-picker">
+                      <input
+                        id={`cred-field-${field.key}`}
+                        type="search"
+                        className="form-input"
+                        placeholder="Rechercher un modèle (ex: flash, hydrogen, pro)…"
+                        value={modelFilter}
+                        onChange={(e) => setModelFilter(e.target.value)}
+                      />
+                      <div className="cred-model-list" role="listbox" aria-label="Modèles disponibles">
+                        {filteredLiveModels.slice(0, 60).map((m) => {
+                          const isActive = (values[field.key] ?? '') === m.id;
+                          return (
+                            <button
+                              key={m.id}
+                              type="button"
+                              role="option"
+                              aria-selected={isActive}
+                              className={`cred-model-option ${isActive ? 'is-active' : ''}`}
+                              onClick={() => setValues((prev) => ({ ...prev, [field.key]: m.id }))}
+                            >
+                              <strong>{m.display_name !== m.id ? m.display_name : m.id}</strong>
+                              <small>{m.id}</small>
+                            </button>
+                          );
+                        })}
+                        {filteredLiveModels.length === 0 && (
+                          <p className="agent-empty-hint" style={{ padding: 8 }}>
+                            Aucun modèle trouvé.
+                          </p>
+                        )}
+                      </div>
+                    </div>
+                  ) : (
+                    <input
+                      id={`cred-field-${field.key}`}
+                      type={field.type === 'password' && showSecrets ? 'text' : field.type}
+                      className="form-input"
+                      placeholder={field.placeholder}
+                      value={values[field.key] ?? ''}
+                      onChange={(e) => setValues((prev) => ({ ...prev, [field.key]: e.target.value }))}
+                    />
+                  )}
+                  {isAiModelField && modelsNote && <p className="form-hint">{modelsNote}</p>}
+                  {field.hint && <p className="form-hint">{field.hint}</p>}
+                </div>
+              );
+            })}
 
             <label style={{ display: 'inline-flex', alignItems: 'center', gap: 8, fontSize: 12, opacity: 0.85 }}>
               <input type="checkbox" checked={showSecrets} onChange={(e) => setShowSecrets(e.target.checked)} />

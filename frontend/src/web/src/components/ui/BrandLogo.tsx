@@ -60,6 +60,25 @@ function SubworkflowTriggerMark({ size }: { size: number }) {
   );
 }
 
+function DatabaseMark({ size }: { size: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="#336791" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <ellipse cx="12" cy="5.5" rx="7.5" ry="3" />
+      <path d="M4.5 5.5v13c0 1.66 3.36 3 7.5 3s7.5-1.34 7.5-3v-13" />
+      <path d="M4.5 12c0 1.66 3.36 3 7.5 3s7.5-1.34 7.5-3" />
+    </svg>
+  );
+}
+
+function AiSparkMark({ size }: { size: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="#8E75B2" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M12 3l1.9 5.3L19 10.2l-5.1 1.9L12 17.4l-1.9-5.3L5 10.2l5.1-1.9L12 3z" />
+      <path d="M19 16.5l.8 2.2L22 19.5l-2.2.8L19 22.5l-.8-2.2-2.2-.8 2.2-.8.8-2.2z" />
+    </svg>
+  );
+}
+
 /** Real brand logo for a credential type id (e.g. "discord_bot") or service slug; falls back to the generic glyph. */
 export function BrandLogo({ id, service, size = 24 }: { id?: string; service: string; size?: number }) {
   const key = id?.startsWith('discord') ? 'discord' : id && BRANDS[id] ? id : service;
@@ -67,6 +86,8 @@ export function BrandLogo({ id, service, size = 24 }: { id?: string; service: st
   if (key === 'manual') return <ManualTriggerMark size={size} />;
   if (key === 'webhook') return <WebhookTriggerMark size={size} />;
   if (key === 'subworkflow') return <SubworkflowTriggerMark size={size} />;
+  if (key === 'database' || key === 'postgres' || key === 'postgresql') return <DatabaseMark size={size} />;
+  if (key === 'ai') return <AiSparkMark size={size} />;
   const brand = BRANDS[key];
   if (!brand) return <ServiceGlyph name={resolveServiceIcon(service)} />;
   return (

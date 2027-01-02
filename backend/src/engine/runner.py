@@ -9,6 +9,7 @@ from uuid import UUID
 
 import httpx
 
+from src.ai.agent import current_tool_executor
 from src.engine.catalog import SERVICE_DEFINITIONS, ServiceDefinition
 from src.engine.condition import ConditionEvaluationError, evaluate_condition
 from src.engine.interpolator import interpolate_config
@@ -168,6 +169,8 @@ class WorkflowRunner:
         return context
 
     def _step_timeout_for(self, node: ReactionSpec) -> float:
+        if node.service == "ai" and self._timeout_policy.step_timeout_sec >= 1.0:
+            return min(max(node.timeout_sec, 45.0), self._timeout_policy.run_timeout_sec)
         if self._explicit_timeout_policy:
             return min(node.timeout_sec, self._timeout_policy.step_timeout_sec)
         return node.timeout_sec
@@ -289,8 +292,11 @@ class WorkflowRunner:
                     duration_ms=_elapsed_ms(step_start),
                 )
             creds_plain = cred.to_plain_dict()
-            for secret_val in creds_plain.values():
-                if isinstance(secret_val, str) and secret_val:
+            _non_secret_cred_keys = frozenset(
+                {"provider", "model", "base_url", "username", "host", "port", "database", "sslmode"}
+            )
+            for secret_key, secret_val in creds_plain.items():
+                if secret_key not in _non_secret_cred_keys and isinstance(secret_val, str) and secret_val:
                     state.seen_secrets.add(secret_val)
             creds_plain["_user_id"] = str(user_id)
 
@@ -370,7 +376,55 @@ class WorkflowRunner:
         max_attempts = 1 + node.max_retries
 
         for attempt in range(1, max_attempts + 1):
+            tool_ctx_token = None
             try:
+                if node.service == "ai" and node.reaction == "agent":
+
+                    async def _execute_agent_tool(
+                        tool_service: str,
+                        tool_reaction: str,
+                        tool_credential_id: str | None,
+                        tool_config: dict[str, Any],
+                        tool_timeout: float,
+                    ) -> dict[str, Any]:
+                        tool_svc_def = self._service_definitions.get(tool_service)
+                        tool_creds_plain: dict[str, Any] = {}
+                        if tool_svc_def is None or tool_svc_def.requires_auth:
+                            if tool_credential_id:
+                                try:
+                                    cred_uuid = UUID(tool_credential_id)
+                                except ValueError as exc:
+                                    raise ValueError(
+                                        f"Invalid credential_id '{tool_credential_id}' for tool '{tool_service}'."
+                                    ) from exc
+                                tool_cred = await self._credentials.get_credentials(
+                                    user_id,
+                                    tool_service,
+                                    credential_id=cred_uuid,
+                                )
+                            else:
+                                tool_cred = await self._credentials.get_credentials(user_id, tool_service)
+                            if tool_cred is None:
+                                raise RuntimeError(f"No credentials configured for tool service '{tool_service}'.")
+                            if tool_cred.revoked_at is not None:
+                                raise RuntimeError(f"Credentials for tool service '{tool_service}' have been revoked.")
+                            if tool_cred.expires_at is not None and is_credential_expired(tool_cred.expires_at):
+                                raise RuntimeError(f"Credentials for tool service '{tool_service}' have expired.")
+                            tool_creds_plain = tool_cred.to_plain_dict()
+                            for sv in tool_creds_plain.values():
+                                if isinstance(sv, str) and sv:
+                                    state.seen_secrets.add(sv)
+                            tool_creds_plain["_user_id"] = str(user_id)
+                        return await self._connectors.execute_reaction(
+                            tool_service,
+                            tool_reaction,
+                            tool_creds_plain,
+                            tool_config,
+                            timeout_sec=tool_timeout,
+                        )
+
+                    tool_ctx_token = current_tool_executor.set(_execute_agent_tool)
+
                 raw_output = await asyncio.wait_for(
                     self._connectors.execute_reaction(
                         node.service,
@@ -500,6 +554,9 @@ class WorkflowRunner:
                     attempts=attempt,
                     duration_ms=_elapsed_ms(step_start),
                 )
+            finally:
+                if tool_ctx_token is not None:
+                    current_tool_executor.reset(tool_ctx_token)
 
             if isinstance(raw_output, dict):
                 nested = raw_output.get("output")

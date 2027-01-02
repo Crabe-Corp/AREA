@@ -8,6 +8,8 @@ from sqlalchemy import desc, select, update
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from src.ai.config import get_ai_settings
+from src.ai.pii import redact_pii_text
 from src.db.models.auth import User
 from src.db.models.logs import ExecutionLog
 from src.db.models.services import Service
@@ -168,19 +170,49 @@ def _strip_run_meta(step_results: list[dict[str, Any]] | None) -> list[dict[str,
 def _cap_error_message(error_message: str | None) -> str | None:
     if error_message is None:
         return None
-    if len(error_message) > MAX_LOG_STRING_LEN:
-        return error_message[:MAX_LOG_STRING_LEN] + "...[truncated]"
-    return error_message
+    cleaned = redact_pii_text(error_message) if get_ai_settings().ai_guard_log_redaction else error_message
+    if len(cleaned) > MAX_LOG_STRING_LEN:
+        return cleaned[:MAX_LOG_STRING_LEN] + "...[truncated]"
+    return cleaned
+
+
+def _serialize_triggers_to_jsonb(primary: TriggerSpec, extra_triggers: list[TriggerSpec]) -> dict[str, Any]:
+    data = primary.model_dump(mode="json")
+    if extra_triggers:
+        data["_extra_triggers"] = [t.model_dump(mode="json") for t in extra_triggers]
+    return data
+
+
+def _deserialize_triggers_from_jsonb(raw: dict[str, Any]) -> tuple[TriggerSpec, list[TriggerSpec]]:
+    cleaned = dict(raw) if isinstance(raw, dict) else {}
+    raw_extra = cleaned.pop("_extra_triggers", None)
+    primary = TriggerSpec.model_validate(cleaned)
+    extras = (
+        [TriggerSpec.model_validate(item) for item in raw_extra if isinstance(item, dict)]
+        if isinstance(raw_extra, list)
+        else []
+    )
+    return primary, extras
+
+
+def _pick_hook_trigger(primary: TriggerSpec, extra_triggers: list[TriggerSpec]) -> TriggerSpec:
+    """Select the autonomous hook trigger (preferring non-manual when combined with Manual Trigger)."""
+    for candidate in (primary, *extra_triggers):
+        if candidate.service != "manual":
+            return candidate
+    return primary
 
 
 def _area_to_response(area: Area) -> WorkflowResponse:
+    primary_trigger, extra_triggers = _deserialize_triggers_from_jsonb(area.trigger)
     return WorkflowResponse(
         id=area.id,
         user_id=area.user_id,
         name=area.name,
         description=area.description or "",
         enabled=area.enabled,
-        trigger=TriggerSpec.model_validate(area.trigger),
+        trigger=primary_trigger,
+        extra_triggers=extra_triggers,
         condition=ConditionSpec.model_validate(area.condition) if area.condition is not None else None,
         reactions=[ReactionSpec.model_validate(item) for item in area.reactions],
         created_at=area.created_at,
@@ -300,7 +332,7 @@ class PostgresWorkflowRepository:
             name=workflow.name,
             description=workflow.description,
             enabled=workflow.enabled,
-            trigger=workflow.trigger.model_dump(mode="json"),
+            trigger=_serialize_triggers_to_jsonb(workflow.trigger, workflow.extra_triggers),
             condition=(workflow.condition.model_dump(mode="json") if workflow.condition is not None else None),
             reactions=[reaction.model_dump(mode="json") for reaction in workflow.reactions],
             created_at=now,
@@ -308,7 +340,7 @@ class PostgresWorkflowRepository:
         )
         self._session.add(area)
         await self._session.flush()
-        await self._sync_hook(area, workflow.trigger)
+        await self._sync_hook(area, _pick_hook_trigger(workflow.trigger, workflow.extra_triggers))
         await self._session.commit()
         await self._session.refresh(area)
         return _area_to_response(area)
@@ -323,7 +355,7 @@ class PostgresWorkflowRepository:
         if area is None:
             return None
 
-        new_trigger = workflow.trigger.model_dump(mode="json")
+        new_trigger = _serialize_triggers_to_jsonb(workflow.trigger, workflow.extra_triggers)
         trigger_changed = area.trigger != new_trigger
         area.name = workflow.name
         area.description = workflow.description
@@ -333,7 +365,11 @@ class PostgresWorkflowRepository:
         area.reactions = [reaction.model_dump(mode="json") for reaction in workflow.reactions]
         area.updated_at = datetime.now(UTC)
 
-        await self._sync_hook(area, workflow.trigger, reset_cursor=trigger_changed)
+        await self._sync_hook(
+            area,
+            _pick_hook_trigger(workflow.trigger, workflow.extra_triggers),
+            reset_cursor=trigger_changed,
+        )
         await self._session.commit()
         await self._session.refresh(area)
         return _area_to_response(area)
@@ -509,6 +545,7 @@ class InMemoryWorkflowRepository:
             description=workflow.description,
             enabled=workflow.enabled,
             trigger=workflow.trigger.model_copy(deep=True),
+            extra_triggers=[t.model_copy(deep=True) for t in workflow.extra_triggers],
             condition=workflow.condition.model_copy(deep=True) if workflow.condition is not None else None,
             reactions=[reaction.model_copy(deep=True) for reaction in workflow.reactions],
             created_at=now,
@@ -534,6 +571,7 @@ class InMemoryWorkflowRepository:
             description=workflow.description,
             enabled=workflow.enabled,
             trigger=workflow.trigger.model_copy(deep=True),
+            extra_triggers=[t.model_copy(deep=True) for t in workflow.extra_triggers],
             condition=workflow.condition.model_copy(deep=True) if workflow.condition is not None else None,
             reactions=[reaction.model_copy(deep=True) for reaction in workflow.reactions],
             created_at=existing.created_at,

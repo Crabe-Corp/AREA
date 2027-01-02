@@ -48,3 +48,25 @@ class CredentialTestResponse(BaseModel):
 
     valid: bool
     detail: str
+
+
+class AIModelItem(BaseModel):
+    """Single model identifier returned live from a user's LLM provider."""
+
+    id: str
+    display_name: str
+
+
+class AIModelListRequest(BaseModel):
+    """Parameters to query available models live using an unsaved AI API key."""
+
+    provider: str = Field(..., min_length=1, max_length=64, examples=["gemini"])
+    api_key: str = Field(..., min_length=1, max_length=512)
+    base_url: str | None = Field(default=None, max_length=512)
+
+
+class AIModelListResponse(BaseModel):
+    """Live model list fetched directly from the user's LLM provider."""
+
+    provider: str
+    models: list[AIModelItem]

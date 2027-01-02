@@ -16,11 +16,14 @@ export function ApiKeyConfigForm({
 }: ApiKeyConfigFormProps) {
   const isDiscord = service === 'discord';
   const isAI = service === 'ai';
+  const isDatabase = service === 'database';
   const isJenkins = service === 'jenkins';
   const [webhookUrl, setWebhookUrl] = useState('');
   const [botToken, setBotToken] = useState('');
   const [aiProvider, setAiProvider] = useState('gemini');
   const [aiModel, setAiModel] = useState('');
+  const [dbUrl, setDbUrl] = useState('');
+  const [dbSslMode, setDbSslMode] = useState('require');
   const [username, setUsername] = useState('');
   const [apiToken, setApiToken] = useState('');
   const [baseUrl, setBaseUrl] = useState('');
@@ -46,6 +49,13 @@ export function ApiKeyConfigForm({
       credentials.api_key = apiToken.trim();
       if (aiModel.trim()) credentials.model = aiModel.trim();
       if (baseUrl.trim()) credentials.base_url = baseUrl.trim();
+    } else if (isDatabase) {
+      if (!dbUrl.trim()) {
+        setError('Renseigne une URL PostgreSQL externe (postgresql://...).');
+        return;
+      }
+      credentials.connection_url = dbUrl.trim();
+      if (dbSslMode.trim()) credentials.sslmode = dbSslMode.trim();
     } else if (isJenkins) {
       if (!baseUrl.trim() || !username.trim() || !apiToken.trim()) {
         setError("Renseigne l'URL de l'instance Jenkins, le nom d'utilisateur et l'API Token.");
@@ -213,6 +223,38 @@ export function ApiKeyConfigForm({
                   value={baseUrl}
                   onChange={(e) => setBaseUrl(e.target.value)}
                 />
+              </div>
+            </>
+          ) : isDatabase ? (
+            <>
+              <div className="form-group">
+                <label className="form-label" htmlFor="db-connection-url">
+                  URL PostgreSQL externe (lecture seule)
+                </label>
+                <input
+                  id="db-connection-url"
+                  type="password"
+                  className="form-input"
+                  placeholder="postgresql://readonly:pass@db.supabase.co:5432/postgres"
+                  value={dbUrl}
+                  onChange={(e) => setDbUrl(e.target.value)}
+                />
+              </div>
+
+              <div className="form-group">
+                <label className="form-label" htmlFor="db-sslmode">
+                  SSL Mode
+                </label>
+                <select
+                  id="db-sslmode"
+                  className="form-input"
+                  value={dbSslMode}
+                  onChange={(e) => setDbSslMode(e.target.value)}
+                >
+                  <option value="require">require</option>
+                  <option value="prefer">prefer</option>
+                  <option value="disable">disable</option>
+                </select>
               </div>
             </>
           ) : isJenkins ? (

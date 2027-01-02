@@ -5,6 +5,8 @@ from uuid import UUID
 
 from pydantic import SecretStr
 
+from src.ai.config import get_ai_settings
+from src.ai.pii import redact_pii_text
 from src.schemas.workflows import ErrorCode, RunStatus
 
 MAX_WORKFLOW_NODES = 20
@@ -192,16 +194,24 @@ def _is_sensitive_key(key: str) -> bool:
     return any(tok in lowered for tok in SENSITIVE_KEY_TOKENS)
 
 
-def sanitize_and_cap(value: Any, max_str_len: int = MAX_LOG_STRING_LEN, _depth: int = 0) -> Any:
-    """Recursively mask sensitive keys and cap string sizes before persisting logs."""
+def sanitize_and_cap(
+    value: Any,
+    max_str_len: int = MAX_LOG_STRING_LEN,
+    _depth: int = 0,
+    *,
+    redact_pii: bool | None = None,
+) -> Any:
+    """Recursively mask sensitive keys, redact plaintext PII, and cap string sizes before persisting logs."""
+    should_redact_pii = get_ai_settings().ai_guard_log_redaction if redact_pii is None else redact_pii
     if _depth > 8:
         return "[truncated-depth]"
     if isinstance(value, SecretStr):
         return "***"
     if isinstance(value, str):
-        if len(value) > max_str_len:
-            return value[:max_str_len] + "...[truncated]"
-        return value
+        cleaned = redact_pii_text(value) if should_redact_pii else value
+        if len(cleaned) > max_str_len:
+            return cleaned[:max_str_len] + "...[truncated]"
+        return cleaned
     if isinstance(value, dict):
         sanitized: dict[str, Any] = {}
         for k, v in list(value.items())[:100]:
@@ -209,8 +219,21 @@ def sanitize_and_cap(value: Any, max_str_len: int = MAX_LOG_STRING_LEN, _depth: 
             if _is_sensitive_key(key_str):
                 sanitized[key_str] = "***"
             else:
-                sanitized[key_str] = sanitize_and_cap(v, max_str_len=max_str_len, _depth=_depth + 1)
+                sanitized[key_str] = sanitize_and_cap(
+                    v,
+                    max_str_len=max_str_len,
+                    _depth=_depth + 1,
+                    redact_pii=should_redact_pii,
+                )
         return sanitized
     if isinstance(value, list):
-        return [sanitize_and_cap(item, max_str_len=max_str_len, _depth=_depth + 1) for item in value[:100]]
+        return [
+            sanitize_and_cap(
+                item,
+                max_str_len=max_str_len,
+                _depth=_depth + 1,
+                redact_pii=should_redact_pii,
+            )
+            for item in value[:100]
+        ]
     return value
