@@ -132,6 +132,9 @@ class WorkflowService:
                 description=(payload.description if payload.description is not None else existing.description),
                 enabled=payload.enabled if payload.enabled is not None else existing.enabled,
                 trigger=payload.trigger if payload.trigger is not None else existing.trigger,
+                extra_triggers=(
+                    payload.extra_triggers if payload.extra_triggers is not None else existing.extra_triggers
+                ),
                 condition=merged_condition,
                 reactions=(payload.reactions if payload.reactions is not None else existing.reactions),
             )
