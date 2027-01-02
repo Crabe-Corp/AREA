@@ -9,6 +9,8 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
+from src.ai.errors import AINodeError
+from src.ai.models import list_provider_models
 from src.auth.dependencies import get_current_user
 from src.clients.connectors import ConnectorClient, ConnectorClientError, get_connector_client
 from src.db.models.auth import User
@@ -17,6 +19,9 @@ from src.db.session import get_db
 from src.engine.catalog import SERVICE_DEFINITIONS
 from src.schemas.common import MessageResponse
 from src.schemas.credentials import (
+    AIModelItem,
+    AIModelListRequest,
+    AIModelListResponse,
     CredentialCreateRequest,
     CredentialListResponse,
     CredentialSummary,
@@ -263,3 +268,82 @@ async def test_credential(
         return CredentialTestResponse(valid=False, detail=f"Échec de vérification ({exc.status_code}) : {exc.detail}")
     except (httpx.HTTPError, OSError, ValueError) as exc:
         return CredentialTestResponse(valid=False, detail=f"Impossible de joindre le connecteur : {exc}")
+
+
+@router.post(
+    "/ai/models",
+    response_model=AIModelListResponse,
+    summary="Fetch live available models from an AI provider using a draft API key",
+)
+async def fetch_ai_models_live(
+    payload: AIModelListRequest,
+    current_user: Annotated[User, Depends(get_current_user)],
+) -> AIModelListResponse:
+    del current_user
+    try:
+        items = await list_provider_models(
+            provider=payload.provider,
+            api_key=payload.api_key,
+            base_url=payload.base_url,
+        )
+    except AINodeError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=str(exc)) from exc
+    except (httpx.HTTPError, OSError, ValueError) as exc:
+        raise HTTPException(
+            status_code=status.HTTP_502_BAD_GATEWAY,
+            detail=f"Failed to query provider models: {exc}",
+        ) from exc
+    return AIModelListResponse(
+        provider=payload.provider.strip().lower(),
+        models=[AIModelItem(**item) for item in items],
+    )
+
+
+@router.get(
+    "/{credential_id}/models",
+    response_model=AIModelListResponse,
+    summary="Fetch live available models for a saved encrypted AI credential",
+)
+async def fetch_ai_models_for_credential(
+    credential_id: UUID,
+    current_user: Annotated[User, Depends(get_current_user)],
+    db: Annotated[AsyncSession, Depends(get_db)],
+    settings: Annotated[ServiceOAuthSettings, Depends(get_service_oauth_settings)],
+) -> AIModelListResponse:
+    stmt = (
+        select(OAuthToken)
+        .options(selectinload(OAuthToken.service))
+        .where(
+            OAuthToken.id == credential_id,
+            OAuthToken.user_id == current_user.id,
+            OAuthToken.revoked_at.is_(None),
+        )
+    )
+    row = (await db.execute(stmt)).scalar_one_or_none()
+    if row is None or not row.service or row.service.name != "ai":
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="AI credential not found.")
+
+    cipher = settings.get_cipher()
+    aad = aad_for_user_token(current_user.id, "ai")
+    try:
+        raw = cipher.decrypt(aad=aad, ciphertext_b64=row.encrypted_access_token, nonce_b64=row.nonce_iv)
+        creds = json.loads(raw)
+    except (TokenCipherError, ValueError) as exc:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="Stored AI credential could not be read.",
+        ) from exc
+
+    provider = str(creds.get("provider") or "openai").strip().lower()
+    api_key = str(creds.get("api_key") or creds.get("api_token") or "").strip()
+    base_url = str(creds.get("base_url") or "").strip() or None
+    try:
+        items = await list_provider_models(provider=provider, api_key=api_key, base_url=base_url)
+    except AINodeError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=str(exc)) from exc
+    except (httpx.HTTPError, OSError, ValueError) as exc:
+        raise HTTPException(
+            status_code=status.HTTP_502_BAD_GATEWAY,
+            detail=f"Failed to query provider models: {exc}",
+        ) from exc
+    return AIModelListResponse(provider=provider, models=[AIModelItem(**item) for item in items])
