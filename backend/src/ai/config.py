@@ -19,10 +19,26 @@ class AISettings(BaseSettings):
 
     ai_mode: Literal["deterministic", "real"] = "real"
     ai_max_input_chars: int = 8000
-    ai_max_output_tokens: int = 512
-    ai_timeout_sec: float = 15.0
+    ai_max_output_tokens: int = 1024
+    ai_timeout_sec: float = 45.0
     ai_daily_quota_per_user: int = 50
     ai_cache_ttl_sec: int = 3600
+
+    ai_guard_enabled: bool = True
+    ai_guard_mode: Literal["block", "flag"] = "block"
+    ai_guard_pii_masking: bool = True
+    ai_guard_log_redaction: bool = True
+    ai_guard_restore_pii_in_output: bool = True
+
+    ai_agent_max_iterations: int = 5
+    ai_agent_memory_ttl_sec: int = 3600
+    ai_agent_memory_max_messages: int = 20
+
+    ai_db_allow_private_hosts: bool = False
+    ai_db_default_max_rows: int = 50
+    ai_db_max_rows_limit: int = 200
+    ai_db_statement_timeout_ms: int = 5000
+    ai_db_internal_host_blocklist: str = ""
 
     ai_default_openai_model: str = "gpt-4o-mini"
     ai_default_gemini_model: str = "gemini-2.5-flash"
